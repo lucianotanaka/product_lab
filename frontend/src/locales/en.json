@@ -44,6 +44,8 @@
     "metric_decisions": "Decisions (30d)",
     "metric_roadmap": "Upcoming Roadmap",
     "metric_publications": "Pub. to Approve",
+    "metric_intake_sla_risk": "Intake SLA - At Risk",
+    "metric_intake_sla_lost": "Intake SLA - Lost",
     "metric_stakeholders": "Stakeholders",
     "metric_followups": "Follow-Ups",
     "followups_section": "// FOLLOW-UPS — REMINDERS //",
@@ -70,10 +72,11 @@
       "backlog":        { "title": "Backlog",          "desc": "Management of user stories, tasks, bugs and epics with story points and acceptance criteria." },
       "communication":  { "title": "Communication",   "desc": "Communication management, announcements, newsletters and status updates for stakeholders." },
       "ai_agent":       { "title": "AI Agent",        "desc": "Conversational AI assistant with product-aware context, module navigation context and structured integration with aXet Flows or LLM providers." },
-      "discovery":      { "title": "Opportunities",        "desc": "Where opportunities are captured, assessed, investigated, consolidated and prepared to move into Define." },
+      "discovery":      { "title": "Opportunity Journey",        "desc": "Where opportunities are captured, assessed, investigated, consolidated and prepared to move into Define." },
       "meetings":       { "title": "Meetings",          "desc": "Centralized meeting records with agenda, minutes, transcript, decisions and trackable action items." },
       "requirements":   { "title": "Requirements",     "desc": "Manage business, functional and non-functional requirements with traceability, prioritization and verification." },
       "process_mapping":{ "title": "Process Mapping",  "desc": "Visual AS-IS and TO-BE process mapping with nodes, connections and traceability to requirements and features." },
+      "intakes":        { "title": "Intake Triage",    "desc": "Triage synchronized intake entries, assess them initially and route them to Opportunities or Roadmap." },
       "raci":           { "title": "RACI Matrix",      "desc": "Responsibility assignment matrix (R/A/C/I) for requirements, backlog, decisions, risks and other product objects." },
       "followups":      { "title": "Follow-Ups",       "desc": "Cross-module follow-up hub. Track pending actions, due dates and reminders across all modules." },
       "users":          { "title": "User Management", "desc": "Create, edit, activate/deactivate users and generate password reset tokens. Admin only." },
@@ -81,7 +84,7 @@
       "executive_report": { "title": "Executive Report", "desc": "Executive report on Opportunities × Roadmap. Consolidated strategic view for leadership and sponsors." }
     },
     "categories": {
-      "discover": { "label": "OPPORTUNITIES", "desc": "Capture · Assess · Discover · Evaluate · Decide" },
+      "discover": { "label": "OPPORTUNITY JOURNEY", "desc": "Capture · Assess · Discover · Evaluate · Decide" },
       "define":   { "label": "DEFINE",   "desc": "Charter · Requirements · Structuring" },
       "deliver":  { "label": "DELIVER",  "desc": "Roadmap · Backlog · Sprint" },
       "operate":  { "label": "OPERATE",  "desc": "Communication · Stakeholders · Risk" },
@@ -533,10 +536,10 @@
     "err_delete": "Error deleting"
   },
   "discovery": {
-    "module_name": "OPPORTUNITIES",
-    "module_accent": "OPPORTUNITIES",
-    "eyebrow": "// OPPORTUNITIES //",
-    "title": "OPPORTUNITIES",
+    "module_name": "OPPORTUNITY JOURNEY",
+    "module_accent": "JOURNEY",
+    "eyebrow": "// OPPORTUNITY JOURNEY //",
+    "title": "OPPORTUNITY",
     "title_accent": "JOURNEY",
     "no_product": "Select a product to manage opportunities",
     "loading": "LOADING...",
@@ -849,6 +852,8 @@
     "capture_readiness_label": "READINESS",
     "assess_title": "ASSESS",
     "assess_subtitle": "Assess what is already known, its potential value and remaining uncertainty to determine the appropriate next step.",
+    "triage_title": "TRIAGE",
+    "triage_subtitle": "Review sources, context and initial assessments to decide whether the opportunity should move forward to Discover, Evaluate or stop here.",
     "evaluate_title": "EVALUATE",
     "evaluate_subtitle": "Consolidate evidence, expected benefits, costs, risks and feasibility to support an investment decision.",
     "decide_title": "DECIDE",
@@ -1056,9 +1061,36 @@
     "decide_empty": "No formal decisions recorded yet.",
     "discover_process_mapping_hint": "Process Mapping remains an independent and reusable module. Use it when the opportunity requires deeper process understanding.",
     "discover_vpc_hint": "Value Canvas remains an independent and reusable module. Relate it to the opportunity when it helps explore value proposition and solution ideas.",
+    "opportunity_journey_eyebrow": "// OPPORTUNITY JOURNEY //",
     "opportunity_journey_title": "OPPORTUNITY JOURNEY",
+    "page_intro": "Intake now composes the entry point of the Opportunity Journey macroarea and can be accessed directly in this journey.",
+    "entry_label": "ENTRY",
     "current_stage_label": "CURRENT STAGE",
-    "viewing_stage_label": "VIEWING",
+    "viewing_stage_label": "VIEWING STAGE",
+    "intakes_stage_label": "INTAKES",
+    "open_intakes": "OPEN INTAKES",
+    "open_intake_module": "OPEN INTAKE MODULE",
+    "back_to_journey_title": "Back to Opportunity Journey",
+    "back_to_journey_button": "← OPPORTUNITY JOURNEY",
+    "opportunities_entry_eyebrow": "// OPPORTUNITIES ENTRY //",
+    "opportunities_entry_title": "Intake inside Opportunity Journey",
+    "opportunities_entry_desc": "Use Intake for initial triage, linking to an existing Opportunity, creating a new Opportunity, or converting directly into an initiative.",
+    "manage_intakes": "MANAGE INTAKES",
+    "view_intake_stage": "VIEW INTAKE STAGE",
+    "intakes_banner_eyebrow": "// INTAKE TRIAGE //",
+    "intakes_banner_title": "Explicit intake entry in the Opportunity Journey macroarea",
+    "intakes_banner_desc": "Intake is now part of the Opportunity Journey as the entry point for triage, opportunity creation, and promotion to roadmap.",
+    "intakes_summary_source_label": "SOURCE",
+    "intakes_summary_source_value": "ADO / EXTERNAL DEMAND",
+    "intakes_summary_stage_label": "STAGE",
+    "intakes_summary_stage_value": "TRIAGE",
+    "intakes_summary_outcome_label": "OUTCOME",
+    "intakes_summary_outcome_value": "OPPORTUNITY OR ROADMAP",
+    "intakes_flow_eyebrow": "// FLOW //",
+    "intakes_flow_intake": "INTAKE",
+    "intakes_flow_triage": "TRIAGE",
+    "intakes_flow_create_link": "CREATE / LINK OPPORTUNITY",
+    "intakes_flow_promotion_gate": "PROMOTION GATE",
     "define_macroarea_label": "DEFINE",
     "quick_forward_to_roadmap": "PROMOTE",
     "raci_transversal_hint": "RACI is transversal and not part of the Opportunity Journey. Its data and links remain preserved in the dedicated module.",
@@ -2015,6 +2047,210 @@
     "confirm_delete": "Delete decision?",
     "err_select_product": "Select a product",
     "err_generic": "Error"
+  },
+  "intakes": {
+    "list": {
+      "header": {
+        "eyebrow": "// INTAKES //",
+        "title": "INTAKE",
+        "titleAccent": "TRIAGE",
+        "meta": "{{count}} synchronized intake(s)"
+      },
+      "actions": {
+        "refresh": "⟳ REFRESH",
+        "sync": "⟳ SYNC",
+        "syncing": "⟳ SYNCING...",
+        "open": "OPEN"
+      },
+      "badges": {
+        "triage": "TRIAGE ({{count}})",
+        "opportunity": "OPPORTUNITY ({{count}})",
+        "roadmap": "ROADMAP ({{count}})",
+        "dismissed": "DISMISSED ({{count}})"
+      },
+      "loading": {
+        "title": "Loading intakes…",
+        "subtitle": "Syncing triage view"
+      },
+      "empty": {
+        "title": "No intakes found",
+        "subtitle": "Run sync for the configured ADO Intake connection",
+        "filteredTitle": "No intakes found for the selected states",
+        "filteredSubtitle": "Adjust the ADO State filters to display other records"
+      },
+      "table": {
+        "title": "TITLE",
+        "slaTimeline": "SLA TIMELINE",
+        "adoState": "ADO STATE",
+        "processing": "PROCESSING",
+        "decision": "DECISION",
+        "actions": "ACTIONS",
+        "adoItem": "ADO #{{id}} • {{type}}",
+        "links": "Opp: {{opportunity}} • Roadmap: {{roadmap}}"
+      },
+      "pagination": {
+        "range": "{{start}}–{{end}} of {{total}}",
+        "itemsPerPage": "Items per page",
+        "pageOf": "Page {{page}} of {{totalPages}}",
+        "previous": "PREVIOUS",
+        "next": "NEXT"
+      },
+      "filters": {
+        "adoState": "Filter by ADO State"
+      },
+      "sla": {
+        "start": "START",
+        "end": "END",
+        "timeline": "TIMELINE",
+        "statusBreached": "BREACHED",
+        "statusWarning": "AT RISK",
+        "statusPaused": "PAUSED",
+        "statusOnTrack": "ON TRACK",
+        "statusNa": "N/A"
+      },
+      "errors": {
+        "load": "Error loading intakes"
+      }
+    },
+    "detail": {
+      "tabs": {
+        "overview": "OVERVIEW",
+        "promotion": "PROMOTION",
+        "history": "HISTORY",
+        "discussion": "DISCUSSION",
+        "adoFields": "ADO FIELDS",
+        "description": "DESCRIPTION"
+      },
+      "meta": {
+        "lastSync": "last sync",
+        "lastTransition": "Last transition",
+        "actor": "actor",
+        "lastStateSync": "Last state sync",
+        "lastSyncError": "Last sync error",
+        "stage": "Stage",
+        "decision": "Decision"
+      },
+      "fields": {
+        "triageNotes": "TRIAGE NOTES",
+        "processingStage": "PROCESSING STAGE",
+        "decisionStatus": "DECISION STATUS",
+        "adoState": "ADO STATE",
+        "responsible": "RESPONSIBLE",
+        "linkOpportunity": "LINK TO EXISTING OPPORTUNITY",
+        "dismissReason": "DISMISS REASON"
+      },
+      "placeholders": {
+        "selectResponsible": "— select responsible —",
+        "selectOpportunity": "— select opportunity —"
+      },
+      "hints": {
+        "responsible": "Product Lab intake owner with automatic sync to ADO Assigned To.",
+        "responsibleRequired": "Select a responsible owner to enable SAVE TRIAGE."
+      },
+      "actions": {
+        "saveTriage": "SAVE TRIAGE ⟩",
+        "saving": "SAVING...",
+        "openLinkedOpportunity": "OPEN LINKED OPPORTUNITY",
+        "processing": "PROCESSING...",
+        "confirm": "CONFIRM",
+        "cancel": "CANCEL",
+        "linkOpportunity": "LINK OPPORTUNITY",
+        "createOpportunity": "CREATE OPPORTUNITY",
+        "createInitiative": "CREATE INITIATIVE",
+        "dismiss": "DISMISS",
+        "openInAdo": "OPEN IN ADO",
+        "back": "BACK",
+        "refresh": "⟳ REFRESH",
+        "addNote": "ADD NOTE"
+      },
+      "confirmations": {
+        "linkOpportunity": "Confirm linking this intake to the selected opportunity?",
+        "createOpportunity": "Confirm creating an opportunity from this intake?",
+        "createInitiative": "Confirm creating a roadmap initiative from this intake?",
+        "dismiss": "Confirm dismissing this intake?"
+      },
+      "errors": {
+        "rejectionNotesRequired": "Fill TRIAGE NOTES to justify the rejection in ADO.",
+        "load": "Error loading intake",
+        "action": "Error executing action"
+      },
+      "empty": {
+        "adoFields": "No ADO fields available in the synchronized payload."
+      },
+      "header": {
+        "eyebrow": "// INTAKE DETAIL //",
+        "fallbackTitle": "INTAKE"
+      },
+      "loading": {
+        "title": "LOADING...",
+        "item": "LOADING INTAKE..."
+      },
+      "history": {
+        "loading": "Loading history…",
+        "empty": "No recorded transitions."
+      },
+      "discussion": {
+        "placeholder": "Add a new note or discussion entry",
+        "loading": "Loading discussion…",
+        "empty": "No synchronized discussion entries yet."
+      },
+      "labels": {
+        "adoUser": "ADO User"
+      },
+      "options": {
+        "processing": {
+          "triage": "Triage",
+          "opportunity": "Opportunity",
+          "roadmap": "Roadmap",
+          "dismissed": "Dismissed"
+        },
+        "decision": {
+          "pending_triage": "Pending Triage",
+          "under_review": "Under Review",
+          "dismissed": "Dismissed",
+          "invalid": "Invalid",
+          "test_record": "Test Record",
+          "linked_to_opportunity": "Linked to Opportunity",
+          "converted_to_roadmap": "Converted to Roadmap"
+        },
+        "adoState": {
+          "Novo": "New",
+          "Em Avaliação": "Under Evaluation",
+          "Aguardando Informação": "Awaiting Information",
+          "Aprovado": "Approved",
+          "Convertido em Iniciativa": "Converted to Initiative",
+          "Rejeitado": "Rejected"
+        },
+        "sync": {
+          "synced": "Synced",
+          "pending": "Pending",
+          "failed": "Failed"
+        }
+      },
+      "overview": {
+        "id": "ID",
+        "adoTitle": "ADO TITLE",
+        "iterationPath": "ITERATION PATH",
+        "createdAt": "CREATED AT",
+        "updatedAt": "UPDATED AT"
+      },
+      "descriptionSections": {
+        "Necessidade": "Need",
+        "Como é o processo atual": "Current process",
+        "Frequência que ocorre a atividade": "Activity frequency",
+        "Tempo que atividade consome": "Time consumed by the activity",
+        "Quem é impactado por essa atividade": "Who is impacted by this activity",
+        "Quais são os benefícios esperados": "Expected benefits",
+        "Qual resultado esperado": "Expected result",
+        "Informações adicionais": "Additional information",
+        "Prazo ou Marco relevante para essa solicitação": "Relevant deadline or milestone for this request",
+        "Perfil Envolvido": "Involved profile",
+        "Função Envolvida": "Involved role",
+        "Sistemas Envolvidos": "Involved systems",
+        "Prazo Desejado": "Desired deadline"
+      },
+      "rejectionNoteHint": "Required when ADO STATE = Rejected. The content will be sent to ADO as justification in history/discussion."
+    }
   },
   "communication": {
     "module_name": "COMMUNICATION",

@@ -848,15 +848,15 @@ def meeting_summaries(meeting_id: str, db: Session = Depends(get_db)):
 
 @router.get(
     "/products/{product_id}/discovery/opportunities",
-    summary="Lista completa de oportunidades de discovery",
-    description="Retorna as oportunidades de discovery do produto.",
+    summary="Lista completa de oportunidades",
+    description="Retorna as oportunidades do produto.",
 )
-def discovery_opportunities(product_id: int, db: Session = Depends(get_db)):
+def opportunities_list(product_id: int, db: Session = Depends(get_db)):
     _ensure_product_exists(db, product_id)
     rows = db.execute(
         text("""
             SELECT *
-            FROM discovery_opportunities
+            FROM opportunities
             WHERE product_id = :product_id
             ORDER BY created_at DESC
         """),
@@ -867,16 +867,16 @@ def discovery_opportunities(product_id: int, db: Session = Depends(get_db)):
 
 @router.get(
     "/discovery/opportunities/{opportunity_id}",
-    summary="Detalhe da oportunidade de discovery",
-    description="Retorna os dados principais de uma oportunidade de discovery.",
+    summary="Detalhe da oportunidade",
+    description="Retorna os dados principais de uma oportunidade.",
 )
-def discovery_opportunity_detail(opportunity_id: str, db: Session = Depends(get_db)):
+def opportunity_detail(opportunity_id: str, db: Session = Depends(get_db)):
     row = db.execute(
-        text("SELECT * FROM discovery_opportunities WHERE id = :id"),
+        text("SELECT * FROM opportunities WHERE id = :id"),
         {"id": opportunity_id},
     ).mappings().first()
     if not row:
-        raise HTTPException(status_code=404, detail="Discovery opportunity not found")
+        raise HTTPException(status_code=404, detail="Opportunity not found")
     return dict(row)
 
 
@@ -1066,16 +1066,16 @@ def discovery_success_metrics(opportunity_id: str, db: Session = Depends(get_db)
 
 @router.get(
     "/discovery/opportunities/{opportunity_id}/catalog",
-    summary="Catálogo consolidado da oportunidade de discovery",
-    description="Retorna um snapshot completo e consolidado da oportunidade de discovery para o aXet Flows.",
+    summary="Catálogo consolidado da oportunidade",
+    description="Retorna um snapshot completo e consolidado da oportunidade para o aXet Flows.",
 )
-def discovery_catalog(opportunity_id: str, db: Session = Depends(get_db)):
+def opportunity_catalog(opportunity_id: str, db: Session = Depends(get_db)):
     opp = db.execute(
-        text("SELECT * FROM discovery_opportunities WHERE id = :id"),
+        text("SELECT * FROM opportunities WHERE id = :id"),
         {"id": opportunity_id},
     ).mappings().first()
     if not opp:
-        raise HTTPException(status_code=404, detail="Discovery opportunity not found")
+        raise HTTPException(status_code=404, detail="Opportunity not found")
 
     problem = db.execute(
         text("SELECT * FROM discovery_problem_statements WHERE opportunity_id = :id"),
@@ -1948,7 +1948,7 @@ def discovery_summary(product_id: int, db: Session = Depends(get_db)):
     row = db.execute(
         text("""
             SELECT
-                (SELECT COUNT(*) FROM discovery_opportunities WHERE product_id = :product_id) AS opportunities,
+                (SELECT COUNT(*) FROM opportunities WHERE product_id = :product_id) AS opportunities,
                 (SELECT COUNT(*) FROM discovery_research WHERE product_id = :product_id) AS research_items,
                 (SELECT COUNT(*) FROM discovery_business_cases WHERE product_id = :product_id) AS business_cases
         """),

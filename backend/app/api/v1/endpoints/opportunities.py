@@ -9,13 +9,12 @@ from app.core.database import get_db
 from app.models.discovery import (
     AssessmentLevel,
     DiscoveryBusinessCase,
-    DiscoveryOpportunity,
+    Opportunity,
     OpportunityAssessment,
     OpportunityAssessmentRecommendation,
     OpportunityAssessmentType,
     OpportunityJourneyStage,
     OpportunityLifecycleStatus,
-    OpportunitySource,
     OpportunitySourceType,
     OpportunityStatus,
 )
@@ -54,28 +53,16 @@ def _resolve_responsible_name(stakeholder_id: Optional[int], db: Session) -> Opt
         return None
 
 
-def _legacy_origin_to_source_type(origin: Optional[str]) -> OpportunitySourceType:
-    mapping = {
-        "customer_feedback": OpportunitySourceType.customer_feedback,
-        "internal_analysis": OpportunitySourceType.internal_analysis,
-        "market_research": OpportunitySourceType.market_research,
-        "stakeholder_request": OpportunitySourceType.stakeholder_request,
-        "data_analysis": OpportunitySourceType.data_analysis,
-        "regulatory_compliance": OpportunitySourceType.regulatory_requirement,
-    }
-    return mapping.get(origin or "", OpportunitySourceType.other)
-
-
 def _default_journey_stage_for_status(status_value: OpportunityStatus) -> OpportunityJourneyStage:
     mapping = {
-        OpportunityStatus.identified: OpportunityJourneyStage.capture,
+        OpportunityStatus.identified: OpportunityJourneyStage.intake,
         OpportunityStatus.under_investigation: OpportunityJourneyStage.discover,
         OpportunityStatus.validated: OpportunityJourneyStage.decide,
-        OpportunityStatus.paused: OpportunityJourneyStage.assess,
+        OpportunityStatus.paused: OpportunityJourneyStage.triage,
         OpportunityStatus.discarded: OpportunityJourneyStage.decide,
         OpportunityStatus.forwarded_to_roadmap: OpportunityJourneyStage.decide,
     }
-    return mapping.get(status_value, OpportunityJourneyStage.capture)
+    return mapping.get(status_value, OpportunityJourneyStage.intake)
 
 
 def _default_lifecycle_status_for_status(status_value: OpportunityStatus) -> OpportunityLifecycleStatus:
@@ -84,55 +71,6 @@ def _default_lifecycle_status_for_status(status_value: OpportunityStatus) -> Opp
         OpportunityStatus.discarded: OpportunityLifecycleStatus.closed,
     }
     return mapping.get(status_value, OpportunityLifecycleStatus.active)
-
-
-class OpportunitySourceCreate(BaseModel):
-    source_type: OpportunitySourceType
-    source_system: Optional[str] = None
-    external_reference: Optional[str] = None
-    external_url: Optional[str] = None
-    requester_reference: Optional[str] = None
-    requester_name: Optional[str] = None
-    sponsor_reference: Optional[str] = None
-    sponsor_name: Optional[str] = None
-    received_at: Optional[datetime] = None
-    original_context: Optional[str] = None
-    is_primary: bool = False
-
-
-class OpportunitySourceUpdate(BaseModel):
-    source_type: Optional[OpportunitySourceType] = None
-    source_system: Optional[str] = None
-    external_reference: Optional[str] = None
-    external_url: Optional[str] = None
-    requester_reference: Optional[str] = None
-    requester_name: Optional[str] = None
-    sponsor_reference: Optional[str] = None
-    sponsor_name: Optional[str] = None
-    received_at: Optional[datetime] = None
-    original_context: Optional[str] = None
-    is_primary: Optional[bool] = None
-
-
-class OpportunitySourceOut(BaseModel):
-    id: str
-    opportunity_id: str
-    source_type: OpportunitySourceType
-    source_system: Optional[str] = None
-    external_reference: Optional[str] = None
-    external_url: Optional[str] = None
-    requester_reference: Optional[str] = None
-    requester_name: Optional[str] = None
-    sponsor_reference: Optional[str] = None
-    sponsor_name: Optional[str] = None
-    received_at: Optional[datetime] = None
-    original_context: Optional[str] = None
-    is_primary: bool
-    created_at: datetime
-    updated_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class OpportunityAssessmentCreate(BaseModel):
@@ -238,7 +176,7 @@ class OpportunityDecisionOut(BaseModel):
     consequences: Optional[str] = None
     status: DecisionStatus
     tags: list[str] = []
-    discovery_opportunity_id: Optional[str] = None
+    opportunity_id: Optional[str] = None
     business_case_id: Optional[str] = None
     decided_by: Optional[str] = None
     decision_date: Optional[datetime] = None
@@ -253,7 +191,16 @@ class OpportunityCreate(BaseModel):
     product_id: int
     title: str
     description: Optional[str] = None
-    origin: Optional[str] = None
+    source_type: OpportunitySourceType = OpportunitySourceType.other
+    source_system: Optional[str] = None
+    external_reference: Optional[str] = None
+    external_url: Optional[str] = None
+    requester_reference: Optional[str] = None
+    requester_name: Optional[str] = None
+    sponsor_reference: Optional[str] = None
+    sponsor_name: Optional[str] = None
+    received_at: Optional[datetime] = None
+    original_context: Optional[str] = None
     impacted_area_id: Optional[int] = None
     responsible_stakeholder_id: Optional[int] = None
     identified_at: Optional[date] = None
@@ -266,7 +213,16 @@ class OpportunityCreate(BaseModel):
 class OpportunityUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
-    origin: Optional[str] = None
+    source_type: Optional[OpportunitySourceType] = None
+    source_system: Optional[str] = None
+    external_reference: Optional[str] = None
+    external_url: Optional[str] = None
+    requester_reference: Optional[str] = None
+    requester_name: Optional[str] = None
+    sponsor_reference: Optional[str] = None
+    sponsor_name: Optional[str] = None
+    received_at: Optional[datetime] = None
+    original_context: Optional[str] = None
     impacted_area_id: Optional[int] = None
     responsible_stakeholder_id: Optional[int] = None
     identified_at: Optional[date] = None
@@ -281,7 +237,16 @@ class OpportunityOut(BaseModel):
     product_id: int
     title: str
     description: Optional[str] = None
-    origin: Optional[str] = None
+    source_type: OpportunitySourceType
+    source_system: Optional[str] = None
+    external_reference: Optional[str] = None
+    external_url: Optional[str] = None
+    requester_reference: Optional[str] = None
+    requester_name: Optional[str] = None
+    sponsor_reference: Optional[str] = None
+    sponsor_name: Optional[str] = None
+    received_at: Optional[datetime] = None
+    original_context: Optional[str] = None
     impacted_area_id: Optional[int] = None
     impacted_area_name: Optional[str] = None
     responsible_stakeholder_id: Optional[int] = None
@@ -291,22 +256,12 @@ class OpportunityOut(BaseModel):
     journey_stage: OpportunityJourneyStage
     lifecycle_status: OpportunityLifecycleStatus
     priority: int
-    primary_source: Optional[OpportunitySourceOut] = None
     latest_assessment: Optional[OpportunityAssessmentSummary] = None
     created_at: datetime
     updated_at: datetime
 
     class Config:
         from_attributes = True
-
-
-def _get_primary_source(opp_id: str, db: Session) -> Optional[OpportunitySource]:
-    return (
-        db.query(OpportunitySource)
-        .filter(OpportunitySource.opportunity_id == opp_id)
-        .order_by(OpportunitySource.is_primary.desc(), OpportunitySource.created_at.asc())
-        .first()
-    )
 
 
 def _get_latest_assessment(opp_id: str, db: Session) -> Optional[OpportunityAssessment]:
@@ -318,34 +273,23 @@ def _get_latest_assessment(opp_id: str, db: Session) -> Optional[OpportunityAsse
     )
 
 
-def _ensure_primary_source_for_legacy_origin(opp: DiscoveryOpportunity, db: Session) -> Optional[OpportunitySource]:
-    existing = _get_primary_source(opp.id, db)
-    if existing or not opp.origin:
-        return existing
-
-    source = OpportunitySource(
-        opportunity_id=opp.id,
-        source_type=_legacy_origin_to_source_type(opp.origin),
-        source_system=None,
-        external_reference=None,
-        original_context=opp.origin,
-        is_primary=True,
-    )
-    db.add(source)
-    db.commit()
-    db.refresh(source)
-    return source
-
-
-def _enrich_opportunity(opp: DiscoveryOpportunity, db: Session) -> OpportunityOut:
-    primary_source = _ensure_primary_source_for_legacy_origin(opp, db)
+def _enrich_opportunity(opp: Opportunity, db: Session) -> OpportunityOut:
     latest_assessment = _get_latest_assessment(opp.id, db)
     return OpportunityOut(
         id=opp.id,
         product_id=opp.product_id,
         title=opp.title,
         description=opp.description,
-        origin=opp.origin,
+        source_type=opp.source_type,
+        source_system=opp.source_system,
+        external_reference=opp.external_reference,
+        external_url=opp.external_url,
+        requester_reference=opp.requester_reference,
+        requester_name=opp.requester_name,
+        sponsor_reference=opp.sponsor_reference,
+        sponsor_name=opp.sponsor_name,
+        received_at=opp.received_at,
+        original_context=opp.original_context,
         impacted_area_id=opp.impacted_area_id,
         impacted_area_name=_resolve_area_name(opp.impacted_area_id, db) if opp.impacted_area_id else None,
         responsible_stakeholder_id=opp.responsible_stakeholder_id,
@@ -355,7 +299,6 @@ def _enrich_opportunity(opp: DiscoveryOpportunity, db: Session) -> OpportunityOu
         journey_stage=opp.journey_stage or _default_journey_stage_for_status(opp.status),
         lifecycle_status=opp.lifecycle_status or _default_lifecycle_status_for_status(opp.status),
         priority=opp.priority,
-        primary_source=OpportunitySourceOut.model_validate(primary_source) if primary_source else None,
         latest_assessment=OpportunityAssessmentSummary.model_validate(latest_assessment) if latest_assessment else None,
         created_at=opp.created_at,
         updated_at=opp.updated_at,
@@ -370,16 +313,16 @@ def list_opportunities(
     lifecycle_status: Optional[OpportunityLifecycleStatus] = None,
     db: Session = Depends(get_db),
 ):
-    q = db.query(DiscoveryOpportunity)
+    q = db.query(Opportunity)
     if product_id:
-        q = q.filter(DiscoveryOpportunity.product_id == product_id)
+        q = q.filter(Opportunity.product_id == product_id)
     if status:
-        q = q.filter(DiscoveryOpportunity.status == status)
+        q = q.filter(Opportunity.status == status)
     if journey_stage:
-        q = q.filter(DiscoveryOpportunity.journey_stage == journey_stage)
+        q = q.filter(Opportunity.journey_stage == journey_stage)
     if lifecycle_status:
-        q = q.filter(DiscoveryOpportunity.lifecycle_status == lifecycle_status)
-    return [_enrich_opportunity(o, db) for o in q.order_by(DiscoveryOpportunity.created_at.desc()).all()]
+        q = q.filter(Opportunity.lifecycle_status == lifecycle_status)
+    return [_enrich_opportunity(o, db) for o in q.order_by(Opportunity.created_at.desc()).all()]
 
 
 @router.post("/opportunities", response_model=OpportunityOut, status_code=status.HTTP_201_CREATED)
@@ -387,20 +330,19 @@ def create_opportunity(body: OpportunityCreate, db: Session = Depends(get_db)):
     payload = body.model_dump()
     payload["journey_stage"] = payload.get("journey_stage") or _default_journey_stage_for_status(body.status)
     payload["lifecycle_status"] = payload.get("lifecycle_status") or _default_lifecycle_status_for_status(body.status)
-    obj = BaseRepository(DiscoveryOpportunity, db).create(payload)
-    _ensure_primary_source_for_legacy_origin(obj, db)
+    obj = BaseRepository(Opportunity, db).create(payload)
     return _enrich_opportunity(obj, db)
 
 
 @router.get("/opportunities/{id}", response_model=OpportunityOut)
 def get_opportunity(id: str, db: Session = Depends(get_db)):
-    return _enrich_opportunity(_get_or_404(DiscoveryOpportunity, id, db), db)
+    return _enrich_opportunity(_get_or_404(Opportunity, id, db), db)
 
 
 @router.patch("/opportunities/{id}", response_model=OpportunityOut)
 def update_opportunity(id: str, body: OpportunityUpdate, db: Session = Depends(get_db)):
-    repo = BaseRepository(DiscoveryOpportunity, db)
-    obj = _get_or_404(DiscoveryOpportunity, id, db)
+    repo = BaseRepository(Opportunity, db)
+    obj = _get_or_404(Opportunity, id, db)
     payload = body.model_dump(exclude_unset=True)
 
     next_status = payload.get("status", obj.status)
@@ -416,61 +358,12 @@ def update_opportunity(id: str, body: OpportunityUpdate, db: Session = Depends(g
             payload["lifecycle_status"] = _default_lifecycle_status_for_status(next_status)
 
     updated = repo.update(obj, payload)
-    _ensure_primary_source_for_legacy_origin(updated, db)
     return _enrich_opportunity(updated, db)
-
-
-@router.get("/opportunities/{opp_id}/sources", response_model=list[OpportunitySourceOut])
-def list_opportunity_sources(opp_id: str, db: Session = Depends(get_db)):
-    opp = _get_or_404(DiscoveryOpportunity, opp_id, db)
-    _ensure_primary_source_for_legacy_origin(opp, db)
-    rows = (
-        db.query(OpportunitySource)
-        .filter(OpportunitySource.opportunity_id == opp_id)
-        .order_by(OpportunitySource.is_primary.desc(), OpportunitySource.created_at.asc())
-        .all()
-    )
-    return [OpportunitySourceOut.model_validate(r) for r in rows]
-
-
-@router.post("/opportunities/{opp_id}/sources", response_model=OpportunitySourceOut, status_code=status.HTTP_201_CREATED)
-def create_opportunity_source(opp_id: str, body: OpportunitySourceCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
-    if body.is_primary:
-        db.query(OpportunitySource).filter(OpportunitySource.opportunity_id == opp_id).update({"is_primary": False})
-    obj = OpportunitySource(opportunity_id=opp_id, **body.model_dump())
-    db.add(obj)
-    db.commit()
-    db.refresh(obj)
-    return OpportunitySourceOut.model_validate(obj)
-
-
-@router.patch("/opportunity-sources/{source_id}", response_model=OpportunitySourceOut)
-def update_opportunity_source(source_id: str, body: OpportunitySourceUpdate, db: Session = Depends(get_db)):
-    obj = _get_or_404(OpportunitySource, source_id, db)
-    payload = body.model_dump(exclude_unset=True)
-    if payload.get("is_primary") is True:
-        db.query(OpportunitySource).filter(
-            OpportunitySource.opportunity_id == obj.opportunity_id,
-            OpportunitySource.id != obj.id,
-        ).update({"is_primary": False})
-    for key, value in payload.items():
-        setattr(obj, key, value)
-    db.commit()
-    db.refresh(obj)
-    return OpportunitySourceOut.model_validate(obj)
-
-
-@router.delete("/opportunity-sources/{source_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_opportunity_source(source_id: str, db: Session = Depends(get_db)):
-    obj = _get_or_404(OpportunitySource, source_id, db)
-    db.delete(obj)
-    db.commit()
 
 
 @router.get("/opportunities/{opp_id}/assessments", response_model=list[OpportunityAssessmentOut])
 def list_opportunity_assessments(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = (
         db.query(OpportunityAssessment)
         .filter(OpportunityAssessment.opportunity_id == opp_id)
@@ -482,7 +375,7 @@ def list_opportunity_assessments(opp_id: str, db: Session = Depends(get_db)):
 
 @router.post("/opportunities/{opp_id}/assessments", response_model=OpportunityAssessmentOut, status_code=status.HTTP_201_CREATED)
 def create_opportunity_assessment(opp_id: str, body: OpportunityAssessmentCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     obj = OpportunityAssessment(opportunity_id=opp_id, **body.model_dump())
     db.add(obj)
     db.commit()
@@ -508,18 +401,24 @@ def delete_opportunity_assessment(assessment_id: str, db: Session = Depends(get_
 
 @router.get("/opportunities/{opp_id}/decisions", response_model=list[OpportunityDecisionOut])
 def list_opportunity_decisions(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = (
         db.query(Decision)
-        .filter(Decision.discovery_opportunity_id == opp_id)
+        .filter(Decision.opportunity_id == opp_id)
         .order_by(Decision.decision_date.desc().nullslast(), Decision.created_at.desc())
         .all()
     )
-    return [OpportunityDecisionOut.model_validate(r) for r in rows]
+    return [
+        OpportunityDecisionOut.model_validate({
+            **r.__dict__,
+            "opportunity_id": r.opportunity_id,
+        })
+        for r in rows
+    ]
 
 @router.post("/opportunities/{opp_id}/decisions", response_model=OpportunityDecisionOut, status_code=status.HTTP_201_CREATED)
 def create_opportunity_decision(opp_id: str, body: OpportunityDecisionCreate, db: Session = Depends(get_db)):
-    opp = _get_or_404(DiscoveryOpportunity, opp_id, db)
+    opp = _get_or_404(Opportunity, opp_id, db)
     if body.business_case_id:
         bc = db.get(DiscoveryBusinessCase, body.business_case_id)
         if not bc or bc.opportunity_id != opp_id:
@@ -533,7 +432,7 @@ def create_opportunity_decision(opp_id: str, body: OpportunityDecisionCreate, db
         consequences=body.consequences,
         status=body.status,
         tags=body.tags,
-        discovery_opportunity_id=opp_id,
+        opportunity_id=opp_id,
         business_case_id=body.business_case_id,
         decided_by=body.decided_by,
         decision_date=body.decision_date,
@@ -541,21 +440,27 @@ def create_opportunity_decision(opp_id: str, body: OpportunityDecisionCreate, db
     db.add(obj)
     db.commit()
     db.refresh(obj)
-    return OpportunityDecisionOut.model_validate(obj)
+    return OpportunityDecisionOut.model_validate({
+        **obj.__dict__,
+        "opportunity_id": obj.opportunity_id,
+    })
 
 @router.patch("/opportunity-decisions/{decision_id}", response_model=OpportunityDecisionOut)
 def update_opportunity_decision(decision_id: str, body: OpportunityDecisionUpdate, db: Session = Depends(get_db)):
     obj = _get_or_404(Decision, decision_id, db)
     if body.business_case_id:
         bc = db.get(DiscoveryBusinessCase, body.business_case_id)
-        if not bc or (obj.discovery_opportunity_id and bc.opportunity_id != obj.discovery_opportunity_id):
+        if not bc or (obj.opportunity_id and bc.opportunity_id != obj.opportunity_id):
             raise HTTPException(status_code=404, detail="Business case not found for this opportunity")
 
     for key, value in body.model_dump(exclude_unset=True).items():
         setattr(obj, key, value)
     db.commit()
     db.refresh(obj)
-    return OpportunityDecisionOut.model_validate(obj)
+    return OpportunityDecisionOut.model_validate({
+        **obj.__dict__,
+        "opportunity_id": obj.opportunity_id,
+    })
 
 @router.delete("/opportunity-decisions/{decision_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_opportunity_decision(decision_id: str, db: Session = Depends(get_db)):

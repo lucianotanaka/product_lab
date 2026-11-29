@@ -5,7 +5,7 @@ from .endpoints import (
     roadmap, stakeholders, vpc, stats, backlog, communication,
     users, team_members, discovery, discovery_business, opportunities, requirements, process_mapping,
     companies, business_areas, integrations, meetings, attachments,
-    raci, followups, business_domains, flows_data, wsjf, executive_report,
+    raci, followups, business_domains, flows_data, wsjf, executive_report, intakes,
 )
 
 router = APIRouter()
@@ -40,6 +40,7 @@ router.include_router(process_mapping.router, prefix="/processes",       tags=["
 router.include_router(business_areas.router,  prefix="/business-areas",  tags=["Business Areas"],   dependencies=_auth)
 router.include_router(companies.router,       prefix="/companies",       tags=["Companies"],        dependencies=_auth)
 router.include_router(integrations.router,    prefix="/integrations",    tags=["Integrations"],     dependencies=_auth)
+router.include_router(intakes.router,         prefix="/intakes",         tags=["Intakes"],          dependencies=_auth)
 router.include_router(meetings.router,        prefix="/meetings",        tags=["Meetings"],         dependencies=_auth)
 router.include_router(attachments.router,     prefix="/attachments",     tags=["Attachments"],      dependencies=_auth)
 router.include_router(raci.router,            prefix="/raci",            tags=["RACI"],             dependencies=_auth)

@@ -11,7 +11,7 @@ from app.models.discovery import (
     BusinessCaseStatus,
     CharterStatus,
     DiscoveryBusinessCase,
-    DiscoveryOpportunity,
+    Opportunity,
     ProjectCharter,
 )
 from app.models.roadmap import RoadmapItem, RoadmapItemStatus, RoadmapItemType
@@ -138,7 +138,7 @@ class ProjectCharterOut(BaseModel):
 
 @router.get("/opportunities/{opp_id}/business-case", response_model=Optional[BusinessCaseOut])
 def get_business_case(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     return (
         db.query(DiscoveryBusinessCase)
         .filter(
@@ -151,7 +151,7 @@ def get_business_case(opp_id: str, db: Session = Depends(get_db)):
 
 @router.put("/opportunities/{opp_id}/business-case", response_model=BusinessCaseOut)
 def upsert_business_case(opp_id: str, body: BusinessCaseUpsert, db: Session = Depends(get_db)):
-    opp = _get_or_404(DiscoveryOpportunity, opp_id, db)
+    opp = _get_or_404(Opportunity, opp_id, db)
     obj = (
         db.query(DiscoveryBusinessCase)
         .filter(
@@ -184,7 +184,7 @@ def upsert_business_case(opp_id: str, body: BusinessCaseUpsert, db: Session = De
 
 @router.get("/opportunities/{opp_id}/project-charter", response_model=Optional[ProjectCharterOut])
 def get_project_charter_by_opportunity(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     return (
         db.query(ProjectCharter)
         .filter(ProjectCharter.opportunity_id == opp_id, ProjectCharter.is_deleted == False)
@@ -196,7 +196,7 @@ def get_project_charter_by_opportunity(opp_id: str, db: Session = Depends(get_db
 def upsert_project_charter_for_opportunity(
     opp_id: str, body: ProjectCharterUpsert, db: Session = Depends(get_db)
 ):
-    opp = _get_or_404(DiscoveryOpportunity, opp_id, db)
+    opp = _get_or_404(Opportunity, opp_id, db)
     if body.business_case_id:
         bc = _get_or_404(DiscoveryBusinessCase, body.business_case_id, db)
         if bc.opportunity_id != opp_id:
@@ -307,7 +307,7 @@ def forward_opportunity_to_roadmap(
     body: ForwardToRoadmapIn,
     db: Session = Depends(get_db),
 ):
-    opp = _get_or_404(DiscoveryOpportunity, opp_id, db)
+    opp = _get_or_404(Opportunity, opp_id, db)
 
     business_case = (
         db.query(DiscoveryBusinessCase)

@@ -34,6 +34,17 @@ interface PreviewResult {
   summary: { items_new:number; items_modified:number; items_equal:number; items_orphan:number; sprints_new:number; sprints_modified:number; sprints_equal:number; };
   items: { new:DiffItem[]; modified:DiffItem[]; equal:DiffItem[]; orphan:DiffItem[]; };
   sprints: { new:DiffSprint[]; modified:DiffSprint[]; equal:DiffSprint[]; };
+  meta?: {
+    fetch_diagnostics?: {
+      requested_ids_count?: number;
+      requested_ids_sample?: string[];
+      detail_returned_ids_sample?: string[];
+      detail_missing_ids_count?: number;
+      detail_missing_ids_sample?: string[];
+      filtered_out_ids_count?: number;
+      filtered_out_ids_sample?: string[];
+    };
+  };
 }
 
 interface DiagnosticsResult {
@@ -337,7 +348,11 @@ export default function IntegrationsPage() {
     try {
       const result = await apiPost<PreviewResult>(`/integrations/connections/${c.id}/sync/preview`, {});
       setPreview(result);
-      const autoItems = new Set([...result.items.new.map(i=>i.ado_id), ...result.items.modified.map(i=>i.ado_id)]);
+      const autoItems = new Set([
+        ...result.items.new.map(i=>i.ado_id),
+        ...result.items.modified.map(i=>i.ado_id),
+        ...result.items.equal.map(i=>i.ado_id),
+      ]);
       const autoSprints = new Set([...result.sprints.new.map(s=>s.ado_path), ...result.sprints.modified.map(s=>s.ado_path)]);
       setSelItems(autoItems); setSelSprints(autoSprints);
       setModal("preview");
@@ -951,6 +966,20 @@ export default function IntegrationsPage() {
                 )}
               </div>
 
+              {preview.meta?.fetch_diagnostics?.detail_missing_ids_count ? (
+                <div style={{marginBottom:14,padding:"10px 12px",border:"1px solid rgba(255,68,102,0.18)",background:"rgba(255,68,102,0.06)"}}>
+                  <div style={{fontSize:9,color:"#ff4466",letterSpacing:2,marginBottom:6}}>// ADO DETAIL WARNING //</div>
+                  <div style={{fontSize:10,color:"#c8dce8",lineHeight:1.6}}>
+                    {preview.meta.fetch_diagnostics.detail_missing_ids_count} item(ns) retornado(s) pela WIQL não vieram no detalhe do ADO.
+                  </div>
+                  {preview.meta.fetch_diagnostics.detail_missing_ids_sample && preview.meta.fetch_diagnostics.detail_missing_ids_sample.length > 0 && (
+                    <div style={{fontSize:9,color:"#7899b0",marginTop:6}}>
+                      Missing sample: {preview.meta.fetch_diagnostics.detail_missing_ids_sample.join(", ")}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
               {previewTypeOptions.length > 0 && (
                 <div style={{marginBottom:14}}>
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
@@ -1176,7 +1205,7 @@ export default function IntegrationsPage() {
                     </span>
                   ) : typeFilters.size > 0
                     ? `APPLY ${selectedVisibleItemCount} ITEMS + ${selectedVisibleSprintCount} SPRINTS ⟩`
-                    : `APPLY SELECTED (${selItems.size + selSprints.size}) ⟩`}
+                    : `APPLY SELECTED (${selItems.size} ITEMS · ${selSprints.size} SPRINTS) ⟩`}
                 </button>
               </div>
             </div>

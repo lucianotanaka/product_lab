@@ -22,6 +22,8 @@ import ProcessMappingPage from "./modules/process_mapping/pages/ProcessMappingPa
 import CompaniesPage from "./modules/companies/pages/CompaniesPage";
 import BusinessAreasPage from "./modules/business_areas/pages/BusinessAreasPage";
 import IntegrationsPage from "./modules/integrations/pages/IntegrationsPage";
+import IntakesPage from "./modules/intakes/pages/IntakesPage";
+import IntakeDetailPage from "./modules/intakes/pages/IntakeDetailPage";
 import AIAgentPage from "./modules/ai_agent/pages/AIAgentPage";
 import MeetingsPage from "./modules/meetings/pages/MeetingsPage";
 import RaciPage from "./modules/raci/pages/RaciPage";
@@ -91,6 +93,7 @@ const ROUTE_SCIENCE: Record<string, string> = {
   "/settings/companies":     "molecular",
   "/settings/business-areas":"molecular",
   "/settings/integrations":  "molecular",
+  "/modules/intakes":        "astrophysics",
 };
 
 function ScienceThemeWrapper({ children }: { children: React.ReactNode }) {
@@ -124,6 +127,8 @@ function AppRoutes() {
       <Route path="/modules/process-mapping" element={<P component={ProcessMappingPage} />} />
       <Route path="/modules/meetings" element={<P component={MeetingsPage} />} />
       <Route path="/modules/ai-agent" element={<P component={AIAgentPage} />} />
+      <Route path="/modules/intakes" element={<P component={IntakesPage} />} />
+      <Route path="/modules/intakes/:id" element={<P component={IntakeDetailPage} />} />
       <Route path="/modules/raci" element={<P component={RaciPage} />} />
       <Route path="/modules/followups" element={<P component={FollowUpsPage} />} />
       <Route path="/modules/business-domains" element={<P component={BusinessDomainPage} />} />

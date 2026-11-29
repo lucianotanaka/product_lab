@@ -16,7 +16,7 @@ from .process_mapping import (
     BusinessArea, ProcessGroup, ProcessTool,
 )
 from .discovery import (
-    DiscoveryOpportunity, DiscoveryProblemStatement,
+    Opportunity, DiscoveryProblemStatement,
     DiscoveryJTBD, DiscoveryResearch, DiscoveryInsight, DiscoveryAssumption,
     DiscoverySolutionIdea, DiscoveryExperiment, DiscoverySuccessMetric,
     DiscoveryBusinessCase, ProjectCharter,
@@ -43,6 +43,8 @@ from .integration import (
     IntegrationFieldSchema, IntegrationConnection, IntegrationSyncLog,
     IntegrationProvider, IntegrationScope,
 )
+from .intake import Intake, IntakeSourceSystem, IntakeSyncStatus, IntakeProcessingStage, IntakeDecisionStatus, IntakeTransitionSyncStatus
+from .intake_discussion import IntakeDiscussionEntry
 from .communication import (
     CommunicationType, CommunicationTemplate, TemplateSection,
     Communication, CommunicationSchedule,
@@ -60,7 +62,7 @@ __all__ = [
     # Process Mapping
     "Process", "ProcessNode", "ProcessEdge", "ProcessNodeRelation",
     # Discovery
-    "DiscoveryOpportunity", "DiscoveryProblemStatement",
+    "Opportunity", "DiscoveryProblemStatement",
     "DiscoveryJTBD", "DiscoveryResearch", "DiscoveryInsight", "DiscoveryAssumption",
     "DiscoverySolutionIdea", "DiscoveryExperiment", "DiscoverySuccessMetric",
     "DiscoveryBusinessCase", "ProjectCharter",
@@ -87,6 +89,10 @@ __all__ = [
     # Integrations
     "IntegrationFieldSchema", "IntegrationConnection", "IntegrationSyncLog",
     "IntegrationProvider", "IntegrationScope",
+    # Intake
+    "Intake", "IntakeSourceSystem", "IntakeSyncStatus",
+    "IntakeProcessingStage", "IntakeDecisionStatus", "IntakeTransitionSyncStatus",
+    "IntakeDiscussionEntry",
     # Communication Domain
     "CommunicationType", "CommunicationTemplate", "TemplateSection",
     "Communication", "CommunicationSchedule",

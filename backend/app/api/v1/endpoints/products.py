@@ -92,6 +92,39 @@ def get_product_dashboard(id: int, db: Session = Depends(get_db)):
            WHERE c.product_id = :p AND pub.status = 'IN_REVIEW'""",
         p=pid_int
     )
+    intake_sla_warning = scalar(
+        """
+        SELECT COUNT(*)
+          FROM intakes
+         WHERE product_id = :p
+           AND is_active = true
+           AND ado_state IN ('Novo', 'Em Avaliação')
+           AND EXTRACT(EPOCH FROM (now() - COALESCE(ado_created_date, created_at))) / 3600 >= 29
+           AND EXTRACT(EPOCH FROM (now() - COALESCE(ado_created_date, created_at))) / 3600 <= 48
+        """,
+        p=pid_int
+    )
+    intake_sla_breached = scalar(
+        """
+        SELECT COUNT(*)
+          FROM intakes
+         WHERE product_id = :p
+           AND is_active = true
+           AND ado_state IN ('Novo', 'Em Avaliação')
+           AND EXTRACT(EPOCH FROM (now() - COALESCE(ado_created_date, created_at))) / 3600 > 48
+        """,
+        p=pid_int
+    )
+    intake_sla_paused = scalar(
+        """
+        SELECT COUNT(*)
+          FROM intakes
+         WHERE product_id = :p
+           AND is_active = true
+           AND ado_state = 'Aguardando Informação'
+        """,
+        p=pid_int
+    )
 
     # ── attention items ───────────────────────────────────────────────────────
     attention = []
@@ -135,6 +168,9 @@ def get_product_dashboard(id: int, db: Session = Depends(get_db)):
             "stakeholders":        stakeholders_total,
             "roadmap_upcoming":    roadmap_upcoming,
             "publications_review": publications_review,
+            "intake_sla_breached": intake_sla_breached,
+            "intake_sla_warning":  intake_sla_warning,
+            "intake_sla_paused":   intake_sla_paused,
         },
         "attention": attention[:8],  # max 8 items
     }

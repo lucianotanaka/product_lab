@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.core.database import get_db
 from app.repositories.base import BaseRepository
 from app.models.discovery import (
-    DiscoveryOpportunity, OpportunityStatus,
+    Opportunity, OpportunityStatus,
     DiscoveryOpportunityArea,
     DiscoveryProblemStatement, DiscoveryProblemAffectedArea,
     DiscoveryJTBD, JobType,
@@ -96,14 +96,14 @@ def _enrich_problem(obj: DiscoveryProblemStatement, db: Session) -> ProblemState
 
 @router.get("/opportunities/{opp_id}/problem-statement", response_model=Optional[ProblemStatementOut])
 def get_problem_statement(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     obj = db.query(DiscoveryProblemStatement).filter(DiscoveryProblemStatement.opportunity_id == opp_id).first()
     return _enrich_problem(obj, db) if obj else None
 
 @router.put("/opportunities/{opp_id}/problem-statement", response_model=ProblemStatementOut)
 def upsert_problem_statement(opp_id: str, body: ProblemStatementUpsert, db: Session = Depends(get_db)):
     """Create or fully replace the problem statement for an opportunity."""
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     obj = db.query(DiscoveryProblemStatement).filter(DiscoveryProblemStatement.opportunity_id == opp_id).first()
     data = body.model_dump()
     if obj:
@@ -129,7 +129,7 @@ class ProblemAffectedAreaUpdate(BaseModel):
 
 @router.get("/opportunities/{opp_id}/problem-statement/affected-areas", response_model=list[ProblemAffectedAreaOut])
 def list_problem_affected_areas(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     ps = db.query(DiscoveryProblemStatement).filter(DiscoveryProblemStatement.opportunity_id == opp_id).first()
     if not ps:
         return []
@@ -144,7 +144,7 @@ def list_problem_affected_areas(opp_id: str, db: Session = Depends(get_db)):
 
 @router.post("/opportunities/{opp_id}/problem-statement/affected-areas", response_model=ProblemAffectedAreaOut, status_code=status.HTTP_201_CREATED)
 def add_problem_affected_area(opp_id: str, body: ProblemAffectedAreaCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     ps = db.query(DiscoveryProblemStatement).filter(DiscoveryProblemStatement.opportunity_id == opp_id).first()
     if not ps:
         # Auto-create empty problem statement if it doesn't exist yet
@@ -200,7 +200,7 @@ def generate_vpc_from_discovery(opp_id: str, db: Session = Depends(get_db)):
     """
     from app.models.vpc import VPCCanvas, VPCItem
 
-    opp = _get_or_404(DiscoveryOpportunity, opp_id, db)
+    opp = _get_or_404(Opportunity, opp_id, db)
 
     # Create canvas
     canvas_id = str(_uuid.uuid4())
@@ -210,7 +210,7 @@ def generate_vpc_from_discovery(opp_id: str, db: Session = Depends(get_db)):
         product_id=str(opp.product_id),
         name=canvas_name,
         description=f"Gerado automaticamente a partir da oportunidade: {opp.title}",
-        discovery_opportunity_id=opp_id,
+        opportunity_id=opp_id,
     )
     db.add(canvas)
     db.flush()
@@ -329,13 +329,13 @@ def _enrich_jtbd(j: DiscoveryJTBD, db: Session) -> JTBDOut:
 
 @router.get("/opportunities/{opp_id}/jtbd", response_model=list[JTBDOut])
 def list_jtbd(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoveryJTBD).filter(DiscoveryJTBD.opportunity_id == opp_id).all()
     return [_enrich_jtbd(r, db) for r in rows]
 
 @router.post("/opportunities/{opp_id}/jtbd", response_model=JTBDOut, status_code=status.HTTP_201_CREATED)
 def create_jtbd(opp_id: str, body: JTBDCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
     obj = BaseRepository(DiscoveryJTBD, db).create(data)
     return _enrich_jtbd(obj, db)
@@ -469,13 +469,13 @@ class ResearchOut(BaseModel):
 
 @router.get("/opportunities/{opp_id}/research", response_model=list[ResearchOut])
 def list_research(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoveryResearch).filter(DiscoveryResearch.opportunity_id == opp_id).all()
     return [ResearchOut.model_validate(r) for r in rows]
 
 @router.post("/opportunities/{opp_id}/research", response_model=ResearchOut, status_code=status.HTTP_201_CREATED)
 def create_research(opp_id: str, body: ResearchCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     _ensure_research_answers_session_columns(db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
     # Auto-create answers from template questions
@@ -760,13 +760,13 @@ class InsightOut(BaseModel):
 
 @router.get("/opportunities/{opp_id}/insights", response_model=list[InsightOut])
 def list_insights(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoveryInsight).filter(DiscoveryInsight.opportunity_id == opp_id).all()
     return [InsightOut.model_validate(r) for r in rows]
 
 @router.post("/opportunities/{opp_id}/insights", response_model=InsightOut, status_code=status.HTTP_201_CREATED)
 def create_insight(opp_id: str, body: InsightCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
     return BaseRepository(DiscoveryInsight, db).create(data)
 
@@ -813,13 +813,13 @@ class AssumptionOut(BaseModel):
 
 @router.get("/opportunities/{opp_id}/assumptions", response_model=list[AssumptionOut])
 def list_assumptions(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoveryAssumption).filter(DiscoveryAssumption.opportunity_id == opp_id).all()
     return [AssumptionOut.model_validate(r) for r in rows]
 
 @router.post("/opportunities/{opp_id}/assumptions", response_model=AssumptionOut, status_code=status.HTTP_201_CREATED)
 def create_assumption(opp_id: str, body: AssumptionCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
     return BaseRepository(DiscoveryAssumption, db).create(data)
 
@@ -869,13 +869,13 @@ class SolutionIdeaOut(BaseModel):
 
 @router.get("/opportunities/{opp_id}/solution-ideas", response_model=list[SolutionIdeaOut])
 def list_solution_ideas(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoverySolutionIdea).filter(DiscoverySolutionIdea.opportunity_id == opp_id).all()
     return [SolutionIdeaOut.model_validate(r) for r in rows]
 
 @router.post("/opportunities/{opp_id}/solution-ideas", response_model=SolutionIdeaOut, status_code=status.HTTP_201_CREATED)
 def create_solution_idea(opp_id: str, body: SolutionIdeaCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
     return BaseRepository(DiscoverySolutionIdea, db).create(data)
 
@@ -926,13 +926,13 @@ class ExperimentOut(BaseModel):
 
 @router.get("/opportunities/{opp_id}/experiments", response_model=list[ExperimentOut])
 def list_experiments(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoveryExperiment).filter(DiscoveryExperiment.opportunity_id == opp_id).all()
     return [ExperimentOut.model_validate(r) for r in rows]
 
 @router.post("/opportunities/{opp_id}/experiments", response_model=ExperimentOut, status_code=status.HTTP_201_CREATED)
 def create_experiment(opp_id: str, body: ExperimentCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
     return BaseRepository(DiscoveryExperiment, db).create(data)
 
@@ -978,13 +978,13 @@ class SuccessMetricOut(BaseModel):
 
 @router.get("/opportunities/{opp_id}/success-metrics", response_model=list[SuccessMetricOut])
 def list_success_metrics(opp_id: str, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoverySuccessMetric).filter(DiscoverySuccessMetric.opportunity_id == opp_id).all()
     return [SuccessMetricOut.model_validate(r) for r in rows]
 
 @router.post("/opportunities/{opp_id}/success-metrics", response_model=SuccessMetricOut, status_code=status.HTTP_201_CREATED)
 def create_success_metric(opp_id: str, body: SuccessMetricCreate, db: Session = Depends(get_db)):
-    _get_or_404(DiscoveryOpportunity, opp_id, db)
+    _get_or_404(Opportunity, opp_id, db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
     return BaseRepository(DiscoverySuccessMetric, db).create(data)
 

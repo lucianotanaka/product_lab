@@ -14,7 +14,7 @@ class BacklogItem(Base):
     requester_stakeholder_id = Column(Integer, nullable=True)  # FK → stakeholders.stakeholder_id
     assigned_to_member_id    = Column(Integer, nullable=True)  # FK → team_members.member_id
     management_owner_member_id = Column(Integer, nullable=True)  # owner manual no Product Lab
-    discovery_opportunity_id = Column(String(36), nullable=True, index=True)  # FK → discovery_opportunities.id
+    opportunity_id = Column(String(36), nullable=True, index=True)
     ado_id                   = Column(String(50))
     ado_work_item_type       = Column(String(100), nullable=True)
     enabler_type             = Column(String(100), nullable=True)

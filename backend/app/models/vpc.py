@@ -21,7 +21,7 @@ class VPCCanvas(Base):
     product_id               = Column(String(36), nullable=False, index=True)
     name                     = Column(String(150), nullable=False, default="Canvas Principal")
     description              = Column(Text, nullable=True)
-    discovery_opportunity_id = Column(String(36), nullable=True, index=True)  # FK → discovery_opportunities
+    opportunity_id = Column(String(36), nullable=True, index=True)
     created_at               = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at               = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

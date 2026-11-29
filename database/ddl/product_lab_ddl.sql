@@ -3776,11 +3776,27 @@ CREATE TABLE public.publications (
 	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	rendered_html text NULL,
 	export_payload jsonb NULL,
+	owner_name varchar(200) NULL,
+	occurrence_kind varchar(30) DEFAULT 'SCHEDULED'::character varying NOT NULL,
+	operational_status varchar(30) DEFAULT 'PLANNED'::character varying NOT NULL,
+	due_at timestamp NULL,
+	occurred_at timestamp NULL,
+	followup_id varchar(36) NULL,
+	meeting_id varchar(36) NULL,
+	outcome_summary text NULL,
+	next_occurrence_date date NULL,
+	source_reason varchar(100) NULL,
+	is_followup_generated bool DEFAULT false NOT NULL,
+	CONSTRAINT ck_publications_occurrence_kind CHECK (((occurrence_kind)::text = ANY ((ARRAY['SCHEDULED'::character varying, 'EVENT'::character varying, 'MANUAL'::character varying, 'FOLLOW_UP'::character varying, 'ESCALATION'::character varying])::text[]))),
+	CONSTRAINT ck_publications_operational_status CHECK (((operational_status)::text = ANY ((ARRAY['PLANNED'::character varying, 'DUE'::character varying, 'IN_PREPARATION'::character varying, 'READY'::character varying, 'PRESENTED'::character varying, 'CANCELLED'::character varying, 'OVERDUE'::character varying])::text[]))),
 	CONSTRAINT ck_publications_reference_dates CHECK (((reference_start_date IS NULL) OR (reference_end_date IS NULL) OR (reference_end_date >= reference_start_date))),
 	CONSTRAINT ck_publications_status CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('GENERATING'::character varying)::text, ('GENERATED'::character varying)::text, ('IN_REVIEW'::character varying)::text, ('APPROVED'::character varying)::text, ('PUBLISHED'::character varying)::text, ('ARCHIVED'::character varying)::text, ('CANCELLED'::character varying)::text]))),
 	CONSTRAINT ck_publications_version_number CHECK ((version_number > 0)),
 	CONSTRAINT publications_communication_id_not_null NOT NULL communication_id,
 	CONSTRAINT publications_created_at_not_null NOT NULL created_at,
+	CONSTRAINT publications_is_followup_generated_not_null NOT NULL is_followup_generated,
+	CONSTRAINT publications_occurrence_kind_not_null NOT NULL occurrence_kind,
+	CONSTRAINT publications_operational_status_not_null NOT NULL operational_status,
 	CONSTRAINT publications_pkey PRIMARY KEY (publication_id),
 	CONSTRAINT publications_publication_id_not_null NOT NULL publication_id,
 	CONSTRAINT publications_status_not_null NOT NULL status,
@@ -3790,9 +3806,15 @@ CREATE TABLE public.publications (
 	CONSTRAINT uq_publications_reference UNIQUE (communication_id, reference_label),
 	CONSTRAINT fk_publications_communication FOREIGN KEY (communication_id) REFERENCES public.communications(communication_id) ON DELETE RESTRICT,
 	CONSTRAINT fk_publications_created_by FOREIGN KEY (created_by) REFERENCES public.users(user_id) ON DELETE SET NULL,
+	CONSTRAINT fk_publications_followup FOREIGN KEY (followup_id) REFERENCES public.followups(id) ON DELETE SET NULL,
+	CONSTRAINT fk_publications_meeting_occurrence FOREIGN KEY (meeting_id) REFERENCES public.meetings(id) ON DELETE SET NULL,
 	CONSTRAINT fk_publications_updated_by FOREIGN KEY (updated_by) REFERENCES public.users(user_id) ON DELETE SET NULL
 );
 CREATE INDEX idx_publications_communication ON public.publications USING btree (communication_id);
+CREATE INDEX idx_publications_due_at ON public.publications USING btree (due_at);
+CREATE INDEX idx_publications_followup_id ON public.publications USING btree (followup_id);
+CREATE INDEX idx_publications_meeting_occurrence ON public.publications USING btree (meeting_id);
+CREATE INDEX idx_publications_operational_status ON public.publications USING btree (operational_status);
 CREATE INDEX idx_publications_planned_date ON public.publications USING btree (planned_publication_date);
 CREATE INDEX idx_publications_published_at ON public.publications USING btree (published_at);
 CREATE INDEX idx_publications_reference_dates ON public.publications USING btree (reference_start_date, reference_end_date);

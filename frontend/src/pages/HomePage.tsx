@@ -22,6 +22,7 @@ interface DashboardData {
   metrics: {
     open_risks: number; high_risks: number; backlog_open: number; backlog_total: number;
     decisions_recent: number; stakeholders: number; roadmap_upcoming: number; publications_review: number;
+    intake_sla_breached?: number; intake_sla_warning?: number; intake_sla_paused?: number;
   };
   attention: Array<{ type: string; severity: string; title: string; detail: string; link: string }>;
 }
@@ -67,6 +68,7 @@ const MODULE_ROUTES: Record<string, string> = {
   followups: "/modules/followups",
   business_domains: "/modules/business-domains",
   executive_report: "/modules/executive-report",
+  intakes: "/modules/intakes",
 };
 
 interface Module { id: string; icon: string; status: "ATIVO" | "SYNC" | "STANDBY"; color: string; }
@@ -85,6 +87,7 @@ const MODULES: Module[] = [
   { id: "discovery",      icon: "◎", status: "ATIVO",   color: "#00e5cc" },
   { id: "requirements",   icon: "◫", status: "ATIVO",   color: "#00e5cc" },
   { id: "process_mapping",icon: "⊞", status: "ATIVO",   color: "#c084fc" },
+  { id: "intakes",        icon: "◌", status: "ATIVO",   color: "#8b5cf6" },
   { id: "meetings",       icon: "◷", status: "ATIVO",   color: "#00d4ff" },
   { id: "raci",           icon: "◈", status: "ATIVO",   color: "#ff9900" },
   { id: "followups",      icon: "⊙", status: "ATIVO",   color: "#f59e0b" },
@@ -179,15 +182,12 @@ function CircularGauge({ value, max = 100, color, icon, label, onClick }: {
 
 // ─── Module Categories with Science Themes ────────────────────────────────────
 const MODULE_CATEGORIES = [
-  { id: "discover", scienceId: "astrophysics", scienceLabel: "ASTROFÍSICA", color: "#7c3aed", color2: "#4f46e5", SciIcon: OrbitalRingIcon,     modules: ["discovery", "vpc", "process_mapping"] },
+  { id: "discover", scienceId: "astrophysics", scienceLabel: "ASTROFÍSICA", color: "#7c3aed", color2: "#4f46e5", SciIcon: OrbitalRingIcon,     modules: ["intakes", "discovery", "vpc", "process_mapping"] },
   { id: "define",   scienceId: "quantum",      scienceLabel: "FÍS. QUÂNTICA",color: "#0ea5e9", color2: "#7dd3fc", SciIcon: CrystalHexIcon,      modules: ["requirements", "decisions", "knowledge", "business_domains"] },
   { id: "deliver",  scienceId: "plasma",       scienceLabel: "FÍS. PLASMA",  color: "#f97316", color2: "#fbbf24", SciIcon: PlasmaArcIcon,       modules: ["roadmap", "backlog", "prioritization"] },
   { id: "operate",  scienceId: "neural",       scienceLabel: "NEUROCIÊNCIA", color: "#10b981", color2: "#34d399", SciIcon: NeuralWaveIcon,      modules: ["meetings", "communication", "ai_agent", "stakeholders", "risks", "raci", "followups"] },
   { id: "setup",    scienceId: "molecular",    scienceLabel: "BIO. MOLECULAR",color: "#eab308", color2: "#fde047", SciIcon: HelixMoleculeIcon,  modules: [] },
 ];
-
-const SEV_COLOR: Record<string, string> = { HIGH: "#ff6b6b", MEDIUM: "#ff9900", LOW: "#00ff88" };
-const TYPE_ICON: Record<string, string>  = { RISK: "△", BACKLOG: "◫", PUBLICATION: "◈", DECISION: "◎" };
 
 const ENTITY_LABELS: Record<string, string> = {
   discovery_research: "Research", discovery_opportunity: "Discovery",
@@ -399,7 +399,7 @@ function ProductCockpit({ dashboard, followupSummary, onNavigate, overviewKpis }
   overviewKpis?: { attention_items: number; decisions_pending: number; roadmap_blocked: number; roadmap_attention: number; risks_open: number; } | null;
 }) {
   const { t } = useTranslation();
-  const { product, metrics, attention } = dashboard;
+  const { product, metrics } = dashboard;
   const metricCards = [
     { label: t("cockpit.metric_open_risks"),  value: metrics.open_risks,  color: metrics.high_risks > 0 ? "#ff6b6b" : "#00ff88", icon: "△", link: "/modules/risks" },
     { label: t("cockpit.metric_high_risks"),  value: metrics.high_risks,  color: metrics.high_risks > 0 ? "#ff6b6b" : "#7899b0", icon: "⚠", link: "/modules/risks" },
@@ -407,6 +407,20 @@ function ProductCockpit({ dashboard, followupSummary, onNavigate, overviewKpis }
     { label: t("cockpit.metric_decisions"),    value: metrics.decisions_recent,    color: "#00ff88", icon: "◎", link: "/modules/decisions" },
     { label: t("cockpit.metric_roadmap"),      value: metrics.roadmap_upcoming,    color: "#00d4ff", icon: "⬢", link: "/modules/roadmap" },
     { label: t("cockpit.metric_publications"), value: metrics.publications_review, color: metrics.publications_review > 0 ? "#ff9900" : "#7899b0", icon: "◈", link: "/modules/communication" },
+    {
+      label: t("cockpit.metric_intake_sla_risk"),
+      value: (metrics.intake_sla_warning ?? 0) + (metrics.intake_sla_paused ?? 0),
+      color: (metrics.intake_sla_warning ?? 0) > 0 ? "#ff9900" : (metrics.intake_sla_paused ?? 0) > 0 ? "#00d4ff" : "#7899b0",
+      icon: "◌",
+      link: "/modules/intakes",
+    },
+    {
+      label: t("cockpit.metric_intake_sla_lost"),
+      value: metrics.intake_sla_breached ?? 0,
+      color: (metrics.intake_sla_breached ?? 0) > 0 ? "#ff4466" : "#7899b0",
+      icon: "◌",
+      link: "/modules/intakes",
+    },
     { label: t("cockpit.metric_stakeholders"), value: metrics.stakeholders,        color: "#00e5cc", icon: "◉", link: "/modules/stakeholders" },
     ...(followupSummary ? [{
       label: followupSummary.overdue > 0
@@ -468,24 +482,6 @@ function ProductCockpit({ dashboard, followupSummary, onNavigate, overviewKpis }
                 <span>⏳</span><span style={{ fontWeight: 700 }}>{overviewKpis.decisions_pending}</span><span style={{ opacity: 0.8 }}>decisão(ões) pendente(s)</span>
               </button>
             )}
-          </div>
-        </div>
-      )}
-      {attention.length > 0 && (
-        <div className="cockpit-attention">
-          <div className="cockpit-attention__header"><span className="section-eyebrow">{t("cockpit.needs_attention")}</span></div>
-          <div className="cockpit-attention__list">
-            {attention.map((item, i) => (
-              <button key={i} className="attention-item" onClick={() => onNavigate(item.link)} style={{ "--att-color": SEV_COLOR[item.severity] ?? "#7899b0" } as React.CSSProperties}>
-                <span className="attention-item__icon" style={{ color: SEV_COLOR[item.severity] }}>{TYPE_ICON[item.type] ?? "◆"}</span>
-                <div className="attention-item__body">
-                  <span className="attention-item__type" style={{ color: SEV_COLOR[item.severity] }}>{item.type}</span>
-                  <span className="attention-item__title">{item.title}</span>
-                  <span className="attention-item__detail">{item.detail}</span>
-                </div>
-                <span className="attention-item__arrow" style={{ color: SEV_COLOR[item.severity] }}>⟩</span>
-              </button>
-            ))}
           </div>
         </div>
       )}

@@ -41,7 +41,7 @@ class BacklogItemCreate(BaseModel):
     requester_stakeholder_id:    Optional[int]  = None
     assigned_to_member_id:       Optional[int]  = None
     management_owner_member_id:  Optional[int]  = None
-    discovery_opportunity_id:    Optional[str]  = None
+    opportunity_id:              Optional[str]  = None
     ado_id:                      Optional[str]  = None
     ado_work_item_type:          Optional[str]  = None
     enabler_type:                Optional[str]  = None
@@ -68,7 +68,7 @@ class BacklogItemUpdate(BaseModel):
     requester_stakeholder_id:    Optional[int]  = None
     assigned_to_member_id:       Optional[int]  = None
     management_owner_member_id:  Optional[int]  = None
-    discovery_opportunity_id:    Optional[str]  = None
+    opportunity_id:              Optional[str]  = None
     ado_id:                      Optional[str]  = None
     ado_work_item_type:          Optional[str]  = None
     enabler_type:                Optional[str]  = None
@@ -98,8 +98,8 @@ class BacklogItemOut(BaseModel):
     requester_stakeholder_id:        Optional[int]  = None
     assigned_to_member_id:           Optional[int]  = None
     management_owner_member_id:      Optional[int]  = None
-    discovery_opportunity_id:        Optional[str]  = None
-    discovery_opportunity_title:     Optional[str]  = None
+    opportunity_id:                  Optional[str]  = None
+    opportunity_title:               Optional[str]  = None
     ado_id:                          Optional[str]  = None
     ado_work_item_type:              Optional[str]  = None
     enabler_type:                    Optional[str]  = None
@@ -203,12 +203,13 @@ def _now_local() -> datetime:
 
 def _item_to_out(item: BacklogItem, db: Session) -> BacklogItemOut:
     out = BacklogItemOut.model_validate(item)
-    if item.discovery_opportunity_id:
+    if item.opportunity_id:
         try:
-            from app.models.discovery import DiscoveryOpportunity
-            opp = db.get(DiscoveryOpportunity, item.discovery_opportunity_id)
+            from app.models.discovery import Opportunity
+            opp = db.get(Opportunity, item.opportunity_id)
             if opp:
-                out.discovery_opportunity_title = opp.title
+                out.opportunity_id = item.opportunity_id
+                out.opportunity_title = opp.title
         except Exception:
             pass
     if item.item_type_id:
@@ -1195,13 +1196,12 @@ def list_items(
             q = q.filter(or_(*conditions))
     total = q.count()
     items = q.order_by(BacklogItem.item_id.desc()).offset((page - 1) * size).limit(size).all()
-    # Enrich with discovery opportunity titles
-    opp_ids = {i.discovery_opportunity_id for i in items if i.discovery_opportunity_id}
+    opp_ids = {i.opportunity_id for i in items if i.opportunity_id}
     opp_map: dict = {}
     if opp_ids:
         try:
-            from app.models.discovery import DiscoveryOpportunity
-            opps = db.query(DiscoveryOpportunity).filter(DiscoveryOpportunity.id.in_(opp_ids)).all()
+            from app.models.discovery import Opportunity
+            opps = db.query(Opportunity).filter(Opportunity.id.in_(opp_ids)).all()
             opp_map = {o.id: o.title for o in opps}
         except Exception:
             pass
@@ -1214,8 +1214,9 @@ def list_items(
     enriched = []
     for i in items:
         out = BacklogItemOut.model_validate(i)
-        if i.discovery_opportunity_id:
-            out.discovery_opportunity_title = opp_map.get(i.discovery_opportunity_id)
+        if i.opportunity_id:
+            out.opportunity_id = i.opportunity_id
+            out.opportunity_title = opp_map.get(i.opportunity_id)
         if i.item_type_id:
             out.item_type_name = type_map.get(i.item_type_id)
         enriched.append(out)

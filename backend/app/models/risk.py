@@ -27,9 +27,9 @@ class Risk(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     product_id = Column(String(36), nullable=False, index=True)
-    discovery_opportunity_id = Column(
+    opportunity_id = Column(
         String(36),
-        ForeignKey("discovery_opportunities.id", ondelete="SET NULL"),
+        ForeignKey("opportunities.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )

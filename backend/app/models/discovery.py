@@ -18,8 +18,8 @@ class OpportunityStatus(str, Enum):
 
 
 class OpportunityJourneyStage(str, Enum):
-    capture  = "capture"
-    assess   = "assess"
+    intake   = "intake"
+    triage   = "triage"
     discover = "discover"
     evaluate = "evaluate"
     decide   = "decide"
@@ -186,24 +186,35 @@ class CharterStatus(str, Enum):
     closed       = "closed"
 
 
-# ─── Table 1: discovery_opportunities ────────────────────────────────────────
+# ─── Table 1: opportunities ──────────────────────────────────────────────────
 
-class DiscoveryOpportunity(Base):
-    """Core entity of the Discovery module — identified opportunity."""
-    __tablename__ = "discovery_opportunities"
+class Opportunity(Base):
+    """Unified opportunity entity used across intake, discovery, evaluation and roadmap flows."""
+    __tablename__ = "opportunities"
 
     id                         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     product_id                 = Column(Integer, nullable=False, index=True)
     title                      = Column(String(300), nullable=False)
     description                = Column(Text)
-    origin                     = Column(String(200))
-    impacted_area_id           = Column(Integer, nullable=True, index=True)  # legacy single FK — kept for compat
-    responsible_stakeholder_id = Column(Integer, nullable=True, index=True)  # FK → stakeholders.stakeholder_id
+    impacted_area_id           = Column(Integer, nullable=True, index=True)
+    responsible_stakeholder_id = Column(Integer, nullable=True, index=True)
     identified_at              = Column(Date, nullable=True)
     status                     = Column(SAE(OpportunityStatus), default=OpportunityStatus.identified, nullable=False)
-    journey_stage              = Column(SAE(OpportunityJourneyStage), default=OpportunityJourneyStage.capture, nullable=False)
+    journey_stage              = Column(SAE(OpportunityJourneyStage), default=OpportunityJourneyStage.intake, nullable=False)
     lifecycle_status           = Column(SAE(OpportunityLifecycleStatus), default=OpportunityLifecycleStatus.active, nullable=False)
     priority                   = Column(Integer, default=3)
+
+    source_type                = Column(SAE(OpportunitySourceType), default=OpportunitySourceType.other, nullable=False)
+    source_system              = Column(String(200))
+    external_reference         = Column(String(200))
+    external_url               = Column(String(500))
+    requester_reference        = Column(String(200))
+    requester_name             = Column(String(200))
+    sponsor_reference          = Column(String(200))
+    sponsor_name               = Column(String(200))
+    received_at                = Column(DateTime, nullable=True)
+    original_context           = Column(Text)
+
     created_at                 = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at                 = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -215,7 +226,7 @@ class DiscoveryOpportunityArea(Base):
     __tablename__ = "discovery_opportunity_areas"
 
     id             = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id = Column(String(36), ForeignKey("discovery_opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
+    opportunity_id = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     area_id        = Column(Integer, nullable=False, index=True)  # FK → business_areas.id
     impact_type    = Column(String(20), default="direct", nullable=False)   # direct | indirect
     is_primary     = Column(Boolean, default=False, nullable=False)
@@ -456,7 +467,7 @@ class OpportunityAssessment(Base):
     __tablename__ = "opportunity_assessments"
 
     id                       = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id           = Column(String(36), ForeignKey("discovery_opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
+    opportunity_id           = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     assessment_type          = Column(SAE(OpportunityAssessmentType), default=OpportunityAssessmentType.initial, nullable=False)
     problem_clarity          = Column(SAE(AssessmentLevel), default=AssessmentLevel.unknown, nullable=False)
     evidence_strength        = Column(SAE(AssessmentLevel), default=AssessmentLevel.unknown, nullable=False)
@@ -476,31 +487,11 @@ class OpportunityAssessment(Base):
     updated_at               = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
-class OpportunitySource(Base):
-    __tablename__ = "opportunity_sources"
-
-    id                  = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id      = Column(String(36), ForeignKey("discovery_opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
-    source_type         = Column(SAE(OpportunitySourceType), nullable=False)
-    source_system       = Column(String(200))
-    external_reference  = Column(String(200))
-    external_url        = Column(String(500))
-    requester_reference = Column(String(200))
-    requester_name      = Column(String(200))
-    sponsor_reference   = Column(String(200))
-    sponsor_name        = Column(String(200))
-    received_at         = Column(DateTime, nullable=True)
-    original_context    = Column(Text)
-    is_primary          = Column(Boolean, nullable=False, default=False)
-    created_at          = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at          = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-
-
 class DiscoveryBusinessCase(Base):
     __tablename__ = "discovery_business_cases"
 
     id                      = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id          = Column(String(36), ForeignKey("discovery_opportunities.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
+    opportunity_id          = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
     product_id              = Column(Integer, nullable=False, index=True)
     title                   = Column(String(300), nullable=False)
     executive_summary       = Column(Text)
@@ -532,7 +523,7 @@ class ProjectCharter(Base):
 
     id                      = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     business_case_id        = Column(String(36), ForeignKey("discovery_business_cases.id", ondelete="SET NULL"), nullable=True, index=True, unique=True)
-    opportunity_id          = Column(String(36), ForeignKey("discovery_opportunities.id", ondelete="SET NULL"), nullable=True, index=True)
+    opportunity_id          = Column(String(36), ForeignKey("opportunities.id", ondelete="SET NULL"), nullable=True, index=True)
     roadmap_item_id         = Column(String(36), ForeignKey("roadmap_items.id", ondelete="SET NULL"), nullable=True, index=True)
     product_id              = Column(Integer, nullable=False, index=True)
     project_name            = Column(String(300), nullable=False)

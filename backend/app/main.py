@@ -39,7 +39,6 @@ def run_migrations():
         # stakeholder_products
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE"))
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP"))
-        # stakeholder_products — avaliação contextual (migrado de stakeholder_assessments)
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS power_level     SMALLINT"))
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS alignment_level SMALLINT"))
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS risk_level      SMALLINT"))
@@ -47,25 +46,22 @@ def run_migrations():
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS expectation     TEXT"))
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS concern         TEXT"))
         conn.execute(text("ALTER TABLE stakeholder_products ADD COLUMN IF NOT EXISTS strategy        TEXT"))
-        # stakeholder_assessments — removida (dados migrados para stakeholder_products)
         conn.execute(text("DROP TABLE IF EXISTS stakeholder_assessments CASCADE"))
 
         # decisions
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP"))
-        conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS discovery_opportunity_id VARCHAR(36)"))
+        conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS opportunity_id VARCHAR(36)"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS business_case_id VARCHAR(36)"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS decided_by VARCHAR(200)"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS decision_date TIMESTAMP"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_decisions_opportunity ON decisions(discovery_opportunity_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_decisions_opportunity ON decisions(opportunity_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_decisions_business_case ON decisions(business_case_id)"))
 
-        # knowledge_items — deprecated, removida em favor de knowledge_articles
+        # knowledge
         conn.execute(text("DROP TABLE IF EXISTS knowledge_items CASCADE"))
-
-        # knowledge_articles (modelo principal da Knowledge Base)
         conn.execute(text("ALTER TABLE knowledge_articles ADD COLUMN IF NOT EXISTS product_id INTEGER"))
 
-        # risks — ensure productlab has access (table was created by postgres via DDL scripts)
+        # risks
         conn.execute(text("GRANT ALL PRIVILEGES ON TABLE risks TO productlab"))
         conn.execute(text("ALTER TABLE risks ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP"))
         conn.execute(text("ALTER TABLE risks ADD COLUMN IF NOT EXISTS mitigation_plan TEXT"))
@@ -150,7 +146,7 @@ def run_migrations():
               AND roadmap_backlog_links.display_order IS NULL
         """))
 
-        # prioritization_items
+        # prioritization
         conn.execute(text("""
             DO $$
             BEGIN
@@ -313,7 +309,7 @@ def run_migrations():
         # vpc_items
         conn.execute(text("ALTER TABLE vpc_items ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP"))
 
-        # backlog_items — sprint_id, requester, DoD, assigned_to & wsjf_score type fix
+        # backlog_items and related tables
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS sprint_id INTEGER"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS requester_stakeholder_id INTEGER"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS definition_of_done TEXT"))
@@ -328,7 +324,6 @@ def run_migrations():
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS wsjf_time_criticality INTEGER NOT NULL DEFAULT 0"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS wsjf_risk_reduction INTEGER NOT NULL DEFAULT 0"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS wsjf_job_size INTEGER NOT NULL DEFAULT 0"))
-        # Backfill: itens já cadastrados com sprint_id → copiar para start_sprint_id e end_sprint_id
         conn.execute(text("""
             UPDATE backlog_items
             SET start_sprint_id = sprint_id,
@@ -378,7 +373,7 @@ def run_migrations():
             END $$;
         """))
 
-        # sprints — tabela de sprints por produto
+        # sprints
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS sprints (
                 sprint_id  SERIAL PRIMARY KEY,
@@ -399,7 +394,7 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_sprints_status  ON sprints(status)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_backlog_assigned ON backlog_items(assigned_to_member_id)"))
 
-        # team_members — cadastro mestre de membros da equipe
+        # team_members
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS team_members (
                 member_id     SERIAL PRIMARY KEY,
@@ -413,7 +408,6 @@ def run_migrations():
                 updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """))
-        # add columns if table existed before these fields were added
         conn.execute(text("ALTER TABLE team_members ADD COLUMN IF NOT EXISTS email VARCHAR(255)"))
         conn.execute(text("ALTER TABLE team_members ADD COLUMN IF NOT EXISTS resource_type VARCHAR(30) NOT NULL DEFAULT 'internal'"))
         conn.execute(text("ALTER TABLE team_members ADD COLUMN IF NOT EXISTS department VARCHAR(100)"))
@@ -444,25 +438,24 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_tmp_product ON team_member_products(product_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_tmp_member  ON team_member_products(member_id)"))
 
-        # ── Discovery module ──────────────────────────────────────────────────
-        # Idempotent: tables already created via DDL, but kept here for parity
-        conn.execute(text("ALTER TABLE discovery_opportunities ADD COLUMN IF NOT EXISTS journey_stage VARCHAR(30) NOT NULL DEFAULT 'capture'"))
-        conn.execute(text("ALTER TABLE discovery_opportunities ADD COLUMN IF NOT EXISTS lifecycle_status VARCHAR(30) NOT NULL DEFAULT 'active'"))
+        # discovery
+        conn.execute(text("ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS journey_stage VARCHAR(30) NOT NULL DEFAULT 'intake'"))
+        conn.execute(text("ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS lifecycle_status VARCHAR(30) NOT NULL DEFAULT 'active'"))
         conn.execute(text("""
-            UPDATE discovery_opportunities
+            UPDATE opportunities
             SET journey_stage = CASE status
-                WHEN 'identified' THEN 'capture'
+                WHEN 'identified' THEN 'intake'
                 WHEN 'under_investigation' THEN 'discover'
-                WHEN 'validated' THEN 'define'
-                WHEN 'paused' THEN 'assess'
+                WHEN 'validated' THEN 'decide'
+                WHEN 'paused' THEN 'triage'
                 WHEN 'discarded' THEN 'decide'
                 WHEN 'forwarded_to_roadmap' THEN 'decide'
-                ELSE COALESCE(journey_stage, 'capture')
+                ELSE COALESCE(journey_stage, 'intake')
             END
             WHERE journey_stage IS NULL OR journey_stage = ''
         """))
         conn.execute(text("""
-            UPDATE discovery_opportunities
+            UPDATE opportunities
             SET lifecycle_status = CASE status
                 WHEN 'paused' THEN 'on_hold'
                 WHEN 'discarded' THEN 'closed'
@@ -472,30 +465,9 @@ def run_migrations():
             WHERE lifecycle_status IS NULL OR lifecycle_status = ''
         """))
         conn.execute(text("""
-            CREATE TABLE IF NOT EXISTS opportunity_sources (
-                id                  VARCHAR(36) PRIMARY KEY,
-                opportunity_id      VARCHAR(36) NOT NULL REFERENCES discovery_opportunities(id) ON DELETE CASCADE,
-                source_type         VARCHAR(60) NOT NULL,
-                source_system       VARCHAR(200),
-                external_reference  VARCHAR(200),
-                external_url        VARCHAR(500),
-                requester_reference VARCHAR(200),
-                requester_name      VARCHAR(200),
-                sponsor_reference   VARCHAR(200),
-                sponsor_name        VARCHAR(200),
-                received_at         TIMESTAMP,
-                original_context    TEXT,
-                is_primary          BOOLEAN NOT NULL DEFAULT FALSE,
-                created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        """))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_oppsrc_opp ON opportunity_sources(opportunity_id)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_oppsrc_primary ON opportunity_sources(opportunity_id, is_primary)"))
-        conn.execute(text("""
             CREATE TABLE IF NOT EXISTS opportunity_assessments (
                 id                       VARCHAR(36) PRIMARY KEY,
-                opportunity_id           VARCHAR(36) NOT NULL REFERENCES discovery_opportunities(id) ON DELETE CASCADE,
+                opportunity_id           VARCHAR(36) NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
                 assessment_type          VARCHAR(50) NOT NULL DEFAULT 'initial',
                 problem_clarity          VARCHAR(20) NOT NULL DEFAULT 'unknown',
                 evidence_strength        VARCHAR(20) NOT NULL DEFAULT 'unknown',
@@ -517,55 +489,25 @@ def run_migrations():
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_oppass_opp ON opportunity_assessments(opportunity_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_oppass_assessed_at ON opportunity_assessments(assessed_at)"))
-        conn.execute(text("""
-            INSERT INTO opportunity_sources (
-                id, opportunity_id, source_type, original_context, is_primary, created_at, updated_at
-            )
-            SELECT
-                md5(random()::text || clock_timestamp()::text)::uuid::text,
-                o.id,
-                (
-                    CASE o.origin
-                        WHEN 'customer_feedback' THEN 'customer_feedback'
-                        WHEN 'internal_analysis' THEN 'internal_analysis'
-                        WHEN 'market_research' THEN 'market_research'
-                        WHEN 'stakeholder_request' THEN 'stakeholder_request'
-                        WHEN 'data_analysis' THEN 'data_analysis'
-                        WHEN 'regulatory_compliance' THEN 'regulatory_requirement'
-                        ELSE 'other'
-                    END
-                )::opportunitysourcetype,
-                o.origin,
-                TRUE,
-                CURRENT_TIMESTAMP,
-                CURRENT_TIMESTAMP
-            FROM discovery_opportunities o
-            WHERE o.origin IS NOT NULL
-              AND NOT EXISTS (
-                SELECT 1 FROM opportunity_sources s
-                WHERE s.opportunity_id = o.id
-              )
-        """))
-        conn.execute(text("ALTER TABLE risks ADD COLUMN IF NOT EXISTS discovery_opportunity_id VARCHAR(36)"))
+        conn.execute(text("ALTER TABLE risks ADD COLUMN IF NOT EXISTS opportunity_id VARCHAR(36)"))
         conn.execute(text("ALTER TABLE risks ADD COLUMN IF NOT EXISTS category VARCHAR(100)"))
         conn.execute(text("ALTER TABLE risks ADD COLUMN IF NOT EXISTS responsible VARCHAR(150)"))
-        conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS discovery_opportunity_id VARCHAR(36)"))
+        conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS opportunity_id VARCHAR(36)"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS evidence_refs TEXT"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS approved_scope TEXT"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS responsible VARCHAR(300)"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS decision_date TIMESTAMP"))
-        conn.execute(text("ALTER TABLE vpc_canvas ADD COLUMN IF NOT EXISTS discovery_opportunity_id VARCHAR(36)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_risks_disco_opp ON risks(discovery_opportunity_id)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_decisions_disco_opp ON decisions(discovery_opportunity_id)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_vpc_canvas_disco_opp ON vpc_canvas(discovery_opportunity_id)"))
+        conn.execute(text("ALTER TABLE vpc_canvas ADD COLUMN IF NOT EXISTS opportunity_id VARCHAR(36)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_risks_opportunity ON risks(opportunity_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_decisions_opportunity_ref ON decisions(opportunity_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_vpc_canvas_opportunity ON vpc_canvas(opportunity_id)"))
 
-        # Communication Domain — tabelas criadas via DDL v1.0 (já existem no banco)
+        # communication
         conn.execute(text("ALTER TABLE communications ADD COLUMN IF NOT EXISTS report_kind VARCHAR(60)"))
         conn.execute(text("ALTER TABLE communications ADD COLUMN IF NOT EXISTS report_scope JSONB"))
         conn.execute(text("ALTER TABLE communications ADD COLUMN IF NOT EXISTS supported_export_formats JSONB"))
         conn.execute(text("ALTER TABLE publications ADD COLUMN IF NOT EXISTS rendered_html TEXT"))
         conn.execute(text("ALTER TABLE publications ADD COLUMN IF NOT EXISTS export_payload JSONB"))
-        # audience_members — vincula stakeholders a audiências
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS audience_members (
                 audience_member_id SERIAL PRIMARY KEY,
@@ -579,7 +521,7 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_audience_members_audience ON audience_members(audience_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_audience_members_stakeholder ON audience_members(stakeholder_id)"))
 
-        # ── Requirements Management ───────────────────────────────────────────
+        # requirements
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS requirements (
                 id                      SERIAL PRIMARY KEY,
@@ -661,7 +603,7 @@ def run_migrations():
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_req_ver_req ON requirement_verifications(requirement_id)"))
 
-        # ── Process Mapping ───────────────────────────────────────────────────
+        # process mapping
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS processes (
                 id                  SERIAL PRIMARY KEY,
@@ -743,8 +685,7 @@ def run_migrations():
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_pnrel_node ON process_node_relations(node_id)"))
 
-        # ── Process Mapping — new tables & columns (2026-08) ─────────────────
-        # business_areas
+        # process mapping extra
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS business_areas (
                 id               SERIAL PRIMARY KEY,
@@ -757,7 +698,6 @@ def run_migrations():
                 updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """))
-        # process_groups
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS process_groups (
                 id              SERIAL PRIMARY KEY,
@@ -771,7 +711,6 @@ def run_migrations():
             )
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_process_groups_process ON process_groups(process_id)"))
-        # process_tools
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS process_tools (
                 id               SERIAL PRIMARY KEY,
@@ -785,13 +724,11 @@ def run_migrations():
             )
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_process_tools_process ON process_tools(process_id)"))
-        # process_nodes — new columns
         conn.execute(text("ALTER TABLE process_nodes ADD COLUMN IF NOT EXISTS node_subtitle  VARCHAR(200)"))
         conn.execute(text("ALTER TABLE process_nodes ADD COLUMN IF NOT EXISTS node_icon      VARCHAR(100)"))
         conn.execute(text("ALTER TABLE process_nodes ADD COLUMN IF NOT EXISTS group_id       INTEGER REFERENCES process_groups(id) ON DELETE SET NULL"))
         conn.execute(text("ALTER TABLE process_nodes ADD COLUMN IF NOT EXISTS child_process_id INTEGER REFERENCES processes(id) ON DELETE SET NULL"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_pnode_child_proc ON process_nodes(child_process_id)"))
-        # process.is_macro — marca processos macro (visão end-to-end)
         conn.execute(text("ALTER TABLE processes ADD COLUMN IF NOT EXISTS is_macro BOOLEAN NOT NULL DEFAULT FALSE"))
         conn.execute(text("ALTER TABLE processes ADD COLUMN IF NOT EXISTS process_scope VARCHAR(20) NOT NULL DEFAULT 'PRODUCT'"))
         conn.execute(text("""
@@ -803,8 +740,7 @@ def run_migrations():
             WHERE process_scope IS NULL OR process_scope = ''
         """))
 
-        # ── Multi-client (2026-08) ────────────────────────────────────────────
-        # companies
+        # multi-client
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS companies (
                 id            SERIAL PRIMARY KEY,
@@ -819,7 +755,6 @@ def run_migrations():
                 updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """))
-        # user_companies
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS user_companies (
                 id         SERIAL PRIMARY KEY,
@@ -832,23 +767,17 @@ def run_migrations():
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_user_companies_user    ON user_companies(user_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_user_companies_company ON user_companies(company_id)"))
-        # products — add company_id
         conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_products_company ON products(company_id)"))
-        # stakeholders — add company_id
         conn.execute(text("ALTER TABLE stakeholders ADD COLUMN IF NOT EXISTS company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_stakeholders_company ON stakeholders(company_id)"))
-        # team_members — add company_id
         conn.execute(text("ALTER TABLE team_members ADD COLUMN IF NOT EXISTS company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_team_members_company ON team_members(company_id)"))
-        # business_areas — add product_id and area_type
         conn.execute(text("ALTER TABLE business_areas ADD COLUMN IF NOT EXISTS product_id INTEGER REFERENCES products(product_id) ON DELETE CASCADE"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_business_areas_product ON business_areas(product_id)"))
         conn.execute(text("ALTER TABLE business_areas ADD COLUMN IF NOT EXISTS area_type VARCHAR(50) NOT NULL DEFAULT 'OPERATIONAL'"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_ba_active ON business_areas(is_active)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_ba_type ON business_areas(area_type)"))
-
-        # company_business_areas — associação N:M empresa ↔ área de negócio
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS company_business_areas (
                 id               SERIAL PRIMARY KEY,
@@ -867,15 +796,9 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_cba_company  ON company_business_areas(company_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_cba_area     ON company_business_areas(business_area_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_cba_active   ON company_business_areas(is_active)"))
-        # stakeholder_id, manager_name, manager_email removed from company_business_areas
-        # (managed via company_area_members instead)
-
-        # business_areas — hierarquia (parent + level)
         conn.execute(text("ALTER TABLE business_areas ADD COLUMN IF NOT EXISTS parent_area_id INTEGER REFERENCES business_areas(id) ON DELETE SET NULL"))
         conn.execute(text("ALTER TABLE business_areas ADD COLUMN IF NOT EXISTS level INTEGER NOT NULL DEFAULT 0"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_ba_parent ON business_areas(parent_area_id)"))
-
-        # company_area_members — tabela unificada: membros + líderes de área
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS company_area_members (
                 id                   SERIAL PRIMARY KEY,
@@ -900,7 +823,6 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_cam_current     ON company_area_members(is_current)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_cam_leader      ON company_area_members(leadership_level)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_cam_reports_to  ON company_area_members(reports_to_member_id)"))
-        # idempotent: add new columns if table existed before
         conn.execute(text("ALTER TABLE company_area_members ADD COLUMN IF NOT EXISTS leadership_level VARCHAR(50)"))
         conn.execute(text("ALTER TABLE company_area_members ADD COLUMN IF NOT EXISTS is_current BOOLEAN NOT NULL DEFAULT TRUE"))
         conn.execute(text("ALTER TABLE company_area_members ADD COLUMN IF NOT EXISTS started_at DATE DEFAULT CURRENT_DATE"))
@@ -908,7 +830,7 @@ def run_migrations():
         conn.execute(text("ALTER TABLE company_area_members ADD COLUMN IF NOT EXISTS reports_to_member_id INTEGER REFERENCES company_area_members(id) ON DELETE SET NULL"))
         conn.execute(text("ALTER TABLE company_area_members ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"))
 
-        # ── Universal Follow-Ups (2026-09) ───────────────────────────────────
+        # followups
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS followups (
                 id          VARCHAR(36)  NOT NULL,
@@ -929,8 +851,6 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_status      ON followups (status)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_due_date    ON followups (due_date)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_assigned_to ON followups (assigned_to)"))
-        # Migrate existing discovery_research_followups → followups (idempotent)
-        # Wrapped in IF EXISTS so it is safe on repeat restarts after the table was dropped
         conn.execute(text("""
             DO $$
             BEGIN
@@ -961,10 +881,9 @@ def run_migrations():
                 END IF;
             END $$;
         """))
-        # Drop legacy table — data fully migrated to followups (safe on repeat)
         conn.execute(text("DROP TABLE IF EXISTS discovery_research_followups CASCADE"))
 
-        # ── Business Domains (2026-09) ───────────────────────────────────────
+        # business domains
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS business_domains (
                 id              SERIAL PRIMARY KEY,
@@ -1018,7 +937,7 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_rdl_domain      ON requirement_domain_links(domain_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_rdl_subdomain   ON requirement_domain_links(subdomain_id)"))
 
-        # ── Requirement Change Management (2026-09) ──────────────────────────
+        # requirement change management
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS requirement_history (
                 id              SERIAL PRIMARY KEY,
@@ -1054,7 +973,7 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_req_cr_req    ON requirement_change_requests(requirement_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_req_cr_status ON requirement_change_requests(status)"))
 
-        # ── RACI Matrix (2026-09) ─────────────────────────────────────────────
+        # RACI
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS raci_assignments (
                 id              SERIAL PRIMARY KEY,
@@ -1073,9 +992,8 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_raci_stakeholder  ON raci_assignments(stakeholder_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_raci_product      ON raci_assignments(product_id)"))
 
-        # ── Integration sync logs — operation_type (2026-09) ─────────────────
+        # integration sync logs
         conn.execute(text("ALTER TABLE integration_sync_logs ADD COLUMN IF NOT EXISTS operation_type VARCHAR(20) NOT NULL DEFAULT 'full_sync'"))
-        # backfill: logs created by sync/apply endpoint have no operation_type yet
         conn.execute(text("""
             UPDATE integration_sync_logs
             SET operation_type = 'apply'
@@ -1083,12 +1001,15 @@ def run_migrations():
               AND (details IS NOT NULL AND details != 'null'::jsonb)
         """))
 
-        # ── Meetings — sessions, transcripts, summaries and relations (2026-10)
+        # intakes
+        conn.execute(text("ALTER TABLE intakes ADD COLUMN IF NOT EXISTS responsible_member_id INTEGER REFERENCES team_members(member_id) ON DELETE SET NULL"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_intakes_responsible_member ON intakes(responsible_member_id)"))
+
+        # meetings
         conn.execute(text("ALTER TABLE meetings ADD COLUMN IF NOT EXISTS primary_entity_type VARCHAR(40)"))
         conn.execute(text("ALTER TABLE meetings ADD COLUMN IF NOT EXISTS primary_entity_id VARCHAR(36)"))
         conn.execute(text("ALTER TABLE meetings ADD COLUMN IF NOT EXISTS primary_relation_note TEXT"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meetings_primary_entity_id ON meetings(primary_entity_id)"))
-
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS meeting_sessions (
                 id               VARCHAR(36) PRIMARY KEY,
@@ -1107,7 +1028,6 @@ def run_migrations():
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_sessions_meeting_id ON meeting_sessions(meeting_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_sessions_session_date ON meeting_sessions(session_date)"))
-
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS meeting_transcripts (
                 id                   VARCHAR(36) PRIMARY KEY,
@@ -1126,7 +1046,6 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_transcripts_meeting_id ON meeting_transcripts(meeting_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_transcripts_session_id ON meeting_transcripts(session_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_transcripts_source_type ON meeting_transcripts(source_type)"))
-
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS meeting_summaries (
                 id            VARCHAR(36) PRIMARY KEY,
@@ -1144,7 +1063,6 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_summaries_meeting_id ON meeting_summaries(meeting_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_summaries_session_id ON meeting_summaries(session_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_meeting_summaries_transcript_id ON meeting_summaries(transcript_id)"))
-
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS meeting_relations (
                 id            VARCHAR(36) PRIMARY KEY,

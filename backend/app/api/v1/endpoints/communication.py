@@ -23,7 +23,7 @@ from app.models.communication import (
 from app.models.stakeholder import Stakeholder
 from app.models.roadmap import RoadmapItem, RoadmapBacklogLink
 from app.models.backlog import BacklogItem, BacklogItemType
-from app.models.discovery import DiscoveryOpportunity
+from app.models.discovery import Opportunity
 from app.models.risk import Risk, RiskLink, RiskStatus
 from app.models.followup import Followup
 from app.models.meeting import Meeting, MeetingType, MeetingStatus, MeetingEntityType
@@ -545,7 +545,7 @@ def _resolve_roadmap_scope(comm: Communication, db: Session) -> dict:
                 if link.roadmap_item_id != item.id:
                     continue
                 backlog = backlog_map.get(link.backlog_item_id)
-                if backlog and backlog.discovery_opportunity_id and backlog.discovery_opportunity_id in opportunity_ids:
+                if backlog and backlog.opportunity_id and backlog.opportunity_id in opportunity_ids:
                     matching_roadmap_ids.add(item.id)
                     break
         roadmap_items = [item for item in roadmap_items if item.id in matching_roadmap_ids]
@@ -561,10 +561,10 @@ def _resolve_roadmap_scope(comm: Communication, db: Session) -> dict:
     backlog_map = {row.item_id: row for row in backlog_items}
     type_map = _get_backlog_type_map(db, [row.item_type_id for row in backlog_items if row.item_type_id])
 
-    opp_ids = {row.discovery_opportunity_id for row in backlog_items if row.discovery_opportunity_id}
+    opp_ids = {row.opportunity_id for row in backlog_items if row.opportunity_id}
     opp_map = {}
     if opp_ids:
-        opp_rows = db.scalars(select(DiscoveryOpportunity).where(DiscoveryOpportunity.id.in_(opp_ids))).all()
+        opp_rows = db.scalars(select(Opportunity).where(Opportunity.id.in_(opp_ids))).all()
         opp_map = {row.id: row.title for row in opp_rows}
 
     groups = []
@@ -606,11 +606,11 @@ def _resolve_roadmap_scope(comm: Communication, db: Session) -> dict:
                 "executive_next_step": link.executive_next_step,
                 "attention_flag": bool(link.attention_flag),
                 "attention_reason": link.attention_reason,
-                "opportunity_id": backlog.discovery_opportunity_id,
-                "opportunity_title": opp_map.get(backlog.discovery_opportunity_id) if backlog.discovery_opportunity_id else None,
+                "opportunity_id": backlog.opportunity_id,
+                "opportunity_title": opp_map.get(backlog.opportunity_id) if backlog.opportunity_id else None,
             })
-            if backlog.discovery_opportunity_id and opp_map.get(backlog.discovery_opportunity_id):
-                linked_opportunity_titles.append(opp_map[backlog.discovery_opportunity_id])
+            if backlog.opportunity_id and opp_map.get(backlog.opportunity_id):
+                linked_opportunity_titles.append(opp_map[backlog.opportunity_id])
 
         item_payload = {
             "roadmap_item_id": item.id,
@@ -1664,11 +1664,11 @@ def get_roadmap_report_scope(product_id: int, report_kind: str = REPORT_KIND_ROA
     if backlog_ids:
         backlog_rows = db.scalars(select(BacklogItem).where(BacklogItem.item_id.in_(backlog_ids))).all()
         backlog_map = {row.item_id: row for row in backlog_rows}
-    opp_ids = {row.discovery_opportunity_id for row in backlog_map.values() if row.discovery_opportunity_id}
+    opp_ids = {row.opportunity_id for row in backlog_map.values() if row.opportunity_id}
     opp_map = {}
     if opp_ids:
-        opp_rows = db.scalars(select(DiscoveryOpportunity).where(DiscoveryOpportunity.id.in_(opp_ids))).all()
-        opp_map = {row.id: row for row in opp_rows}
+        opp_rows = db.scalars(select(Opportunity).where(Opportunity.id.in_(opp_ids))).all()
+        opp_map = {row.id: row.title for row in opp_rows}
 
     roadmap_options = [
         ReportScopeOption(
@@ -1681,10 +1681,10 @@ def get_roadmap_report_scope(product_id: int, report_kind: str = REPORT_KIND_ROA
     seen = set()
     opportunity_options = []
     for row in backlog_map.values():
-        if not row.discovery_opportunity_id or row.discovery_opportunity_id in seen:
+        if not row.opportunity_id or row.opportunity_id in seen:
             continue
-        seen.add(row.discovery_opportunity_id)
-        opportunity_options.append(ReportScopeOption(id=row.discovery_opportunity_id, title=opp_map.get(row.discovery_opportunity_id) or row.discovery_opportunity_id))
+        seen.add(row.opportunity_id)
+        opportunity_options.append(ReportScopeOption(id=row.opportunity_id, title=opp_map.get(row.opportunity_id) or row.opportunity_id))
     return ReportScopeOut(report_kind=report_kind, export_formats=["HTML", "PDF", "PPT"], opportunities=sorted(opportunity_options, key=lambda item: item.title.lower()), roadmap_items=roadmap_options)
 
 class CommunicationCreate(BaseModel):
@@ -1793,7 +1793,7 @@ class CommunicationLinkOut(BaseModel):
 
 def _resolve_link_entity_title(entity_type: str, entity_id: str, db: Session) -> Optional[str]:
     if entity_type == "OPPORTUNITY":
-        row = db.get(DiscoveryOpportunity, entity_id)
+        row = db.get(Opportunity, entity_id)
         return row.title if row else None
     if entity_type == "ROADMAP_ITEM":
         row = db.get(RoadmapItem, entity_id)

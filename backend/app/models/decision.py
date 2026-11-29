@@ -22,7 +22,7 @@ class Decision(Base):
     consequences      = Column(Text)
     status            = Column(SAE(DecisionStatus), default=DecisionStatus.proposed)
     tags              = Column(ARRAY(String), default=list)
-    discovery_opportunity_id = Column(String(36), ForeignKey("discovery_opportunities.id", ondelete="SET NULL"), nullable=True, index=True)
+    opportunity_id    = Column(String(36), ForeignKey("opportunities.id", ondelete="SET NULL"), nullable=True, index=True)
     business_case_id  = Column(String(36), ForeignKey("discovery_business_cases.id", ondelete="SET NULL"), nullable=True, index=True)
     decided_by        = Column(String(200), nullable=True)
     decision_date     = Column(DateTime, nullable=True)

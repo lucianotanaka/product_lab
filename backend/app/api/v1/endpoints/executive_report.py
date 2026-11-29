@@ -11,7 +11,7 @@ from sqlalchemy import func
 
 from app.core.database import SessionLocal
 from app.models.discovery import (
-    DiscoveryOpportunity,
+    Opportunity,
     OpportunityJourneyStage,
     OpportunityLifecycleStatus,
     OpportunityStatus,
@@ -19,7 +19,6 @@ from app.models.discovery import (
     ProjectCharter,
     BusinessCaseStatus,
     CharterStatus,
-    OpportunitySource,
 )
 from app.models.decision import Decision, DecisionStatus
 from app.models.roadmap import RoadmapItem, RoadmapItemStatus
@@ -60,8 +59,8 @@ def get_executive_summary(
     pid_str = str(product_id)
 
     # ── 1. Opportunities (product_id = Integer) ───────────────────────────────
-    opps = db.query(DiscoveryOpportunity).filter(
-        DiscoveryOpportunity.product_id == pid_int
+    opps = db.query(Opportunity).filter(
+        Opportunity.product_id == pid_int
     ).all()
     opp_ids = [o.id for o in opps]
 
@@ -73,8 +72,8 @@ def get_executive_summary(
 
     # Journey stage funnel (active only)
     stage_order = [
-        OpportunityJourneyStage.capture,
-        OpportunityJourneyStage.assess,
+        OpportunityJourneyStage.intake,
+        OpportunityJourneyStage.triage,
         OpportunityJourneyStage.discover,
         OpportunityJourneyStage.evaluate,
         OpportunityJourneyStage.decide,
@@ -87,13 +86,13 @@ def get_executive_summary(
     # Source breakdown
     if opp_ids:
         sources_q = (
-            db.query(OpportunitySource.source_type, func.count(OpportunitySource.id))
-            .filter(OpportunitySource.opportunity_id.in_(opp_ids))
-            .group_by(OpportunitySource.source_type)
+            db.query(Opportunity.source_type, func.count(Opportunity.id))
+            .filter(Opportunity.id.in_(opp_ids))
+            .group_by(Opportunity.source_type)
             .all()
         )
         source_breakdown = [
-            {"source": st.value if st else "other", "count": cnt}
+            {"source": st.value if hasattr(st, "value") else (st or "other"), "count": cnt}
             for st, cnt in sources_q
         ]
     else:
@@ -136,8 +135,8 @@ def get_executive_summary(
     ]
     decisions_by_opp: Dict[str, Decision] = {}
     for d in decisions:
-        if d.discovery_opportunity_id and d.discovery_opportunity_id not in decisions_by_opp:
-            decisions_by_opp[d.discovery_opportunity_id] = d
+        if d.opportunity_id and d.opportunity_id not in decisions_by_opp:
+            decisions_by_opp[d.opportunity_id] = d
 
     # ── 5. Roadmap (product_id = String(36)) ─────────────────────────────────
     roadmap_q = db.query(RoadmapItem).filter(
@@ -200,7 +199,7 @@ def get_executive_summary(
             risks_by_roadmap.setdefault(rl.entity_id, []).append(risk_obj)
 
     # ── 8. Build initiatives table ────────────────────────────────────────────
-    opp_by_id: Dict[str, DiscoveryOpportunity] = {o.id: o for o in opps}
+    opp_by_id: Dict[str, Opportunity] = {o.id: o for o in opps}
 
     initiatives: List[Dict[str, Any]] = []
     for item in roadmap_items:

@@ -27,7 +27,7 @@ class RiskLinkOut(BaseModel):
 
 class RiskCreate(BaseModel):
     product_id: str
-    discovery_opportunity_id: Optional[str] = None
+    opportunity_id: Optional[str] = None
     domain_id: Optional[int] = None
     subdomain_id: Optional[int] = None
     requirement_id: Optional[int] = None
@@ -44,7 +44,7 @@ class RiskCreate(BaseModel):
 
 class RiskUpdate(BaseModel):
     product_id: Optional[str] = None
-    discovery_opportunity_id: Optional[str] = None
+    opportunity_id: Optional[str] = None
     domain_id: Optional[int] = None
     subdomain_id: Optional[int] = None
     requirement_id: Optional[int] = None
@@ -62,7 +62,7 @@ class RiskUpdate(BaseModel):
 class RiskOut(BaseModel):
     id: str
     product_id: str
-    discovery_opportunity_id: Optional[str] = None
+    opportunity_id: Optional[str] = None
     domain_id: Optional[int] = None
     subdomain_id: Optional[int] = None
     requirement_id: Optional[int] = None
@@ -90,7 +90,7 @@ logger = logging.getLogger(__name__)
 def _scope_present(data: dict) -> bool:
     return any(
         data.get(k) is not None
-        for k in ("product_id", "domain_id", "subdomain_id", "requirement_id", "discovery_opportunity_id")
+        for k in ("product_id", "domain_id", "subdomain_id", "requirement_id", "opportunity_id")
     ) or bool(data.get("links"))
 
 
@@ -186,7 +186,7 @@ def _serialize_risk(item: Risk, db: Session) -> RiskOut:
     return RiskOut(
         id=str(item.id),
         product_id=str(item.product_id),
-        discovery_opportunity_id=str(item.discovery_opportunity_id) if item.discovery_opportunity_id is not None else None,
+        opportunity_id=str(item.opportunity_id) if item.opportunity_id is not None else None,
         domain_id=item.domain_id,
         subdomain_id=item.subdomain_id,
         requirement_id=item.requirement_id,
@@ -213,7 +213,7 @@ def list_risks(
     domain_id: Optional[int] = None,
     subdomain_id: Optional[int] = None,
     requirement_id: Optional[int] = None,
-    discovery_opportunity_id: Optional[str] = None,
+    opportunity_id: Optional[str] = None,
     roadmap_item_id: Optional[str] = None,
     backlog_item_id: Optional[int] = None,
     risk_status: Optional[RiskStatus] = None,  # renamed to avoid shadowing `fastapi.status`
@@ -225,7 +225,7 @@ def list_risks(
         "domain_id": domain_id,
         "subdomain_id": subdomain_id,
         "requirement_id": requirement_id,
-        "discovery_opportunity_id": discovery_opportunity_id,
+        "opportunity_id": opportunity_id,
         "status": risk_status,
     }
     filters = {k: v for k, v in filters.items() if v is not None}

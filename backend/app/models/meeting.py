@@ -96,9 +96,9 @@ class Meeting(Base):
     notes = Column(Text)         # observações adicionais
 
     # Legacy direct links
-    opportunity_id = Column(String(36), nullable=True, index=True)   # → discovery_opportunities
-    backlog_item_id = Column(String(36), nullable=True, index=True)  # → backlog_items
-    roadmap_item_id = Column(String(36), nullable=True, index=True)  # → roadmap_items
+    opportunity_id = Column(String(36), nullable=True, index=True)
+    backlog_item_id = Column(String(36), nullable=True, index=True)
+    roadmap_item_id = Column(String(36), nullable=True, index=True)
 
     # New primary cross-module association
     primary_entity_type = Column(SAE(MeetingEntityType), nullable=True)

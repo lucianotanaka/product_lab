@@ -38,6 +38,14 @@ from app.core.security import get_current_user
 from app.models.integration import (
     IntegrationConnection, IntegrationFieldSchema, IntegrationSyncLog,
 )
+from app.models.intake import (
+    Intake,
+    IntakeDecisionStatus,
+    IntakeProcessingStage,
+    IntakeSourceSystem,
+    IntakeSyncStatus,
+    IntakeTransitionSyncStatus,
+)
 from app.models.backlog import BacklogItemType
 from app.models.team_member import TeamMember, TeamMemberProduct
 from app.services.axet_flows_discovery import AxetFlowsDiscoveryService
@@ -617,6 +625,13 @@ def _normalize_sync_types(raw_value: Any) -> List[str]:
         parsed = [t.strip() for t in str(raw_value or "").split(",") if t.strip()]
     return parsed or ["User Story"]
 
+
+def _is_intake_only_sync(c: IntegrationConnection) -> bool:
+    params = c.params or {}
+    sync_types = _merge_sync_type_aliases(_normalize_sync_types(params.get("sync_types", "User Story")))
+    normalized = {_normalize_work_item_type_name(t).lower() for t in sync_types if str(t).strip()}
+    return bool(normalized) and normalized == {"intake"}
+
 def _normalize_work_item_type_name(raw_value: Any) -> str:
     cleaned = str(raw_value or "").strip()
     normalized = cleaned.lower()
@@ -752,9 +767,104 @@ def _build_ado_wiql(c: IntegrationConnection) -> Tuple[str, List[str], bool]:
     )
     return wiql_query, requested_types, sync_all_types
 
+def _fetch_ado_work_item_details(
+    c: IntegrationConnection,
+    ids: List[int],
+    include_relations: bool = False,
+) -> Tuple[List[dict], List[str], List[str]]:
+    if not ids:
+        return [], [], []
+
+    params = c.params or {}
+    org_url = params.get("org_url", "").rstrip("/")
+    project = params.get("project", "")
+    headers = _ado_headers(c)
+
+    base_fields = [
+        "System.Id",
+        "System.Title",
+        "System.WorkItemType",
+        "System.State",
+        "System.Description",
+        "System.IterationPath",
+        "System.CreatedDate",
+        "System.ChangedDate",
+        "Microsoft.VSTS.Scheduling.StoryPoints",
+        "Microsoft.VSTS.Common.AcceptanceCriteria",
+        "Microsoft.VSTS.Common.BusinessValue",
+        "System.AssignedTo",
+    ]
+    optional_fields = [
+        *_WSJF_FIELD_CANDIDATES["business_value"],
+        *_WSJF_FIELD_CANDIDATES["time_criticality"],
+        *_WSJF_FIELD_CANDIDATES["risk_reduction"],
+        *_WSJF_FIELD_CANDIDATES["job_size"],
+        *_WSJF_FIELD_CANDIDATES["score"],
+        *_ENABLER_TYPE_CANDIDATES,
+    ]
+    field_list = list(dict.fromkeys([*base_fields, *optional_fields]))
+    missing_optional_fields: List[str] = []
+    result: List[dict] = []
+    detail_returned_ids: List[str] = []
+
+    for i in range(0, len(ids), 200):
+        batch = ids[i:i + 200]
+        while True:
+            fields = ",".join(field_list)
+            detail_url = (
+                f"{org_url}/{project}/_apis/wit/workitems?ids={','.join(str(x) for x in batch)}"
+                f"&fields={fields}&api-version=6.0"
+            )
+            dr = _ado_get(detail_url, headers=headers)
+            if dr.status_code == 200:
+                batch_items = dr.json().get("value", [])
+                detail_items_by_id = {
+                    str(item.get("id", "")): item
+                    for item in batch_items
+                    if item.get("id") is not None
+                }
+
+                if include_relations:
+                    relations_url = (
+                        f"{org_url}/{project}/_apis/wit/workitems?ids={','.join(str(x) for x in batch)}"
+                        f"&$expand=relations&api-version=6.0"
+                    )
+                    rr = _ado_get(relations_url, headers=headers)
+                    if rr.status_code != 200:
+                        raise Exception(f"ADO relations detail error {rr.status_code}: {rr.text[:1500]}")
+                    relation_items = rr.json().get("value", [])
+                    for relation_item in relation_items:
+                        relation_item_id = str(relation_item.get("id", ""))
+                        if relation_item_id in detail_items_by_id:
+                            detail_items_by_id[relation_item_id]["relations"] = relation_item.get("relations", []) or []
+                            detail_items_by_id[relation_item_id]["_links"] = relation_item.get("_links", {}) or []
+
+                merged_batch_items = list(detail_items_by_id.values())
+                result.extend(merged_batch_items)
+                detail_returned_ids.extend(str(item.get("id", "")) for item in merged_batch_items if item.get("id") is not None)
+                break
+
+            error_text = dr.text[:1500]
+            missing_optional = _extract_missing_ado_field(
+                error_text,
+                [f for f in optional_fields if f in field_list],
+            )
+            if missing_optional:
+                logger.warning("ADO field not found, skipping optional field: %s", missing_optional)
+                field_list.remove(missing_optional)
+                if missing_optional not in missing_optional_fields:
+                    missing_optional_fields.append(missing_optional)
+                continue
+
+            raise Exception(f"ADO detail error {dr.status_code}: {error_text}")
+
+    return result, missing_optional_fields, detail_returned_ids
+
+
 def _fetch_ado_work_items(
     c: IntegrationConnection,
     specific_ids: Optional[List[str]] = None,
+    include_relations: bool = False,
 ) -> Tuple[List[dict], List[str], Dict[str, Any]]:
     params = c.params or {}
     org_url = params.get("org_url", "").rstrip("/")
@@ -798,59 +908,11 @@ def _fetch_ado_work_items(
     if not ids:
         return [], [], diagnostics
 
-    base_fields = [
-        "System.Id",
-        "System.Title",
-        "System.WorkItemType",
-        "System.State",
-        "System.Description",
-        "System.IterationPath",
-        "Microsoft.VSTS.Scheduling.StoryPoints",
-        "Microsoft.VSTS.Common.AcceptanceCriteria",
-        "Microsoft.VSTS.Common.BusinessValue",
-        "System.AssignedTo",
-    ]
-    optional_fields = [
-        *_WSJF_FIELD_CANDIDATES["business_value"],
-        *_WSJF_FIELD_CANDIDATES["time_criticality"],
-        *_WSJF_FIELD_CANDIDATES["risk_reduction"],
-        *_WSJF_FIELD_CANDIDATES["job_size"],
-        *_WSJF_FIELD_CANDIDATES["score"],
-        *_ENABLER_TYPE_CANDIDATES,
-    ]
-    field_list = list(dict.fromkeys([*base_fields, *optional_fields]))
-    missing_optional_fields: List[str] = []
-    result: List[dict] = []
-    detail_returned_ids: List[str] = []
-
-    for i in range(0, len(ids), 200):
-        batch = ids[i:i + 200]
-        while True:
-            fields = ",".join(field_list)
-            dr = _ado_get(
-                f"{org_url}/{project}/_apis/wit/workitems?ids={','.join(str(x) for x in batch)}"
-                f"&fields={fields}&api-version=6.0",
-                headers=headers,
-            )
-            if dr.status_code == 200:
-                batch_items = dr.json().get("value", [])
-                result.extend(batch_items)
-                detail_returned_ids.extend(str(item.get("id", "")) for item in batch_items if item.get("id") is not None)
-                break
-
-            error_text = dr.text[:1500]
-            missing_optional = _extract_missing_ado_field(
-                error_text,
-                [f for f in optional_fields if f in field_list],
-            )
-            if missing_optional:
-                logger.warning("ADO field not found, skipping optional field: %s", missing_optional)
-                field_list.remove(missing_optional)
-                if missing_optional not in missing_optional_fields:
-                    missing_optional_fields.append(missing_optional)
-                continue
-
-            raise Exception(f"ADO detail error {dr.status_code}: {error_text}")
+    result, missing_optional_fields, detail_returned_ids = _fetch_ado_work_item_details(
+        c,
+        ids,
+        include_relations=include_relations,
+    )
 
     requested_id_set = {str(x) for x in ids}
     returned_id_set = set(detail_returned_ids)
@@ -863,11 +925,18 @@ def _fetch_ado_work_items(
         filtered_result: List[dict] = []
         filtered_out_ids: List[str] = []
         requested_set = {_normalize_work_item_type_name(t) for t in requested_types}
+        intake_only_sync = _is_intake_only_sync(c)
         for wi in result:
             fields = wi.get("fields", {})
             ado_type = _normalize_work_item_type_name(fields.get("System.WorkItemType", ""))
             enabler_type = _normalize_work_item_type_name(_extract_enabler_type(fields) or "")
             backlog_type = _resolve_backlog_item_type_name(ado_type, enabler_type)
+            if intake_only_sync:
+                if _is_intake_type(ado_type):
+                    filtered_result.append(wi)
+                else:
+                    filtered_out_ids.append(str(wi.get("id", "")))
+                continue
             if backlog_type in requested_set or ado_type in requested_set or enabler_type in requested_set:
                 filtered_result.append(wi)
             else:
@@ -879,15 +948,19 @@ def _fetch_ado_work_items(
     return result, missing_optional_fields, diagnostics
 
 def _fetch_ado_iterations(c: IntegrationConnection) -> List[dict]:
+    if _is_intake_only_sync(c):
+        return []
     params = c.params or {}
     org_url = params.get("org_url", "").rstrip("/")
     project = params.get("project", "")
     headers = _ado_headers(c)
-    r = _ado_get(f"{org_url}/{project}/_apis/work/teamsettings/iterations?api-version=6.0",
+    team_name = str(params.get("team_name", "") or "").strip()
+    team_segment = f"/{team_name}" if team_name else ""
+    r = _ado_get(f"{org_url}/{project}{team_segment}/_apis/work/teamsettings/iterations?api-version=6.0",
                  headers=headers)
     if r.status_code == 200:
         return r.json().get("value", [])
-    return []
+    raise Exception(f"ADO iterations error {r.status_code}: {r.text[:500]}")
 
 def _fetch_ado_relations_map(
     c: IntegrationConnection,
@@ -1061,6 +1134,198 @@ def _apply_ado_sprint_state(existing, sprint) -> None:
     existing.end_sprint_id = current_sprint_id
     if existing.start_sprint_id is None and current_sprint_id is not None:
         existing.start_sprint_id = current_sprint_id
+
+def _is_intake_type(raw_type: Any) -> bool:
+    return _normalize_work_item_type_name(raw_type).lower() == "intake"
+
+def _ado_work_item_url(org_url: str, project: str, ado_id: str) -> str:
+    base = org_url.rstrip("/")
+    return f"{base}/{project}/_workitems/edit/{ado_id}"
+
+def _build_ado_intake_full_payload(wi: dict) -> dict:
+    fields = wi.get("fields", {}) or {}
+    relations = wi.get("relations", []) or []
+    links = wi.get("_links", {}) or {}
+
+    normalized_fields: Dict[str, Any] = {}
+    for key, value in fields.items():
+        if isinstance(value, str):
+            normalized_fields[key] = _strip_html(value)
+        else:
+            normalized_fields[key] = value
+
+    return {
+        "id": wi.get("id"),
+        "rev": wi.get("rev"),
+        "url": wi.get("url"),
+        "fields": normalized_fields,
+        "relations": relations,
+        "_links": links,
+    }
+
+def _upsert_intake_from_ado_work_item(
+    db: Session,
+    c: IntegrationConnection,
+    wi: dict,
+) -> str:
+    fields = wi.get("fields", {})
+    ado_id = str(wi.get("id", ""))
+    title = fields.get("System.Title", "")
+    ado_type = _normalize_work_item_type_name(fields.get("System.WorkItemType", ""))
+    description = _strip_html(fields.get("System.Description"))
+    ado_state = fields.get("System.State")
+    created_raw = fields.get("System.CreatedDate")
+    changed_raw = fields.get("System.ChangedDate")
+    ado_created_date = None
+    if created_raw:
+        try:
+            ado_created_date = datetime.fromisoformat(str(created_raw).replace("Z", "+00:00")).replace(tzinfo=None)
+        except Exception:
+            ado_created_date = None
+    ado_changed_date = None
+    if changed_raw:
+        try:
+            ado_changed_date = datetime.fromisoformat(str(changed_raw).replace("Z", "+00:00")).replace(tzinfo=None)
+        except Exception:
+            ado_changed_date = None
+
+    existing = (
+        db.query(Intake)
+        .filter(
+            Intake.integration_connection_id == c.id,
+            Intake.ado_work_item_id == ado_id,
+        )
+        .first()
+    )
+
+    payload = {
+        "product_id": c.product_id,
+        "integration_connection_id": c.id,
+        "source_system": IntakeSourceSystem.azure_devops,
+        "sync_status": IntakeSyncStatus.synced,
+        "ado_work_item_id": ado_id,
+        "ado_work_item_type": ado_type or "Intake",
+        "title": title,
+        "description": description or None,
+        "ado_state": str(ado_state) if ado_state not in (None, "") else None,
+        "ado_url": _ado_work_item_url((c.params or {}).get("org_url", ""), (c.params or {}).get("project", ""), ado_id),
+        "ado_created_date": ado_created_date,
+        "ado_changed_date": ado_changed_date,
+        "raw_payload": _build_ado_intake_full_payload(wi),
+        "last_synced_at": datetime.utcnow(),
+        "is_active": True,
+    }
+
+    if existing:
+        for key, value in payload.items():
+            setattr(existing, key, value)
+        return "updated"
+
+    db.add(Intake(id=str(uuid.uuid4()), **payload))
+    return "created"
+
+
+def _append_unique_note(existing_note: Optional[str], new_note: str) -> str:
+    base = (existing_note or "").strip()
+    if not base:
+        return new_note
+    if new_note in base:
+        return base
+    return f"{base}\n\n{new_note}"
+
+
+def _mark_missing_intakes_as_removed(
+    db: Session,
+    c: IntegrationConnection,
+    active_ado_intake_ids: Set[str],
+) -> int:
+    technical_reason = "deleted_in_ado"
+    technical_note = "Baixa automática: item removido na origem (ADO)."
+
+    existing_intakes = (
+        db.query(Intake)
+        .filter(Intake.integration_connection_id == c.id)
+        .all()
+    )
+
+    marked_count = 0
+    for intake in existing_intakes:
+        if intake.ado_work_item_id in active_ado_intake_ids:
+            continue
+
+        changed = False
+
+        if intake.ado_state != "Rejeitado":
+            intake.last_transition_from_state = intake.ado_state
+            intake.ado_state = "Rejeitado"
+            intake.last_transition_to_state = "Rejeitado"
+            changed = True
+
+        if intake.processing_stage != IntakeProcessingStage.dismissed:
+            intake.processing_stage = IntakeProcessingStage.dismissed
+            changed = True
+
+        if intake.decision_status != IntakeDecisionStatus.invalid:
+            intake.decision_status = IntakeDecisionStatus.invalid
+            changed = True
+
+        if intake.dismissed_reason != technical_reason:
+            intake.dismissed_reason = technical_reason
+            changed = True
+
+        next_triage_notes = _append_unique_note(intake.triage_notes, technical_note)
+        if next_triage_notes != (intake.triage_notes or "").strip():
+            intake.triage_notes = next_triage_notes
+            changed = True
+
+        if intake.is_active:
+            intake.is_active = False
+            changed = True
+
+        if intake.sync_status != IntakeSyncStatus.synced:
+            intake.sync_status = IntakeSyncStatus.synced
+            changed = True
+
+        if intake.transition_sync_status != IntakeTransitionSyncStatus.not_required:
+            intake.transition_sync_status = IntakeTransitionSyncStatus.not_required
+            changed = True
+
+        if intake.last_transition_actor != "system:ado_sync":
+            intake.last_transition_actor = "system:ado_sync"
+            changed = True
+
+        if intake.last_transition_error is not None:
+            intake.last_transition_error = None
+            changed = True
+
+        if changed:
+            intake.last_synced_at = datetime.utcnow()
+            marked_count += 1
+
+    return marked_count
+
+
+def _ensure_no_running_sync(db: Session, connection_id: str) -> None:
+    running_log = (
+        db.query(IntegrationSyncLog)
+        .filter(
+            IntegrationSyncLog.connection_id == connection_id,
+            IntegrationSyncLog.status == "running",
+            IntegrationSyncLog.operation_type.in_(["apply", "full_sync"]),
+        )
+        .order_by(IntegrationSyncLog.started_at.desc())
+        .first()
+    )
+    if running_log:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Já existe uma sincronização em execução para esta conexão.",
+                "log_id": running_log.id,
+                "operation_type": running_log.operation_type,
+                "started_at": running_log.started_at.isoformat() if running_log.started_at else None,
+            },
+        )
 
 # ── CRUD routes ───────────────────────────────────────────────────────────────
 
@@ -1937,9 +2202,16 @@ def _build_sync_diagnostics_payload(
     params = c.params or {}
     wiql_query, requested_types, sync_all_types = _build_ado_wiql(c)
     specific_ids = [ado_id] if ado_id else None
-    ado_items, missing_optional_fields, fetch_diagnostics = _fetch_ado_work_items(c, specific_ids=specific_ids)
+    ado_items, missing_optional_fields, fetch_diagnostics = _fetch_ado_work_items(
+        c,
+        specific_ids=specific_ids,
+        include_relations=True,
+    )
     if ado_id and not any(str(wi.get("id", "")) == str(ado_id) for wi in ado_items):
-        fallback_items, fallback_missing_optional_fields, fallback_fetch_diagnostics = _fetch_ado_work_items(c)
+        fallback_items, fallback_missing_optional_fields, fallback_fetch_diagnostics = _fetch_ado_work_items(
+            c,
+            include_relations=True,
+        )
         merged_by_id: Dict[str, dict] = {str(wi.get("id", "")): wi for wi in fallback_items}
         for wi in ado_items:
             merged_by_id[str(wi.get("id", ""))] = wi
@@ -2126,6 +2398,7 @@ def sync_apply(conn_id: str, body: SyncApplyBody,
     provider = c.provider.value if hasattr(c.provider, "value") else c.provider
     if provider != "azure_devops":
         raise HTTPException(status_code=400, detail="Apply only supported for azure_devops")
+    _ensure_no_running_sync(db, c.id)
     log_id = str(uuid.uuid4())
     log = IntegrationSyncLog(
         id=log_id, connection_id=c.id, operation_type="apply", status="running",
@@ -2147,6 +2420,7 @@ def sync_ado(conn_id: str, background_tasks: BackgroundTasks,
     provider = c.provider.value if hasattr(c.provider, "value") else c.provider
     if provider != "azure_devops":
         raise HTTPException(status_code=400, detail="Sync only supported for azure_devops")
+    _ensure_no_running_sync(db, c.id)
     log_id = str(uuid.uuid4())
     log = IntegrationSyncLog(
         id=log_id, connection_id=c.id, operation_type="full_sync", status="running",
@@ -2266,7 +2540,7 @@ def _build_preview(c: IntegrationConnection, db) -> dict:
     }
 
     product_id = c.product_id
-    ado_items, missing_optional_fields, fetch_diagnostics = _fetch_ado_work_items(c)
+    ado_items, missing_optional_fields, fetch_diagnostics = _fetch_ado_work_items(c, include_relations=True)
     ado_iterations = _fetch_ado_iterations(c)
 
     # ── Compare items ─────────────────────────────────────────────────────────
@@ -2392,6 +2666,8 @@ def _build_preview(c: IntegrationConnection, db) -> dict:
          "current_status": i["current_status"], "action": "orphan"}
         for i in existing if i["ado_id"] and str(i["ado_id"]) not in ado_ids_set
     ]
+    if _is_intake_only_sync(c):
+        items_orphan = []
 
     # ── Compare sprints ───────────────────────────────────────────────────────
 
@@ -2450,6 +2726,8 @@ def _background_apply(log_id: str, conn_id: str,
     from app.core.database import SessionLocal
     from app.models.backlog import BacklogItem, BacklogItemType, Sprint
     db = SessionLocal()
+    log = None
+    c = None
     try:
         log = db.query(IntegrationSyncLog).filter(IntegrationSyncLog.id == log_id).first()
         c   = db.query(IntegrationConnection).filter(IntegrationConnection.id == conn_id).first()
@@ -2466,9 +2744,10 @@ def _background_apply(log_id: str, conn_id: str,
         created = updated = sprints_created = sprints_updated = 0
         synced_ado_items: List[dict] = []
         missing_optional_fields: List[str] = []
+        intake_only_sync = _is_intake_only_sync(c)
 
         # ── Apply selected sprints ────────────────────────────────────────────
-        if sprint_ado_paths and product_id:
+        if sprint_ado_paths and product_id and not intake_only_sync:
             all_iters = _fetch_ado_iterations(c)
             iter_map = {it.get("path", ""): it for it in all_iters}
             pl_sprint_map = {s.name.strip().lower(): s
@@ -2497,6 +2776,7 @@ def _background_apply(log_id: str, conn_id: str,
             db.flush()
 
         # ── Apply selected work items ─────────────────────────────────────────
+        intake_created = intake_updated = intake_marked_removed = 0
         if item_ado_ids:
             base_fields = [
                 "System.Id",
@@ -2505,6 +2785,8 @@ def _background_apply(log_id: str, conn_id: str,
                 "System.State",
                 "System.Description",
                 "System.IterationPath",
+                "System.CreatedDate",
+                "System.ChangedDate",
                 "Microsoft.VSTS.Scheduling.StoryPoints",
                 "Microsoft.VSTS.Common.AcceptanceCriteria",
                 "Microsoft.VSTS.Common.BusinessValue",
@@ -2536,33 +2818,24 @@ def _background_apply(log_id: str, conn_id: str,
                 for s in db.query(Sprint).filter(Sprint.product_id == product_id).all()
             } if product_id else {}
 
+            synced_intake_ids: Set[str] = set()
             for i in range(0, len(item_ado_ids), 200):
                 batch = item_ado_ids[i:i + 200]
-                while True:
-                    fields = ",".join(field_list)
-                    dr = _ado_get(
-                        f"{org_url}/{project}/_apis/wit/workitems?ids={','.join(batch)}"
-                        f"&fields={fields}&api-version=6.0",
-                        headers=headers,
-                    )
-                    if dr.status_code == 200:
-                        break
-
-                    error_text = dr.text[:1500]
-                    missing_optional = _extract_missing_ado_field(
-                        error_text,
-                        [f for f in optional_fields if f in field_list],
-                    )
-                    if missing_optional:
-                        logger.warning("ADO field not found during apply, skipping optional field: %s", missing_optional)
-                        field_list.remove(missing_optional)
-                        if missing_optional not in missing_optional_fields:
-                            missing_optional_fields.append(missing_optional)
+                batch_ids: List[int] = []
+                for raw_id in batch:
+                    try:
+                        batch_ids.append(int(str(raw_id).strip()))
+                    except Exception:
                         continue
 
-                    raise Exception(f"ADO detail error {dr.status_code}: {error_text}")
-
-                batch_items = dr.json().get("value", [])
+                batch_items, batch_missing_optional_fields, _ = _fetch_ado_work_item_details(
+                    c,
+                    batch_ids,
+                    include_relations=False,
+                )
+                for missing_optional in batch_missing_optional_fields:
+                    if missing_optional not in missing_optional_fields:
+                        missing_optional_fields.append(missing_optional)
                 batch_returned_ids = {str(item.get("id", "")) for item in batch_items if item.get("id") is not None}
                 missing_batch_ids = [ado_work_item_id for ado_work_item_id in batch if ado_work_item_id not in batch_returned_ids]
                 if missing_batch_ids:
@@ -2570,9 +2843,19 @@ def _background_apply(log_id: str, conn_id: str,
                 synced_ado_items.extend(batch_items)
                 for wi in batch_items:
                     f_wi = wi.get("fields", {})
+                    wi_type = _normalize_work_item_type_name(f_wi.get("System.WorkItemType", "User Story"))
+
+                    if _is_intake_type(wi_type):
+                        synced_intake_ids.add(str(wi.get("id", "")))
+                        action = _upsert_intake_from_ado_work_item(db, c, wi)
+                        if action == "created":
+                            intake_created += 1
+                        else:
+                            intake_updated += 1
+                        continue
+
                     ado_id = str(wi.get("id", ""))
                     title = f_wi.get("System.Title", "")
-                    wi_type = _normalize_work_item_type_name(f_wi.get("System.WorkItemType", "User Story"))
                     ado_state = f_wi.get("System.State", "New")
                     iteration_path = f_wi.get("System.IterationPath", "")
                     sprint_name = iteration_path.split("\\")[-1].strip() if iteration_path else None
@@ -2628,8 +2911,10 @@ def _background_apply(log_id: str, conn_id: str,
                         ))
                         created += 1
             db.flush()
+            if intake_only_sync:
+                intake_marked_removed = _mark_missing_intakes_as_removed(db, c, synced_intake_ids)
 
-        links_sync = _sync_ado_relations(c, db, synced_ado_items, product_id) if item_ado_ids else {
+        links_sync = _sync_ado_relations(c, db, synced_ado_items, product_id) if (item_ado_ids and not intake_only_sync) else {
             "created": 0,
             "deleted": 0,
             "total": 0,
@@ -2637,8 +2922,8 @@ def _background_apply(log_id: str, conn_id: str,
 
         log.status        = "completed"
         log.finished_at   = datetime.utcnow()
-        log.items_created = created
-        log.items_updated = updated + sprints_updated
+        log.items_created = created + intake_created
+        log.items_updated = updated + sprints_updated + intake_updated
         log.items_skipped = 0
         log.details       = {
             "sprints_created": sprints_created,
@@ -2646,19 +2931,24 @@ def _background_apply(log_id: str, conn_id: str,
             "links_created": links_sync["created"],
             "links_deleted": links_sync["deleted"],
             "links_total": links_sync["total"],
+            "intakes_created": intake_created,
+            "intakes_updated": intake_updated,
+            "intakes_marked_removed": intake_marked_removed,
             "missing_optional_fields": missing_optional_fields if item_ado_ids else [],
         }
         c.last_sync_at    = datetime.utcnow()
         c.last_error      = None
         db.commit()
-    except Exception as e:
+    except BaseException as e:
         try:
-            log = db.query(IntegrationSyncLog).filter(IntegrationSyncLog.id == log_id).first()
-            c   = db.query(IntegrationConnection).filter(IntegrationConnection.id == conn_id).first()
+            if log is None:
+                log = db.query(IntegrationSyncLog).filter(IntegrationSyncLog.id == log_id).first()
+            if c is None:
+                c = db.query(IntegrationConnection).filter(IntegrationConnection.id == conn_id).first()
             if log:
-                log.status = "failed"; log.finished_at = datetime.utcnow(); log.error_message = str(e)
+                log.status = "failed"; log.finished_at = datetime.utcnow(); log.error_message = repr(e)
             if c:
-                c.last_error = str(e)
+                c.last_error = repr(e)
             db.commit()
         except Exception:
             pass
@@ -2688,14 +2978,14 @@ def _background_sync(log_id: str, conn_id: str) -> None:
         c.last_sync_at    = datetime.utcnow()
         c.last_error      = None
         db.commit()
-    except Exception as e:
+    except BaseException as e:
         try:
             log = db.query(IntegrationSyncLog).filter(IntegrationSyncLog.id == log_id).first()
             c   = db.query(IntegrationConnection).filter(IntegrationConnection.id == conn_id).first()
             if log:
-                log.status = "failed"; log.finished_at = datetime.utcnow(); log.error_message = str(e)
+                log.status = "failed"; log.finished_at = datetime.utcnow(); log.error_message = repr(e)
             if c:
-                c.last_error = str(e)
+                c.last_error = repr(e)
             db.commit()
         except Exception:
             pass
@@ -2706,7 +2996,7 @@ def _background_sync(log_id: str, conn_id: str) -> None:
 def _run_ado_sync(c: IntegrationConnection, db: Session) -> dict:
     from app.models.backlog import BacklogItem, BacklogItemType, Sprint
     ado_items, missing_optional_fields, fetch_diagnostics = _fetch_ado_work_items(c)
-    ado_iterations = _fetch_ado_iterations(c)
+    ado_iterations = _fetch_ado_iterations(c) if not _is_intake_only_sync(c) else []
     product_id = c.product_id
     sync_types = _merge_sync_type_aliases(_normalize_sync_types((c.params or {}).get("sync_types", "User Story")))
 
@@ -2766,11 +3056,23 @@ def _run_ado_sync(c: IntegrationConnection, db: Session) -> dict:
     } if product_id else {}
 
     created = updated = skipped = 0
+    intake_created = intake_updated = 0
+    synced_intake_ids: Set[str] = set()
     for wi in ado_items:
         f = wi.get("fields", {})
+        wi_type = _normalize_work_item_type_name(f.get("System.WorkItemType", "User Story"))
+
+        if _is_intake_type(wi_type):
+            synced_intake_ids.add(str(wi.get("id", "")))
+            action = _upsert_intake_from_ado_work_item(db, c, wi)
+            if action == "created":
+                intake_created += 1
+            else:
+                intake_updated += 1
+            continue
+
         ado_id = str(wi.get("id", ""))
         title = f.get("System.Title", "")
-        wi_type = _normalize_work_item_type_name(f.get("System.WorkItemType", "User Story"))
         ado_state = f.get("System.State", "New")
         iteration_path = f.get("System.IterationPath", "")
         sprint_name = iteration_path.split("\\")[-1].strip() if iteration_path else None
@@ -2832,11 +3134,12 @@ def _run_ado_sync(c: IntegrationConnection, db: Session) -> dict:
                 wsjf_score=wsjf_score if wsjf_score is not None else Decimal("0.0"),
             ))
             created += 1
+    intake_marked_removed = _mark_missing_intakes_as_removed(db, c, synced_intake_ids)
     links_sync = _sync_ado_relations(c, db, ado_items, product_id)
     db.commit()
     return {
-        "created": created,
-        "updated": updated + sprints_updated,
+        "created": created + intake_created,
+        "updated": updated + sprints_updated + intake_updated,
         "skipped": skipped,
         "details": {
             "total_in_ado": len(ado_items),
@@ -2845,6 +3148,9 @@ def _run_ado_sync(c: IntegrationConnection, db: Session) -> dict:
             "links_created": links_sync["created"],
             "links_deleted": links_sync["deleted"],
             "links_total": links_sync["total"],
+            "intakes_created": intake_created,
+            "intakes_updated": intake_updated,
+            "intakes_marked_removed": intake_marked_removed,
             "missing_optional_fields": missing_optional_fields,
             "fetch_diagnostics": fetch_diagnostics,
         },
