@@ -1,11 +1,13 @@
+import uuid as _uuid
 from datetime import date, datetime
-from typing import Optional
+from typing import Optional, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.models.opportunity_phase_skip import OppPhaseSkip
 from app.models.discovery import (
     AssessmentLevel,
     DiscoveryBusinessCase,
@@ -232,6 +234,16 @@ class OpportunityUpdate(BaseModel):
     priority: Optional[int] = Field(default=None, ge=1, le=5)
 
 
+class PhaseSkipOut(BaseModel):
+    id: str
+    phase: str
+    skipped_at: datetime
+    skipped_by: Optional[str] = None
+    reason: Optional[str] = None
+    class Config:
+        from_attributes = True
+
+
 class OpportunityOut(BaseModel):
     id: str
     product_id: int
@@ -257,6 +269,7 @@ class OpportunityOut(BaseModel):
     lifecycle_status: OpportunityLifecycleStatus
     priority: int
     latest_assessment: Optional[OpportunityAssessmentSummary] = None
+    phase_skips: Optional[Dict[str, Optional[PhaseSkipOut]]] = None
     created_at: datetime
     updated_at: datetime
 
@@ -271,6 +284,17 @@ def _get_latest_assessment(opp_id: str, db: Session) -> Optional[OpportunityAsse
         .order_by(OpportunityAssessment.assessed_at.desc().nullslast(), OpportunityAssessment.created_at.desc())
         .first()
     )
+
+
+def _get_phase_skips(opp_id: str, db: Session) -> Dict[str, Optional[PhaseSkipOut]]:
+    phases = ["discover", "evaluate", "decide", "promotion_gate"]
+    rows = (
+        db.query(OppPhaseSkip)
+        .filter(OppPhaseSkip.opportunity_id == opp_id, OppPhaseSkip.reverted_at.is_(None))
+        .all()
+    )
+    skip_map = {r.phase: PhaseSkipOut.model_validate(r) for r in rows}
+    return {p: skip_map.get(p) for p in phases}
 
 
 def _enrich_opportunity(opp: Opportunity, db: Session) -> OpportunityOut:
@@ -300,6 +324,7 @@ def _enrich_opportunity(opp: Opportunity, db: Session) -> OpportunityOut:
         lifecycle_status=opp.lifecycle_status or _default_lifecycle_status_for_status(opp.status),
         priority=opp.priority,
         latest_assessment=OpportunityAssessmentSummary.model_validate(latest_assessment) if latest_assessment else None,
+        phase_skips=_get_phase_skips(opp.id, db),
         created_at=opp.created_at,
         updated_at=opp.updated_at,
     )
@@ -466,4 +491,72 @@ def update_opportunity_decision(decision_id: str, body: OpportunityDecisionUpdat
 def delete_opportunity_decision(decision_id: str, db: Session = Depends(get_db)):
     obj = _get_or_404(Decision, decision_id, db)
     db.delete(obj)
+    db.commit()
+
+
+# ── Phase Skips ───────────────────────────────────────────────────────────────
+
+VALID_PHASES = {"discover", "evaluate", "decide", "promotion_gate"}
+
+class PhaseSkipCreate(BaseModel):
+    phase: str
+    reason: Optional[str] = None
+    skipped_by: Optional[str] = None
+
+class PhaseSkipRevert(BaseModel):
+    reverted_by: Optional[str] = None
+
+
+@router.get("/opportunities/{opp_id}/phase-skips", response_model=Dict[str, Optional[PhaseSkipOut]])
+def get_phase_skips(opp_id: str, db: Session = Depends(get_db)):
+    _get_or_404(Opportunity, opp_id, db)
+    return _get_phase_skips(opp_id, db)
+
+
+@router.post("/opportunities/{opp_id}/phase-skips", response_model=PhaseSkipOut, status_code=status.HTTP_201_CREATED)
+def skip_phase(opp_id: str, body: PhaseSkipCreate, db: Session = Depends(get_db)):
+    _get_or_404(Opportunity, opp_id, db)
+    if body.phase not in VALID_PHASES:
+        raise HTTPException(status_code=422, detail=f"Invalid phase. Must be one of: {sorted(VALID_PHASES)}")
+    existing = (
+        db.query(OppPhaseSkip)
+        .filter(OppPhaseSkip.opportunity_id == opp_id, OppPhaseSkip.phase == body.phase)
+        .first()
+    )
+    if existing:
+        if existing.reverted_at is not None:
+            # reactivate: clear reverted_at and update reason
+            existing.reverted_at = None
+            existing.reverted_by = None
+            existing.reason = body.reason
+            existing.skipped_by = body.skipped_by
+            existing.skipped_at = datetime.utcnow()
+            db.commit()
+            db.refresh(existing)
+            return PhaseSkipOut.model_validate(existing)
+        raise HTTPException(status_code=409, detail=f"Phase '{body.phase}' is already marked as not required.")
+    obj = OppPhaseSkip(
+        id=str(_uuid.uuid4()),
+        opportunity_id=opp_id,
+        phase=body.phase,
+        reason=body.reason,
+        skipped_by=body.skipped_by,
+    )
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return PhaseSkipOut.model_validate(obj)
+
+
+@router.delete("/opportunities/{opp_id}/phase-skips/{phase}", status_code=status.HTTP_204_NO_CONTENT)
+def revert_phase_skip(opp_id: str, phase: str, db: Session = Depends(get_db)):
+    _get_or_404(Opportunity, opp_id, db)
+    obj = (
+        db.query(OppPhaseSkip)
+        .filter(OppPhaseSkip.opportunity_id == opp_id, OppPhaseSkip.phase == phase, OppPhaseSkip.reverted_at.is_(None))
+        .first()
+    )
+    if not obj:
+        raise HTTPException(status_code=404, detail=f"No active skip found for phase '{phase}'.")
+    obj.reverted_at = datetime.utcnow()
     db.commit()

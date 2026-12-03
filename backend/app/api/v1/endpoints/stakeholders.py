@@ -134,8 +134,10 @@ def list_stakeholders(
     page: int = 1, size: int = 20,
     product_id: Optional[int] = None,
     company_id: Optional[int] = None,
+    leaders_only: bool = False,
     db: Session = Depends(get_db)
 ):
+    from app.models.company import CompanyAreaMember
     q = db.query(Stakeholder)
     if product_id is not None:
         q = q.join(StakeholderProduct,
@@ -143,8 +145,23 @@ def list_stakeholders(
                    (StakeholderProduct.product_id == product_id))
     if company_id is not None:
         q = q.filter(Stakeholder.company_id == company_id)
+    if leaders_only:
+        # Filter stakeholders that are current area leaders (leadership_level IS NOT NULL)
+        leader_subq = (
+            db.query(CompanyAreaMember.stakeholder_id)
+              .filter(
+                  CompanyAreaMember.leadership_level != None,
+                  CompanyAreaMember.is_current == True,
+                  CompanyAreaMember.is_active == True,
+              )
+              .distinct()
+              .subquery()
+        )
+        q = q.filter(Stakeholder.stakeholder_id.in_(
+            db.query(leader_subq.c.stakeholder_id)
+        ))
     total = q.count()
-    items = q.order_by(Stakeholder.created_at.desc())\
+    items = q.order_by(Stakeholder.full_name)\
               .offset((page - 1) * size).limit(size).all()
     return {"total": total, "page": page, "size": size,
             "items": [_enrich(s, db) for s in items]}

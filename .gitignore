@@ -20,3 +20,6 @@ nohup.out
 
 # graphify-axet
 .graphify/
+
+# Scripts locais
+publish_to_github.ps1

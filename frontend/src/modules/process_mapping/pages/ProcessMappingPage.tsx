@@ -886,15 +886,10 @@ export default function ProcessMappingPage() {
   }, [pid, setRfEdges, setRfNodes]);
 
   useEffect(() => {
-    if (!expandedCanvas && !selProc) {
-      setSideTab("processes");
-      setProcessDrawerOpen(true);
-      return;
-    }
     if (selProc) {
       setProcessDrawerOpen(false);
     }
-  }, [expandedCanvas, selProc, processes.length]);
+  }, [selProc]);
 
   const changePid = (id: string) => {
     localStorage.setItem("pl_product", id);
@@ -1515,8 +1510,21 @@ export default function ProcessMappingPage() {
           {!selProc ? (
             <div className="mod-empty" style={{ flex: 1 }}>
               <div className="mod-empty__icon">⬡</div>
-              <div className="mod-empty__title">SELECIONE UM PROCESSO OU GERE COM IA</div>
-              <div className="mod-empty__sub">Você pode começar do zero, usar um template ou descrever o fluxo em linguagem natural.</div>
+              <div className="mod-empty__title">
+                {processes.length === 0 ? "NENHUM PROCESSO CADASTRADO" : "SELECIONE UM PROCESSO OU CRIE UM NOVO"}
+              </div>
+              <div className="mod-empty__sub">
+                {processes.length === 0
+                  ? "Comece criando o primeiro processo do produto, ou use a IA para gerar automaticamente a partir de uma descrição."
+                  : "Clique em um processo no painel à direita para visualizar o fluxo, ou crie um novo."}
+              </div>
+              <div style={{ display:"flex", gap:10, marginTop:16, flexWrap:"wrap", justifyContent:"center" }}>
+                <button className="btn-add" onClick={openCreateProc}>+ NOVO PROCESSO</button>
+                <button className="btn-icon" onClick={()=>{ setAiModal(true); setAiResult(null); }}>✦ GERAR COM IA</button>
+                {processes.length > 0 && (
+                  <button className="btn-icon" onClick={()=>{ setSideTab("processes"); setProcessDrawerOpen(true); }}>VER PROCESSOS</button>
+                )}
+              </div>
             </div>
           ) : (
             <>

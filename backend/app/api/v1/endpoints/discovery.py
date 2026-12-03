@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.core.database import get_db
 from app.repositories.base import BaseRepository
+from app.api.v1.endpoints.opportunities import _resolve_area_name
 from app.models.discovery import (
     Opportunity, OpportunityStatus,
     DiscoveryOpportunityArea,

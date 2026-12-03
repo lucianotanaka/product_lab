@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import ModuleLayout from "../../../shared/components/ModuleLayout";
 import { useAuth } from "../../../contexts/AuthContext";
-import { apiGet, apiPost, apiPatch } from "../../../shared/services/api";
+import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from "../../../shared/services/api";
 
 interface OppArea { id:string; opportunity_id:string; area_id:number; area_name?:string; impact_type:string; is_primary:boolean; notes?:string; }
 interface OppSource { id:string; opportunity_id:string; source_type:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; original_context?:string; received_at?:string; is_primary:boolean; }
@@ -21,12 +21,29 @@ interface OppDecision {
   decided_by?:string|null; decision_date?:string|null; created_at:string; updated_at:string;
 }
 interface ProjectCharter { id:string; business_case_id?:string|null; opportunity_id?:string|null; roadmap_item_id?:string|null; product_id:number; project_name:string; project_purpose?:string; business_objective?:string; objectives?:string; scope_in?:string; scope_out?:string; success_criteria?:string; high_level_requirements?:string; major_deliverables?:string; high_level_timeline?:string; budget_summary?:string; risks_summary?:string; assumptions_constraints?:string; sponsor_name?:string; project_manager_name?:string; status:string; }
-interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_stakeholder_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
+interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; source_type?:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; received_at?:string; original_context?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_stakeholder_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
 interface BizArea { id:number; area_name:string; area_type:string; }
 interface OppStakeholder { stakeholder_id:number; full_name:string; position_title?:string; }
 interface BusinessCase { id:string; opportunity_id:string; product_id:number; title:string; executive_summary?:string; problem_statement?:string; current_scenario?:string; proposed_solution?:string; expected_benefits?:string; strategic_alignment?:string; financial_impact?:string; estimated_cost?:string; estimated_effort?:string; risks_summary?:string; dependencies_summary?:string; assumptions?:string; constraints?:string; go_no_go_recommendation?:string; status:string; }
+interface ProblemAffectedArea { id:string; problem_statement_id:string; area_id:number; area_name?:string; impact_type:string; description?:string; created_at?:string; }
+interface DiscoveryProblemStatement { id:string; observed_problem?:string; who_is_affected?:string; current_impact?:string; available_evidence?:string; consequence_of_inaction?:string; affected_areas?:ProblemAffectedArea[]; }
+interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; created_at?:string; }
+interface VpcCanvasSummary { id:string; name:string; description?:string; opportunity_id?:string|null; created_at?:string; }
+interface PhaseSkipOut { id:string; phase:string; skipped_at:string; skipped_by?:string|null; reason?:string|null; }
 
 const ORIGIN_KEYS = ["intake","customer_feedback","internal_analysis","market_research","stakeholder_request","support_tickets","competitive_analysis","data_analysis","team_suggestion","regulatory_compliance","user_interview","nps_survey","other"] as const;
+const EMPTY_BUSINESS_CASE = { title:"", executive_summary:"", problem_statement:"", current_scenario:"", proposed_solution:"", expected_benefits:"", strategic_alignment:"", financial_impact:"", estimated_cost:"", estimated_effort:"", risks_summary:"", dependencies_summary:"", assumptions:"", constraints:"", go_no_go_recommendation:"", status:"draft" };
+const EMPTY_PROJECT_CHARTER = { business_case_id:"", roadmap_item_id:"", project_name:"", project_purpose:"", business_objective:"", objectives:"", scope_in:"", scope_out:"", success_criteria:"", high_level_requirements:"", major_deliverables:"", high_level_timeline:"", budget_summary:"", risks_summary:"", assumptions_constraints:"", sponsor_name:"", project_manager_name:"", status:"draft" };
+const EMPTY_DECISION = { title:"", context:"", decision:"", consequences:"", status:"proposed", tags:"", business_case_id:"", decided_by:"", decision_date:"" };
+const EMPTY_PROBLEM_FORM = { observed_problem:"", who_is_affected:"", current_impact:"", available_evidence:"", consequence_of_inaction:"" };
+const EMPTY_JTBD_FORM = { description:"", job_type:"functional", priority:3, frequency:"", context:"", expected_result:"", impacted_area_id:"" };
+const EMPTY_RESEARCH_FORM = { research_type:"interview", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
+const EMPTY_INSIGHT_FORM = { insight:"", affected_audience:"", impact:"medium", observed_frequency:"", confidence:"medium", product_implication:"" };
+const EMPTY_SOLUTION_FORM = { idea:"", description:"", related_problem:"", expected_benefit:"", estimated_complexity:"medium", risks:"", dependencies:"", status:"idea" };
+const EMPTY_ASSUMPTION_FORM = { hypothesis:"", assumption_type:"business", impact:"medium", uncertainty_level:"high", existing_evidence:"", validation_method:"", status:"unvalidated" };
+const EMPTY_EXPERIMENT_FORM = { method:"interview", assumption_id:"", participants:"", success_criteria:"", result:"", evidence:"", conclusion:"", next_action:"", status:"planned" };
+const EMPTY_METRIC_FORM = { metric:"", metric_type:"outcome", baseline:"", target:"", data_source:"", measurement_frequency:"", responsible:"" };
+const EMPTY_AFFECTED_AREA_FORM = { area_id:"", impact_type:"direct", description:"" };
 
 const SC: Record<string,string> = {
   identified:"#7899b0",
@@ -83,30 +100,474 @@ function StageSection({ title, subtitle, children }:{ title:string; subtitle:str
 function SummaryCard({ label, value, tone }:{ label:string; value:string; tone?:string }) {
   return <div style={{ border:"1px solid rgba(0,212,255,0.12)", padding:"10px 12px", background:"rgba(0,212,255,0.03)" }}><div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:4 }}>{label}</div><div style={{ fontSize:11, color:tone||"#c8dce8" }}>{value}</div></div>;
 }
+function MiniSummaryCard({ title, value, subtitle, active = false, clickable = false, onClick }:{ title:string; value:string; subtitle?:string; active?:boolean; clickable?:boolean; onClick?:()=>void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        border:`1px solid ${active ? "rgba(0,212,255,0.34)" : "rgba(0,212,255,0.12)"}`,
+        background:active ? "rgba(0,212,255,0.08)" : "rgba(0,212,255,0.02)",
+        padding:"10px 12px",
+        borderRadius:3,
+        textAlign:"left",
+        width:"100%",
+        cursor:clickable ? "pointer" : "default",
+        transition:"all 0.15s ease",
+        boxShadow:active ? "inset 0 0 0 1px rgba(0,212,255,0.08)" : "none",
+      }}
+    >
+      <div style={{ fontSize:9, color:active ? "#9fdfff" : "#7899b0", letterSpacing:1, marginBottom:4 }}>{title}</div>
+      <div style={{ fontSize:16, color:"#e0f0ff", fontWeight:700, marginBottom:subtitle ? 4 : 0 }}>{value}</div>
+      {subtitle && <div style={{ fontSize:10, color:active ? "#a7bed0" : "#7899b0", lineHeight:1.4 }}>{subtitle}</div>}
+    </button>
+  );
+}
+function EmptyState({ message }:{ message:string }) {
+  return <div style={{ fontSize:11, color:"#556677", padding:"8px 0" }}>{message}</div>;
+}
+function DataList({ items, emptyMessage, onEdit, onDelete }:{ items:DiscoveryItem[]; emptyMessage:string; onEdit?:(item:DiscoveryItem)=>void; onDelete?:(item:DiscoveryItem)=>void }) {
+  if (!items.length) return <EmptyState message={emptyMessage} />;
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+      {items.map((item, idx)=>{
+        const heading = item.title || item.name || item.metric_name || item.metric || item.idea || item.insight || `ITEM ${idx + 1}`;
+        const body = item.description || item.summary || item.content || item.hypothesis || "—";
+        return (
+          <div key={item.id || `${heading}-${idx}`} style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:"10px 12px", borderRadius:3 }}>
+            <div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"flex-start", marginBottom:4 }}>
+              <div style={{ fontSize:11, color:"#c8dce8", fontWeight:700 }}>{heading}</div>
+              <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                {item.status && <span style={{ fontSize:8, letterSpacing:1, padding:"2px 6px", border:"1px solid rgba(0,212,255,0.2)", color:"#7899b0" }}>{item.status.toUpperCase()}</span>}
+                {onEdit && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px" }} onClick={()=>onEdit(item)}>EDIT</button>}
+                {onDelete && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px", color:"#ff7788", borderColor:"rgba(255,119,136,0.35)" }} onClick={()=>onDelete(item)}>DEL</button>}
+              </div>
+            </div>
+            <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.5 }}>{body}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function AffectedAreasCard({
+  problem,
+  form,
+  hasPersistedProblemStatement,
+  bizAreas,
+  isEditing,
+  onStartAdd,
+  onSelectArea,
+  onDeleteArea,
+  onChangeForm,
+  onSave,
+  onCancelEdit,
+}:{
+  problem:DiscoveryProblemStatement|null;
+  form:{ area_id:string; impact_type:string; description:string };
+  hasPersistedProblemStatement:boolean;
+  bizAreas:BizArea[];
+  isEditing:boolean;
+  onStartAdd:()=>void;
+  onSelectArea:(area:ProblemAffectedArea)=>void;
+  onDeleteArea?:(area:ProblemAffectedArea)=>void;
+  onChangeForm:(next:{ area_id?:string; impact_type?:string; description?:string })=>void;
+  onSave:()=>void;
+  onCancelEdit:()=>void;
+}) {
+  const [activeAreaIndex, setActiveAreaIndex] = useState(0);
+  const affectedAreas = problem?.affected_areas ?? [];
 
-type JourneyStage = "triage" | "discover" | "evaluate" | "decide";
-type ViewStage = "discover" | "evaluate" | "decide" | "promotion_gate" | "intakes";
+  useEffect(() => {
+    if (affectedAreas.length === 0) {
+      setActiveAreaIndex(0);
+      return;
+    }
+    setActiveAreaIndex((current) => Math.min(current, affectedAreas.length - 1));
+  }, [affectedAreas.length]);
+
+  const safeIndex = affectedAreas.length ? Math.min(activeAreaIndex, affectedAreas.length - 1) : 0;
+  const activeArea = affectedAreas[safeIndex];
+  const usedAreaIds = new Set(
+    affectedAreas
+      .filter((area) => !isEditing || String(area.area_id) !== form.area_id)
+      .map((area) => String(area.area_id))
+  );
+  const selectableAreas = bizAreas.filter((area) => !usedAreaIds.has(String(area.id)));
+  const formTitle = isEditing ? `EDITING: ${(activeArea?.area_name || "AFFECTED AREA").toUpperCase()}` : (activeArea ? `EDITING: ${(activeArea.area_name || "AFFECTED AREA").toUpperCase()}` : "NEW AFFECTED AREA");
+  const primaryActionLabel = "SAVE CHANGES";
+  const effectiveIsEditing = isEditing || !!activeArea;
+
+  return (
+    <div style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:14, borderRadius:3 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginBottom:10, flexWrap:"wrap" }}>
+        <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1 }}>AFFECTED AREAS</div>
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          {affectedAreas.length > 1 && (
+            <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+              <button
+                type="button"
+                className="btn-icon"
+                style={{ fontSize:8, padding:"3px 6px" }}
+                onClick={()=>{
+                  const nextIndex = Math.max(0, safeIndex - 1);
+                  setActiveAreaIndex(nextIndex);
+                  const nextArea = affectedAreas[nextIndex];
+                  if (nextArea) onSelectArea(nextArea);
+                }}
+                disabled={safeIndex === 0}
+              >
+                ◀
+              </button>
+              <span style={{ fontSize:9, color:"#7899b0", minWidth:52, textAlign:"center" }}>
+                {safeIndex + 1} / {affectedAreas.length}
+              </span>
+              <button
+                type="button"
+                className="btn-icon"
+                style={{ fontSize:8, padding:"3px 6px" }}
+                onClick={()=>{
+                  const nextIndex = Math.min(affectedAreas.length - 1, safeIndex + 1);
+                  setActiveAreaIndex(nextIndex);
+                  const nextArea = affectedAreas[nextIndex];
+                  if (nextArea) onSelectArea(nextArea);
+                }}
+                disabled={safeIndex === affectedAreas.length - 1}
+              >
+                ▶
+              </button>
+            </div>
+          )}
+          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={onStartAdd} disabled={!hasPersistedProblemStatement}>
+            + ADD
+          </button>
+        </div>
+      </div>
+
+      {affectedAreas.length === 0 && (
+        <div style={{ marginBottom:12 }}>
+          <EmptyState message={hasPersistedProblemStatement ? "No affected areas registered yet. Click + ADD to register." : "Save the problem statement first to manage affected areas."} />
+        </div>
+      )}
+
+      <div style={{ borderTop:"1px solid rgba(0,212,255,0.08)", paddingTop:12 }}>
+        <div style={{ fontSize:9, color:effectiveIsEditing ? "#9fdfff" : "#7899b0", letterSpacing:1, marginBottom:10 }}>{formTitle}</div>
+        <div style={{ display:"grid", gridTemplateColumns:"1.2fr 0.8fr", gap:12, alignItems:"end" }}>
+          <Fld lbl="AFFECTED AREA">
+            <select
+              className="mod-select"
+              value={form.area_id}
+              disabled={!hasPersistedProblemStatement}
+              onChange={e=>onChangeForm({ area_id:e.target.value })}
+            >
+              <option value="">—</option>
+              {(isEditing && form.area_id
+                ? bizAreas.filter(area => String(area.id) === form.area_id)
+                : []
+              ).concat(selectableAreas).map(area => (
+                <option key={area.id} value={area.id}>{area.area_name}</option>
+              ))}
+            </select>
+          </Fld>
+          <Fld lbl="IMPACT TYPE">
+            <select
+              className="mod-select"
+              value={form.impact_type}
+              disabled={!hasPersistedProblemStatement}
+              onChange={e=>onChangeForm({ impact_type:e.target.value })}
+            >
+              <option value="direct">DIRECT</option>
+              <option value="indirect">INDIRECT</option>
+            </select>
+          </Fld>
+        </div>
+        <div style={{ marginTop:12 }}>
+          <TextAreaField
+            label="IMPACT DESCRIPTION"
+            value={form.description}
+            onChange={v=>onChangeForm({ description:v })}
+            minHeight={44}
+            disabled={!hasPersistedProblemStatement}
+          />
+          <div style={{ fontSize:10, color:"#7899b0", marginTop:6 }}>
+            Describe how this business area is specifically affected by the problem.
+          </div>
+        </div>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginTop:12, flexWrap:"wrap" }}>
+          <div style={{ fontSize:10, color:"#556677" }}>
+            {effectiveIsEditing ? "You are editing the selected affected area." : ""}
+          </div>
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+            {activeArea && onDeleteArea && (
+              <button className="btn-save" style={{ background:"rgba(255,70,100,0.12)", border:"1px solid rgba(255,70,100,0.4)", color:"#ff7788" }} onClick={()=>onDeleteArea(activeArea)}>
+                DEL
+              </button>
+            )}
+            {effectiveIsEditing && (
+              <button className="btn-save" onClick={onSave} disabled={!hasPersistedProblemStatement || !form.area_id}>
+                {primaryActionLabel}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+const JTBD_JOB_TYPES = [
+  { value:"functional", label:"FUNCTIONAL", hint:"The practical task the customer wants to accomplish." },
+  { value:"emotional",  label:"EMOTIONAL",  hint:"The emotional state the customer wants to achieve." },
+  { value:"social",     label:"SOCIAL",     hint:"The social perception the customer wants to project." },
+];
+
+const JTBD_INFO_TEXT = `JTBD — Jobs To Be Done
+
+A JTBD is not a feature or a persona. It is the progress a customer is trying to make in a specific circumstance — combining a task, an emotional state, and a social perception.
+
+JOB STATEMENT formula:
+"When [situation], I want to [motivation], so I can [desired outcome]."
+
+Example:
+"When I'm about to start a new work project, I want to reduce my anxiety, so I can focus and produce faster."
+
+The three dimensions of a job:
+• Functional — the practical task (what the customer wants to do)
+• Emotional — the internal feeling (how the customer wants to feel)
+• Social — the social image (how the customer wants to be perceived)
+
+A well-defined JTBD addresses all three dimensions.`;
+
+function JTBDCard({
+  items,
+  form,
+  editingId,
+  onChangeForm,
+  onSave,
+  onDelete,
+  onSelectItem,
+  onStartAdd,
+}:{
+  items:DiscoveryItem[];
+  form:{ description:string; job_type:string; priority:number; frequency:string; context:string; expected_result:string; impacted_area_id:string };
+  editingId:string|null;
+  onChangeForm:(next:Partial<typeof form>)=>void;
+  onSave:()=>void;
+  onDelete:(item:DiscoveryItem)=>void;
+  onSelectItem:(item:DiscoveryItem)=>void;
+  onStartAdd:()=>void;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [showInfo, setShowInfo] = useState(false);
+
+  useEffect(() => {
+    if (items.length === 0) { setActiveIndex(0); return; }
+    setActiveIndex(c => Math.min(c, items.length - 1));
+  }, [items.length]);
+
+  const safeIndex = items.length ? Math.min(activeIndex, items.length - 1) : 0;
+  const activeItem = items[safeIndex];
+  const effectiveIsEditing = editingId || !!activeItem;
+  const formTitle = activeItem
+    ? `EDITING: ${((activeItem.description || "JTBD").substring(0, 40)).toUpperCase()}${(activeItem.description || "").length > 40 ? "…" : ""}`
+    : "NEW JTBD";
+
+  return (
+    <div style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:14, borderRadius:3 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginBottom:10, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+          <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1 }}>JTBD</div>
+          <button
+            type="button"
+            onClick={()=>setShowInfo(v=>!v)}
+            title="What is JTBD?"
+            style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
+          >i</button>
+        </div>
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          {items.length > 1 && (
+            <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+              <button type="button" className="btn-icon" style={{ fontSize:8, padding:"3px 6px" }}
+                onClick={()=>{ const ni=Math.max(0,safeIndex-1); setActiveIndex(ni); onSelectItem(items[ni]); }}
+                disabled={safeIndex===0}>◀</button>
+              <span style={{ fontSize:9, color:"#7899b0", minWidth:52, textAlign:"center" }}>{safeIndex+1} / {items.length}</span>
+              <button type="button" className="btn-icon" style={{ fontSize:8, padding:"3px 6px" }}
+                onClick={()=>{ const ni=Math.min(items.length-1,safeIndex+1); setActiveIndex(ni); onSelectItem(items[ni]); }}
+                disabled={safeIndex===items.length-1}>▶</button>
+            </div>
+          )}
+          {items.length === 1 && (
+            <span style={{ fontSize:9, color:"#7899b0" }}>1 / 1</span>
+          )}
+          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={onStartAdd}>+ ADD</button>
+        </div>
+      </div>
+
+      {showInfo && (
+        <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
+          <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{JTBD_INFO_TEXT}</pre>
+          <div style={{ marginTop:8, textAlign:"right" }}>
+            <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowInfo(false)}>CLOSE</button>
+          </div>
+        </div>
+      )}
+
+      {items.length === 0 && (
+        <div style={{ marginBottom:12 }}>
+          <EmptyState message="No JTBD registered yet. Click + ADD to register." />
+        </div>
+      )}
+
+      <div style={{ borderTop:"1px solid rgba(0,212,255,0.08)", paddingTop:12 }}>
+        <div style={{ fontSize:9, color:effectiveIsEditing ? "#9fdfff" : "#7899b0", letterSpacing:1, marginBottom:10 }}>{formTitle}</div>
+
+        {/* Row 1: Job Type + Priority + Frequency */}
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:24, marginBottom:12, alignItems:"start" }}>
+          <div>
+            <label className="mod-field__label" style={{ display:"block", marginBottom:6 }}>JOB TYPE</label>
+            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+              {JTBD_JOB_TYPES.map(jt=>(
+                <button
+                  key={jt.value}
+                  type="button"
+                  title={jt.hint}
+                  onClick={()=>onChangeForm({ job_type:jt.value })}
+                  style={{
+                    padding:"4px 12px",
+                    cursor:"pointer",
+                    fontFamily:"var(--font-mono,monospace)",
+                    fontSize:9,
+                    letterSpacing:1,
+                    background: form.job_type===jt.value ? "#1a4a6b" : "transparent",
+                    border: "1px solid "+(form.job_type===jt.value ? "#2d7aad" : "rgba(0,212,255,0.2)"),
+                    color: form.job_type===jt.value ? "#e0f0ff" : "#7899b0",
+                    borderRadius:2,
+                    transition:"all 0.15s",
+                  }}
+                >{jt.label}</button>
+              ))}
+            </div>
+            {form.job_type && (
+              <div style={{ fontSize:9, color:"#556677", marginTop:4, maxWidth:200 }}>
+                {JTBD_JOB_TYPES.find(j=>j.value===form.job_type)?.hint}
+              </div>
+            )}
+          </div>
+
+          <Fld lbl="PRIORITY">
+            <div style={{ display:"flex", gap:4 }}>
+              {[1,2,3,4,5].map(n=>(
+                <button
+                  key={n}
+                  type="button"
+                  onClick={()=>onChangeForm({ priority:n })}
+                  style={{
+                    padding:"2px 8px",
+                    cursor:"pointer",
+                    fontFamily:"var(--font-mono,monospace)",
+                    fontSize:9,
+                    letterSpacing:1,
+                    background: form.priority===n ? "#1a4a6b" : "transparent",
+                    border: "1px solid "+(form.priority===n ? "#2d7aad" : "rgba(0,212,255,0.2)"),
+                    color: form.priority===n ? "#e0f0ff" : "#7899b0",
+                    borderRadius:2,
+                  }}
+                >{n}</button>
+              ))}
+            </div>
+          </Fld>
+
+          <Fld lbl="FREQUENCY">
+            <select className="mod-select" value={form.frequency} onChange={e=>onChangeForm({ frequency:e.target.value })}>
+              <option value="">—</option>
+              <option value="daily">DAILY</option>
+              <option value="weekly">WEEKLY</option>
+              <option value="monthly">MONTHLY</option>
+              <option value="occasionally">OCCASIONALLY</option>
+              <option value="rarely">RARELY</option>
+            </select>
+          </Fld>
+        </div>
+
+        {/* Row 2: JTBD Description full width */}
+        <div style={{ marginBottom:12 }}>
+          <TextAreaField label="JTBD DESCRIPTION" value={form.description} onChange={v=>onChangeForm({ description:v })} />
+        </div>
+
+        {/* Row 3: Context */}
+        <div style={{ marginBottom:12 }}>
+          <TextAreaField label="CONTEXT" value={form.context} onChange={v=>onChangeForm({ context:v })} />
+        </div>
+
+        {/* Row 5: Expected Result */}
+        <div style={{ marginBottom:12 }}>
+          <TextAreaField label="EXPECTED RESULT" value={form.expected_result} onChange={v=>onChangeForm({ expected_result:v })} />
+        </div>
+
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginTop:4, flexWrap:"wrap" }}>
+          <div style={{ fontSize:10, color:"#556677" }}>
+            {effectiveIsEditing ? "You are editing the selected JTBD." : ""}
+          </div>
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+            {activeItem && (
+              <button className="btn-save" style={{ background:"rgba(255,70,100,0.12)", border:"1px solid rgba(255,70,100,0.4)", color:"#ff7788" }}
+                onClick={()=>onDelete(activeItem)}>DEL</button>
+            )}
+            {(effectiveIsEditing || form.description.trim()) && (
+              <button className="btn-save" onClick={onSave} disabled={!form.description.trim()}>
+                {activeItem ? "SAVE CHANGES" : "ADD JTBD"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+function LinkedModuleCard({ title, description, countLabel, countValue, actionLabel, onClick }:{ title:string; description:string; countLabel:string; countValue:string; actionLabel:string; onClick:()=>void }) {
+  return (
+    <div style={{ border:"1px solid rgba(0,212,255,0.12)", background:"rgba(0,212,255,0.02)", padding:"12px 14px", borderRadius:3 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", gap:16, alignItems:"flex-start" }}>
+        <div style={{ flex:1 }}>
+          <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1, marginBottom:6 }}>{title}</div>
+          <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.5, marginBottom:8 }}>{description}</div>
+          <div style={{ fontSize:10, color:"#c8dce8" }}>{countLabel}: <strong>{countValue}</strong></div>
+        </div>
+        <button className="btn-icon" style={{ fontSize:9, padding:"6px 10px", whiteSpace:"nowrap" }} onClick={onClick}>{actionLabel}</button>
+      </div>
+    </div>
+  );
+}
+function TextAreaField({ label, value, onChange, minHeight, disabled }:{ label:string; value:string; onChange:(v:string)=>void; minHeight?:number; disabled?:boolean }) {
+  return (
+    <div className="mod-field">
+      <label className="mod-field__label">{label}</label>
+      <textarea className="mod-textarea" style={{ minHeight:minHeight ?? 72 }} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)} />
+    </div>
+  );
+}
+
+type JourneyStage = "discover" | "evaluate" | "decide";
+type ViewStage = "discover" | "evaluate" | "decide" | "promotion_gate";
+type DiscoverSection = "understand" | "learn" | "explore" | "validate";
 type TabStatus = "empty" | "partial" | "complete";
 
 const JOURNEY_STAGES: ViewStage[] = ["discover","evaluate","decide"];
 const JOURNEY_STAGE_TO_VIEW: Record<JourneyStage, ViewStage> = {
-  triage:"discover",
   discover:"discover",
   evaluate:"evaluate",
   decide:"decide",
 };
 
 function isIntakeOriginOpportunity(opp?:Opp|null) {
-  const source = opp?.primary_source;
-  if (!source) return false;
-  return source.source_type === "external_demand_system"
-    && source.source_system === "azure_devops"
-    && !!source.external_reference;
+  if (!opp) return false;
+  return opp.source_type === "external_demand_system"
+    && opp.source_system === "azure_devops"
+    && !!opp.external_reference;
 }
 
 function normalizeJourneyStage(stage?:string): JourneyStage {
-  if (stage === "discover" || stage === "evaluate" || stage === "decide") return stage;
-  return "triage";
+  if (stage === "evaluate" || stage === "decide") return stage;
+  return "discover";
 }
 
 function getDisplayedJourneyStage(opp?:Opp|null): JourneyStage {
@@ -243,6 +704,8 @@ function OppInlineForm({ opp, bizAreas, oppStakeholders, onSaved, saveRef }:{ op
   );
 }
 
+interface AreaLeaderStakeholder { stakeholder_id: number; full_name: string; position_title?: string; areas: { area_name: string; leadership_level?: string }[]; }
+
 function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; sources:OppSource[]; onReload:()=>Promise<void>|void; saveRef?:React.MutableRefObject<(()=>Promise<void>)|null> }) {
   const { t } = useTranslation();
   const SOURCE_TYPES = ["stakeholder_request","customer_feedback","data_analysis","market_research","consultant_discovery","external_demand_system","workshop","regulatory_requirement","internal_analysis","other"];
@@ -250,6 +713,13 @@ function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; source
   const intakeLocked = primary?.source_type === "external_demand_system" && primary?.source_system === "azure_devops" && !!primary?.external_reference;
   const EMPTY = { source_type:"other", source_system:"", external_reference:"", external_url:"", requester_reference:"", requester_name:"", sponsor_reference:"", sponsor_name:"", received_at:"", original_context:"", is_primary:true };
   const [form, setForm] = useState({ ...EMPTY, ...(primary ? { source_type:primary.source_type, source_system:primary.source_system??"", external_reference:primary.external_reference??"", external_url:primary.external_url??"", requester_reference:primary.requester_reference??"", requester_name:primary.requester_name??"", sponsor_reference:primary.sponsor_reference??"", sponsor_name:primary.sponsor_name??"", received_at:primary.received_at??"", original_context:primary.original_context??"", is_primary:primary.is_primary } : {}) });
+  const [areaLeaders, setAreaLeaders] = useState<AreaLeaderStakeholder[]>([]);
+
+  useEffect(()=>{
+    apiGet<{items:AreaLeaderStakeholder[]}>("/stakeholders?leaders_only=true&size=200")
+      .then(r=>setAreaLeaders(r.items ?? []))
+      .catch(()=>setAreaLeaders([]));
+  },[]);
 
   useEffect(()=>{
     const p = sources.find(s=>s.is_primary) ?? sources[0] ?? null;
@@ -266,24 +736,55 @@ function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; source
 
   useEffect(()=>{ if(saveRef) saveRef.current = save; },[save, saveRef]);
 
+  const handleSponsorSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const selectedId = e.target.value;
+    if (!selectedId) { setForm(p=>({...p, sponsor_name:"", sponsor_reference:""})); return; }
+    const leader = areaLeaders.find(l=>String(l.stakeholder_id)===selectedId);
+    if (leader) {
+      const areaInfo = leader.areas?.[0]?.area_name ?? "";
+      setForm(p=>({...p, sponsor_name:leader.full_name, sponsor_reference:String(leader.stakeholder_id)}));
+    }
+  };
+
+  const selectedSponsorId = areaLeaders.find(l=>l.full_name===form.sponsor_name)?.stakeholder_id ?? (form.sponsor_reference && !isNaN(Number(form.sponsor_reference)) ? Number(form.sponsor_reference) : "");
+
   return (
     <div>
       <div style={{ marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-        <span className="mod-header__eyebrow" style={{ fontSize:10 }}>{t("discovery.sources_title","DEMAND ORIGINS")}</span>
-        {primary && <span style={{ fontSize:8, letterSpacing:1, padding:"1px 5px", border:"1px solid rgba(0,212,255,0.3)", color:"#7899b0" }}>EDITING PRIMARY SOURCE</span>}
+        <span className="mod-header__eyebrow" style={{ fontSize:10 }}>{t("discovery.sources_title")}</span>
+        {primary && <span style={{ fontSize:8, letterSpacing:1, padding:"1px 5px", border:"1px solid rgba(0,212,255,0.3)", color:"#7899b0" }}>{t("discovery.editing_primary_source")}</span>}
       </div>
-      <Fld lbl={t("discovery.source_field_type","Source Type")}><select className="mod-select" value={form.source_type} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_type:e.target.value}))}>{SOURCE_TYPES.map(v=><option key={v} value={v}>{t(`discovery.source_type_${v}`,{defaultValue:v.replace(/_/g," ").toUpperCase()})}</option>)}</select></Fld>
+      <Fld lbl={t("discovery.source_field_type")}><select className="mod-select" value={form.source_type} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_type:e.target.value}))}>{SOURCE_TYPES.map(v=><option key={v} value={v}>{t(`discovery.source_type_${v}`,{defaultValue:v.replace(/_/g," ").toUpperCase()})}</option>)}</select></Fld>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-        <Fld lbl={t("discovery.source_field_system","System")}><input className="mod-input" value={form.source_system} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_system:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_external_reference","External Ref")}><input className="mod-input" value={form.external_reference} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_reference:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_requester_name","Requester Name")}><input className="mod-input" value={form.requester_name} onChange={e=>setForm(p=>({...p,requester_name:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_requester_reference","Requester Ref")}><input className="mod-input" value={form.requester_reference} onChange={e=>setForm(p=>({...p,requester_reference:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_sponsor_name","Sponsor Name")}><input className="mod-input" value={form.sponsor_name} onChange={e=>setForm(p=>({...p,sponsor_name:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_sponsor_reference","Sponsor Ref")}><input className="mod-input" value={form.sponsor_reference} onChange={e=>setForm(p=>({...p,sponsor_reference:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_received_at","Received At")}><input className="mod-input" type="datetime-local" value={form.received_at} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,received_at:e.target.value}))} /></Fld>
+        <Fld lbl={t("discovery.source_field_system")}><input className="mod-input" value={form.source_system} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_system:e.target.value}))} /></Fld>
+        <Fld lbl={t("discovery.source_field_external_reference")}><input className="mod-input" value={form.external_reference} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_reference:e.target.value}))} /></Fld>
+        <Fld lbl={t("discovery.source_field_requester_name")}><input className="mod-input" value={form.requester_name} onChange={e=>setForm(p=>({...p,requester_name:e.target.value}))} /></Fld>
+        <Fld lbl={t("discovery.source_field_received_at")}><input className="mod-input" type="datetime-local" value={form.received_at} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,received_at:e.target.value}))} /></Fld>
+        <Fld lbl={t("discovery.source_field_sponsor_name")} help={areaLeaders.length === 0 ? t("discovery.sponsor_no_leaders_hint","Nenhum líder de área cadastrado") : undefined}>
+          <select
+            className="mod-select"
+            value={String(selectedSponsorId)}
+            onChange={handleSponsorSelect}
+          >
+            <option value="">— {t("discovery.source_field_sponsor_name")} —</option>
+            {areaLeaders.map(leader=>{
+              const areaNames = leader.areas?.slice(0,2).map(a=>a.area_name).join(", ") ?? "";
+              return (
+                <option key={leader.stakeholder_id} value={String(leader.stakeholder_id)}>
+                  {leader.full_name}{areaNames ? ` · ${areaNames}` : ""}{leader.position_title ? ` (${leader.position_title})` : ""}
+                </option>
+              );
+            })}
+          </select>
+        </Fld>
+        {form.sponsor_name && !areaLeaders.find(l=>l.full_name===form.sponsor_name) && (
+          <Fld lbl={t("discovery.source_field_sponsor_name") + " (legado)"}>
+            <input className="mod-input" value={form.sponsor_name} readOnly disabled style={{ color:"#7899b0", fontStyle:"italic" }} />
+          </Fld>
+        )}
       </div>
-      <Fld lbl={t("discovery.source_field_external_url","External URL")}><input className="mod-input" value={form.external_url} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_url:e.target.value}))} /></Fld>
-      <Fld lbl={t("discovery.source_field_context","Context")}><textarea className="mod-textarea" value={form.original_context} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,original_context:e.target.value}))} /></Fld>
+      <Fld lbl={t("discovery.source_field_external_url")}><input className="mod-input" value={form.external_url} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_url:e.target.value}))} /></Fld>
+      <Fld lbl={t("discovery.source_field_context")}><textarea className="mod-textarea" value={form.original_context} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,original_context:e.target.value}))} /></Fld>
     </div>
   );
 }
@@ -302,7 +803,44 @@ export default function DiscoveryPage() {
   const [viewStage, setViewStage]=useState<ViewStage>("discover");
   const [sources, setSources] = useState<OppSource[]>([]);
   const [assessments, setAssessments] = useState<OppAssessment[]>([]);
+  const [problemStatement, setProblemStatement] = useState<DiscoveryProblemStatement|null>(null);
+  const [jtbdItems, setJtbdItems] = useState<DiscoveryItem[]>([]);
+  const [researchItems, setResearchItems] = useState<DiscoveryItem[]>([]);
+  const [insightItems, setInsightItems] = useState<DiscoveryItem[]>([]);
+  const [assumptionItems, setAssumptionItems] = useState<DiscoveryItem[]>([]);
+  const [solutionItems, setSolutionItems] = useState<DiscoveryItem[]>([]);
+  const [experimentItems, setExperimentItems] = useState<DiscoveryItem[]>([]);
+  const [metricItems, setMetricItems] = useState<DiscoveryItem[]>([]);
+  const [vpcCanvases, setVpcCanvases] = useState<VpcCanvasSummary[]>([]);
+  const [businessCase, setBusinessCase] = useState<BusinessCase | null>(null);
+  const [businessCaseForm, setBusinessCaseForm] = useState(EMPTY_BUSINESS_CASE);
+  const [projectCharter, setProjectCharter] = useState<ProjectCharter | null>(null);
+  const [projectCharterForm, setProjectCharterForm] = useState(EMPTY_PROJECT_CHARTER);
+  const [decisions, setDecisions] = useState<OppDecision[]>([]);
+  const [decisionForm, setDecisionForm] = useState(EMPTY_DECISION);
+  const [problemForm, setProblemForm] = useState(EMPTY_PROBLEM_FORM);
+  const [jtbdForm, setJtbdForm] = useState(EMPTY_JTBD_FORM);
+  const [researchForm, setResearchForm] = useState(EMPTY_RESEARCH_FORM);
+  const [insightForm, setInsightForm] = useState(EMPTY_INSIGHT_FORM);
+  const [solutionForm, setSolutionForm] = useState(EMPTY_SOLUTION_FORM);
+  const [assumptionForm, setAssumptionForm] = useState(EMPTY_ASSUMPTION_FORM);
+  const [experimentForm, setExperimentForm] = useState(EMPTY_EXPERIMENT_FORM);
+  const [metricForm, setMetricForm] = useState(EMPTY_METRIC_FORM);
+  const [affectedAreaForm, setAffectedAreaForm] = useState(EMPTY_AFFECTED_AREA_FORM);
+  const [editingJTBDId, setEditingJTBDId] = useState<string|null>(null);
+  const [editingResearchId, setEditingResearchId] = useState<string|null>(null);
+  const [editingInsightId, setEditingInsightId] = useState<string|null>(null);
+  const [editingSolutionId, setEditingSolutionId] = useState<string|null>(null);
+  const [editingAssumptionId, setEditingAssumptionId] = useState<string|null>(null);
+  const [editingExperimentId, setEditingExperimentId] = useState<string|null>(null);
+  const [editingMetricId, setEditingMetricId] = useState<string|null>(null);
+  const [editingDecisionId, setEditingDecisionId] = useState<string|null>(null);
+  const [editingAffectedAreaId, setEditingAffectedAreaId] = useState<string|null>(null);
   const [tabHasContent, setTabHasContent]=useState<Partial<Record<ViewStage,TabStatus>>>({});
+  const [phaseSkips, setPhaseSkips]=useState<Record<string, PhaseSkipOut|null>>({});
+  const [skipModal, setSkipModal]=useState<{phase:string;mode:"skip"|"revert"}|null>(null);
+  const [skipReason, setSkipReason]=useState("");
+  const [skipSaving, setSkipSaving]=useState(false);
   const [hintOpen, setHintOpen]=useState(false);
   const [oppModal, setOppModal]=useState<"new"|null>(null);
   const [detailModal, setDetailModal]=useState<{opp:Opp;mode:"view"|"edit"}|null>(null);
@@ -316,30 +854,206 @@ export default function DiscoveryPage() {
   const oppPageSize = 8;
   const [oppForm, setOppForm]=useState({ title:"", description:"", origin:"", impacted_area_id:"", responsible_stakeholder_id:"", identified_at:"", status:"identified", priority:3 });
   const [mainTab, setMainTab]=useState<"opportunity"|"journey">("opportunity");
+  const [activeDiscoverSection, setActiveDiscoverSection] = useState<DiscoverSection>("understand");
 
   const currentStage = getDisplayedJourneyStage(selectedOpp);
   const readiness = deriveReadiness(selectedOpp);
   const totalOppPages = Math.max(1, Math.ceil(opps.length / oppPageSize));
   const pagedOpps = opps.slice((oppPage - 1) * oppPageSize, oppPage * oppPageSize);
+  const problemStatementHasAnyValue = Object.values(problemForm).some(v => (v ?? "").toString().trim().length > 0);
+  const loadedProblemForm = problemStatement ? {
+    observed_problem: problemStatement.observed_problem ?? "",
+    who_is_affected: problemStatement.who_is_affected ?? "",
+    current_impact: problemStatement.current_impact ?? "",
+    available_evidence: problemStatement.available_evidence ?? "",
+    consequence_of_inaction: problemStatement.consequence_of_inaction ?? "",
+  } : EMPTY_PROBLEM_FORM;
+  const problemStatementDirty = JSON.stringify(problemForm) !== JSON.stringify(loadedProblemForm);
+  const canSaveProblemStatement = problemStatementHasAnyValue && problemStatementDirty;
+  const hasPersistedProblemStatement = !!problemStatement?.id;
+
+  const reloadPhaseSkips = useCallback(async()=>{
+    if(!selectedOpp){ setPhaseSkips({}); return; }
+    try{
+      const data = await apiGet<Record<string, PhaseSkipOut|null>>(`/opportunities/opportunities/${selectedOpp.id}/phase-skips`);
+      setPhaseSkips(data ?? {});
+    }catch{ setPhaseSkips({}); }
+  },[selectedOpp]);
 
   useEffect(()=>{ if(selectedOpp) loadStageCounts(selectedOpp.id); },[selectedOpp?.id]);
+  useEffect(()=>{ reloadPhaseSkips(); },[reloadPhaseSkips]);
 
   const reloadAssessData = useCallback(async()=>{
     if(!selectedOpp){ setSources([]); setAssessments([]); return; }
     try{
-      const [srcs, ass] = await Promise.all([
-        apiGet<OppSource[]>(`/opportunities/opportunities/${selectedOpp.id}/sources`).catch(()=>[]),
-        apiGet<OppAssessment[]>(`/opportunities/opportunities/${selectedOpp.id}/assessments`).catch(()=>[]),
-      ]);
-      setSources(srcs);
+      const ass = await apiGet<OppAssessment[]>(`/opportunities/opportunities/${selectedOpp.id}/assessments`).catch(()=>[]);
+      const fallbackSources: OppSource[] = selectedOpp.source_type ? [{
+        id: `fallback-${selectedOpp.id}`,
+        opportunity_id: selectedOpp.id,
+        source_type: selectedOpp.source_type,
+        source_system: selectedOpp.source_system,
+        external_reference: selectedOpp.external_reference,
+        external_url: selectedOpp.external_url,
+        requester_reference: selectedOpp.requester_reference,
+        requester_name: selectedOpp.requester_name,
+        sponsor_reference: selectedOpp.sponsor_reference,
+        sponsor_name: selectedOpp.sponsor_name,
+        original_context: selectedOpp.original_context,
+        received_at: selectedOpp.received_at,
+        is_primary: true,
+      }] : [];
+      setSources(fallbackSources);
       setAssessments(ass);
     }catch{
-      setSources([]);
+      const fallbackSources: OppSource[] = selectedOpp.source_type ? [{
+        id: `fallback-${selectedOpp.id}`,
+        opportunity_id: selectedOpp.id,
+        source_type: selectedOpp.source_type,
+        source_system: selectedOpp.source_system,
+        external_reference: selectedOpp.external_reference,
+        external_url: selectedOpp.external_url,
+        requester_reference: selectedOpp.requester_reference,
+        requester_name: selectedOpp.requester_name,
+        sponsor_reference: selectedOpp.sponsor_reference,
+        sponsor_name: selectedOpp.sponsor_name,
+        original_context: selectedOpp.original_context,
+        received_at: selectedOpp.received_at,
+        is_primary: true,
+      }] : [];
+      setSources(fallbackSources);
       setAssessments([]);
     }
-  },[selectedOpp?.id]);
+  },[selectedOpp]);
 
   useEffect(()=>{ reloadAssessData(); },[reloadAssessData]);
+
+  const reloadDiscoverData = useCallback(async()=>{
+    if(!selectedOpp){
+      setProblemStatement(null);
+      setJtbdItems([]);
+      setResearchItems([]);
+      setInsightItems([]);
+      setAssumptionItems([]);
+      setSolutionItems([]);
+      setExperimentItems([]);
+      setMetricItems([]);
+      setVpcCanvases([]);
+      return;
+    }
+    try{
+      const [problem, jtbd, research, insights, assumptions, solutions, experiments, metrics, canvases] = await Promise.all([
+        apiGet<DiscoveryProblemStatement | null>(`/discovery/opportunities/${selectedOpp.id}/problem-statement`).catch(()=>null),
+        apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/jtbd`).catch(()=>({ items:[] })),
+        apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/research`).catch(()=>({ items:[] })),
+        apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/insights`).catch(()=>({ items:[] })),
+        apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/assumptions`).catch(()=>({ items:[] })),
+        apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/solution-ideas`).catch(()=>({ items:[] })),
+        apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/experiments`).catch(()=>({ items:[] })),
+        apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/success-metrics`).catch(()=>({ items:[] })),
+        apiGet<VpcCanvasSummary[]>(`/vpc/canvas?opportunity_id=${selectedOpp.id}`).catch(()=>[]),
+      ]);
+      const normalizeList = (data:{items?:DiscoveryItem[]} | DiscoveryItem[]) => Array.isArray(data) ? data : (data.items ?? []);
+      setProblemStatement(problem);
+      setProblemForm(problem ? {
+        observed_problem: problem.observed_problem ?? "",
+        who_is_affected: problem.who_is_affected ?? "",
+        current_impact: problem.current_impact ?? "",
+        available_evidence: problem.available_evidence ?? "",
+        consequence_of_inaction: problem.consequence_of_inaction ?? "",
+      } : EMPTY_PROBLEM_FORM);
+      setJtbdItems(normalizeList(jtbd));
+      setResearchItems(normalizeList(research));
+      setInsightItems(normalizeList(insights));
+      setAssumptionItems(normalizeList(assumptions));
+      setSolutionItems(normalizeList(solutions));
+      setExperimentItems(normalizeList(experiments));
+      setMetricItems(normalizeList(metrics));
+      setVpcCanvases(Array.isArray(canvases) ? canvases : []);
+    }catch{
+      setProblemStatement(null);
+      setProblemForm(EMPTY_PROBLEM_FORM);
+      setJtbdItems([]);
+      setResearchItems([]);
+      setInsightItems([]);
+      setAssumptionItems([]);
+      setSolutionItems([]);
+      setExperimentItems([]);
+      setMetricItems([]);
+      setVpcCanvases([]);
+    }
+  },[selectedOpp]);
+
+  useEffect(()=>{ reloadDiscoverData(); },[reloadDiscoverData]);
+
+  const reloadJourneyBusinessData = useCallback(async()=>{
+    if(!selectedOpp){
+      setBusinessCase(null);
+      setBusinessCaseForm(EMPTY_BUSINESS_CASE);
+      setProjectCharter(null);
+      setProjectCharterForm(EMPTY_PROJECT_CHARTER);
+      setDecisions([]);
+      setDecisionForm(EMPTY_DECISION);
+      return;
+    }
+    try{
+      const [bc, charter, ds] = await Promise.all([
+        apiGet<BusinessCase | null>(`/discovery/opportunities/${selectedOpp.id}/business-case`).catch(()=>null),
+        apiGet<ProjectCharter | null>(`/discovery/opportunities/${selectedOpp.id}/project-charter`).catch(()=>null),
+        apiGet<OppDecision[]>(`/opportunities/opportunities/${selectedOpp.id}/decisions`).catch(()=>[]),
+      ]);
+      setBusinessCase(bc);
+      setBusinessCaseForm(bc ? {
+        title: bc.title ?? "",
+        executive_summary: bc.executive_summary ?? "",
+        problem_statement: bc.problem_statement ?? "",
+        current_scenario: bc.current_scenario ?? "",
+        proposed_solution: bc.proposed_solution ?? "",
+        expected_benefits: bc.expected_benefits ?? "",
+        strategic_alignment: bc.strategic_alignment ?? "",
+        financial_impact: bc.financial_impact ?? "",
+        estimated_cost: bc.estimated_cost ?? "",
+        estimated_effort: bc.estimated_effort ?? "",
+        risks_summary: bc.risks_summary ?? "",
+        dependencies_summary: bc.dependencies_summary ?? "",
+        assumptions: bc.assumptions ?? "",
+        constraints: bc.constraints ?? "",
+        go_no_go_recommendation: bc.go_no_go_recommendation ?? "",
+        status: bc.status ?? "draft",
+      } : EMPTY_BUSINESS_CASE);
+      setProjectCharter(charter);
+      setProjectCharterForm(charter ? {
+        business_case_id: charter.business_case_id ?? "",
+        roadmap_item_id: charter.roadmap_item_id ?? "",
+        project_name: charter.project_name ?? "",
+        project_purpose: charter.project_purpose ?? "",
+        business_objective: charter.business_objective ?? "",
+        objectives: charter.objectives ?? "",
+        scope_in: charter.scope_in ?? "",
+        scope_out: charter.scope_out ?? "",
+        success_criteria: charter.success_criteria ?? "",
+        high_level_requirements: charter.high_level_requirements ?? "",
+        major_deliverables: charter.major_deliverables ?? "",
+        high_level_timeline: charter.high_level_timeline ?? "",
+        budget_summary: charter.budget_summary ?? "",
+        risks_summary: charter.risks_summary ?? "",
+        assumptions_constraints: charter.assumptions_constraints ?? "",
+        sponsor_name: charter.sponsor_name ?? "",
+        project_manager_name: charter.project_manager_name ?? "",
+        status: charter.status ?? "draft",
+      } : EMPTY_PROJECT_CHARTER);
+      setDecisions(ds);
+      setDecisionForm(EMPTY_DECISION);
+    }catch{
+      setBusinessCase(null);
+      setBusinessCaseForm(EMPTY_BUSINESS_CASE);
+      setProjectCharter(null);
+      setProjectCharterForm(EMPTY_PROJECT_CHARTER);
+      setDecisions([]);
+      setDecisionForm(EMPTY_DECISION);
+    }
+  },[selectedOpp]);
+
+  useEffect(()=>{ reloadJourneyBusinessData(); },[reloadJourneyBusinessData]);
 
   useEffect(()=>{
     if(!selectedOpp)return;
@@ -443,45 +1157,952 @@ export default function DiscoveryPage() {
     }
   };
 
+  const saveProblemStatement = async()=>{
+    if(!selectedOpp) return;
+    try{
+      await apiPut(`/discovery/opportunities/${selectedOpp.id}/problem-statement`, problemForm);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const startEditAffectedArea = (area:ProblemAffectedArea)=>{
+    setEditingAffectedAreaId(area.id);
+    setAffectedAreaForm({
+      area_id: String(area.area_id),
+      impact_type: area.impact_type || "direct",
+      description: area.description || "",
+    });
+  };
+
+  const saveAffectedArea = async()=>{
+    if(!selectedOpp || !affectedAreaForm.area_id || !hasPersistedProblemStatement) return;
+    try{
+      if(editingAffectedAreaId){
+        await apiPatch(`/discovery/problem-affected-areas/${editingAffectedAreaId}`, {
+          impact_type: affectedAreaForm.impact_type,
+          description: affectedAreaForm.description || null,
+        });
+      }else{
+        await apiPost(`/discovery/opportunities/${selectedOpp.id}/problem-statement/affected-areas`, {
+          area_id: Number(affectedAreaForm.area_id),
+          impact_type: affectedAreaForm.impact_type,
+          description: affectedAreaForm.description || null,
+        });
+      }
+      setEditingAffectedAreaId(null);
+      setAffectedAreaForm(EMPTY_AFFECTED_AREA_FORM);
+      const updatedProblem = await apiGet<DiscoveryProblemStatement | null>(`/discovery/opportunities/${selectedOpp.id}/problem-statement`).catch(()=>null);
+      setProblemStatement(updatedProblem);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const deleteAffectedArea = async(area:ProblemAffectedArea)=>{
+    try{
+      await apiDelete(`/discovery/problem-affected-areas/${area.id}`);
+      if(editingAffectedAreaId===area.id){
+        setEditingAffectedAreaId(null);
+        setAffectedAreaForm(EMPTY_AFFECTED_AREA_FORM);
+      }
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createJTBD = async()=>{
+    if(!selectedOpp || !jtbdForm.description.trim()) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/jtbd`, {
+        product_id: Number(selectedOpp.product_id),
+        description: jtbdForm.description,
+        job_type: jtbdForm.job_type,
+        priority: Number(jtbdForm.priority),
+        frequency: jtbdForm.frequency || null,
+        context: jtbdForm.context || null,
+        expected_result: jtbdForm.expected_result || null,
+        impacted_area_id: jtbdForm.impacted_area_id ? Number(jtbdForm.impacted_area_id) : null,
+      });
+      setJtbdForm(EMPTY_JTBD_FORM);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createResearch = async()=>{
+    if(!selectedOpp || !researchForm.research_type) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/research`, {
+        research_type: researchForm.research_type,
+        participants: researchForm.participants || null,
+        objective: researchForm.objective || null,
+        findings: researchForm.findings || null,
+        evidence: researchForm.evidence || null,
+        summary: researchForm.summary || null,
+        reliability: researchForm.reliability,
+        session_status: researchForm.session_status,
+      });
+      setResearchForm(EMPTY_RESEARCH_FORM);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createInsight = async()=>{
+    if(!selectedOpp || !insightForm.insight.trim()) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/insights`, {
+        insight: insightForm.insight,
+        affected_audience: insightForm.affected_audience || null,
+        impact: insightForm.impact,
+        observed_frequency: insightForm.observed_frequency || null,
+        confidence: insightForm.confidence,
+        product_implication: insightForm.product_implication || null,
+      });
+      setInsightForm(EMPTY_INSIGHT_FORM);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createSolution = async()=>{
+    if(!selectedOpp || !solutionForm.idea.trim()) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/solution-ideas`, {
+        idea: solutionForm.idea,
+        description: solutionForm.description || null,
+        related_problem: solutionForm.related_problem || null,
+        expected_benefit: solutionForm.expected_benefit || null,
+        estimated_complexity: solutionForm.estimated_complexity,
+        risks: solutionForm.risks || null,
+        dependencies: solutionForm.dependencies || null,
+        status: solutionForm.status,
+      });
+      setSolutionForm(EMPTY_SOLUTION_FORM);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createAssumption = async()=>{
+    if(!selectedOpp || !assumptionForm.hypothesis.trim()) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/assumptions`, {
+        hypothesis: assumptionForm.hypothesis,
+        assumption_type: assumptionForm.assumption_type,
+        impact: assumptionForm.impact,
+        uncertainty_level: assumptionForm.uncertainty_level,
+        existing_evidence: assumptionForm.existing_evidence || null,
+        validation_method: assumptionForm.validation_method || null,
+        status: assumptionForm.status,
+      });
+      setAssumptionForm(EMPTY_ASSUMPTION_FORM);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createExperiment = async()=>{
+    if(!selectedOpp || !experimentForm.method) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/experiments`, {
+        method: experimentForm.method,
+        assumption_id: experimentForm.assumption_id || null,
+        participants: experimentForm.participants || null,
+        success_criteria: experimentForm.success_criteria || null,
+        result: experimentForm.result || null,
+        evidence: experimentForm.evidence || null,
+        conclusion: experimentForm.conclusion || null,
+        next_action: experimentForm.next_action || null,
+        status: experimentForm.status,
+      });
+      setExperimentForm(EMPTY_EXPERIMENT_FORM);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createMetric = async()=>{
+    if(!selectedOpp || !metricForm.metric.trim()) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/success-metrics`, {
+        metric: metricForm.metric,
+        metric_type: metricForm.metric_type,
+        baseline: metricForm.baseline || null,
+        target: metricForm.target || null,
+        data_source: metricForm.data_source || null,
+        measurement_frequency: metricForm.measurement_frequency || null,
+        responsible: metricForm.responsible || null,
+      });
+      setMetricForm(EMPTY_METRIC_FORM);
+      await reloadDiscoverData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const startEditJTBD = (item:DiscoveryItem)=>{
+    setEditingJTBDId(item.id);
+    setJtbdForm({
+      description: item.description || "",
+      job_type: (item as unknown as { job_type?:string }).job_type || "principal",
+      priority: item.priority || 3,
+      frequency: (item as unknown as { frequency?:string }).frequency || "",
+      context: item.content || "",
+      expected_result: (item as unknown as { expected_result?:string }).expected_result || "",
+      impacted_area_id: String((item as unknown as { impacted_area_id?:number }).impacted_area_id || ""),
+    });
+  };
+
+  const saveJTBD = async()=>{
+    if(!editingJTBDId || !jtbdForm.description.trim()) return;
+    try{
+      await apiPatch(`/discovery/jtbd/${editingJTBDId}`, {
+        description: jtbdForm.description,
+        job_type: jtbdForm.job_type,
+        priority: Number(jtbdForm.priority),
+        frequency: jtbdForm.frequency || null,
+        context: jtbdForm.context || null,
+        expected_result: jtbdForm.expected_result || null,
+        impacted_area_id: jtbdForm.impacted_area_id ? Number(jtbdForm.impacted_area_id) : null,
+      });
+      setEditingJTBDId(null);
+      setJtbdForm(EMPTY_JTBD_FORM);
+      await reloadDiscoverData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteJTBD = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/discovery/jtbd/${item.id}`);
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const startEditResearch = (item:DiscoveryItem)=>{
+    setEditingResearchId(item.id);
+    setResearchForm({
+      research_type: (item as unknown as { research_type?:string }).research_type || "interview",
+      participants: (item as unknown as { participants?:string }).participants || "",
+      objective: (item as unknown as { objective?:string }).objective || "",
+      findings: (item as unknown as { findings?:string }).findings || item.description || "",
+      evidence: (item as unknown as { evidence?:string }).evidence || "",
+      summary: item.summary || "",
+      reliability: (item as unknown as { reliability?:string }).reliability || "medium",
+      session_status: item.status || "planned",
+    });
+  };
+
+  const saveResearch = async()=>{
+    if(!editingResearchId) return;
+    try{
+      await apiPatch(`/discovery/research/${editingResearchId}`, {
+        research_type: researchForm.research_type,
+        participants: researchForm.participants || null,
+        objective: researchForm.objective || null,
+        findings: researchForm.findings || null,
+        evidence: researchForm.evidence || null,
+        summary: researchForm.summary || null,
+        reliability: researchForm.reliability,
+        session_status: researchForm.session_status,
+      });
+      setEditingResearchId(null);
+      setResearchForm(EMPTY_RESEARCH_FORM);
+      await reloadDiscoverData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteResearch = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/discovery/research/${item.id}`);
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const startEditInsight = (item:DiscoveryItem)=>{
+    setEditingInsightId(item.id);
+    setInsightForm({
+      insight: item.insight || item.title || "",
+      affected_audience: (item as unknown as { affected_audience?:string }).affected_audience || "",
+      impact: (item as unknown as { impact?:string }).impact || "medium",
+      observed_frequency: (item as unknown as { observed_frequency?:string }).observed_frequency || "",
+      confidence: (item as unknown as { confidence?:string }).confidence || "medium",
+      product_implication: (item as unknown as { product_implication?:string }).product_implication || item.description || "",
+    });
+  };
+
+  const saveInsight = async()=>{
+    if(!editingInsightId || !insightForm.insight.trim()) return;
+    try{
+      await apiPatch(`/discovery/insights/${editingInsightId}`, {
+        insight: insightForm.insight,
+        affected_audience: insightForm.affected_audience || null,
+        impact: insightForm.impact,
+        observed_frequency: insightForm.observed_frequency || null,
+        confidence: insightForm.confidence,
+        product_implication: insightForm.product_implication || null,
+      });
+      setEditingInsightId(null);
+      setInsightForm(EMPTY_INSIGHT_FORM);
+      await reloadDiscoverData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteInsight = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/discovery/insights/${item.id}`);
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const startEditSolution = (item:DiscoveryItem)=>{
+    setEditingSolutionId(item.id);
+    setSolutionForm({
+      idea: item.idea || item.title || "",
+      description: item.description || "",
+      related_problem: (item as unknown as { related_problem?:string }).related_problem || "",
+      expected_benefit: (item as unknown as { expected_benefit?:string }).expected_benefit || "",
+      estimated_complexity: (item as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
+      risks: (item as unknown as { risks?:string }).risks || "",
+      dependencies: (item as unknown as { dependencies?:string }).dependencies || "",
+      status: item.status || "idea",
+    });
+  };
+
+  const saveSolution = async()=>{
+    if(!editingSolutionId || !solutionForm.idea.trim()) return;
+    try{
+      await apiPatch(`/discovery/solution-ideas/${editingSolutionId}`, {
+        idea: solutionForm.idea,
+        description: solutionForm.description || null,
+        related_problem: solutionForm.related_problem || null,
+        expected_benefit: solutionForm.expected_benefit || null,
+        estimated_complexity: solutionForm.estimated_complexity,
+        risks: solutionForm.risks || null,
+        dependencies: solutionForm.dependencies || null,
+        status: solutionForm.status,
+      });
+      setEditingSolutionId(null);
+      setSolutionForm(EMPTY_SOLUTION_FORM);
+      await reloadDiscoverData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteSolution = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/discovery/solution-ideas/${item.id}`);
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const startEditAssumption = (item:DiscoveryItem)=>{
+    setEditingAssumptionId(item.id);
+    setAssumptionForm({
+      hypothesis: item.hypothesis || item.title || "",
+      assumption_type: (item as unknown as { assumption_type?:string }).assumption_type || "business",
+      impact: (item as unknown as { impact?:string }).impact || "medium",
+      uncertainty_level: (item as unknown as { uncertainty_level?:string }).uncertainty_level || "high",
+      existing_evidence: (item as unknown as { existing_evidence?:string }).existing_evidence || "",
+      validation_method: (item as unknown as { validation_method?:string }).validation_method || "",
+      status: item.status || "unvalidated",
+    });
+  };
+
+  const saveAssumption = async()=>{
+    if(!editingAssumptionId || !assumptionForm.hypothesis.trim()) return;
+    try{
+      await apiPatch(`/discovery/assumptions/${editingAssumptionId}`, {
+        hypothesis: assumptionForm.hypothesis,
+        assumption_type: assumptionForm.assumption_type,
+        impact: assumptionForm.impact,
+        uncertainty_level: assumptionForm.uncertainty_level,
+        existing_evidence: assumptionForm.existing_evidence || null,
+        validation_method: assumptionForm.validation_method || null,
+        status: assumptionForm.status,
+      });
+      setEditingAssumptionId(null);
+      setAssumptionForm(EMPTY_ASSUMPTION_FORM);
+      await reloadDiscoverData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteAssumption = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/discovery/assumptions/${item.id}`);
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const startEditExperiment = (item:DiscoveryItem)=>{
+    setEditingExperimentId(item.id);
+    setExperimentForm({
+      method: (item as unknown as { method?:string }).method || "interview",
+      assumption_id: (item as unknown as { assumption_id?:string }).assumption_id || "",
+      participants: (item as unknown as { participants?:string }).participants || "",
+      success_criteria: (item as unknown as { success_criteria?:string }).success_criteria || "",
+      result: (item as unknown as { result?:string }).result || "",
+      evidence: (item as unknown as { evidence?:string }).evidence || "",
+      conclusion: (item as unknown as { conclusion?:string }).conclusion || "",
+      next_action: (item as unknown as { next_action?:string }).next_action || "",
+      status: item.status || "planned",
+    });
+  };
+
+  const saveExperiment = async()=>{
+    if(!editingExperimentId) return;
+    try{
+      await apiPatch(`/discovery/experiments/${editingExperimentId}`, {
+        method: experimentForm.method,
+        assumption_id: experimentForm.assumption_id || null,
+        participants: experimentForm.participants || null,
+        success_criteria: experimentForm.success_criteria || null,
+        result: experimentForm.result || null,
+        evidence: experimentForm.evidence || null,
+        conclusion: experimentForm.conclusion || null,
+        next_action: experimentForm.next_action || null,
+        status: experimentForm.status,
+      });
+      setEditingExperimentId(null);
+      setExperimentForm(EMPTY_EXPERIMENT_FORM);
+      await reloadDiscoverData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteExperiment = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/discovery/experiments/${item.id}`);
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const startEditMetric = (item:DiscoveryItem)=>{
+    setEditingMetricId(item.id);
+    setMetricForm({
+      metric: item.metric || item.metric_name || "",
+      metric_type: (item as unknown as { metric_type?:string }).metric_type || "outcome",
+      baseline: (item as unknown as { baseline?:string }).baseline || "",
+      target: (item as unknown as { target?:string }).target || "",
+      data_source: (item as unknown as { data_source?:string }).data_source || "",
+      measurement_frequency: (item as unknown as { measurement_frequency?:string }).measurement_frequency || "",
+      responsible: (item as unknown as { responsible?:string }).responsible || "",
+    });
+  };
+
+  const saveMetric = async()=>{
+    if(!editingMetricId || !metricForm.metric.trim()) return;
+    try{
+      await apiPatch(`/discovery/success-metrics/${editingMetricId}`, {
+        metric: metricForm.metric,
+        metric_type: metricForm.metric_type,
+        baseline: metricForm.baseline || null,
+        target: metricForm.target || null,
+        data_source: metricForm.data_source || null,
+        measurement_frequency: metricForm.measurement_frequency || null,
+        responsible: metricForm.responsible || null,
+      });
+      setEditingMetricId(null);
+      setMetricForm(EMPTY_METRIC_FORM);
+      await reloadDiscoverData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteMetric = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/discovery/success-metrics/${item.id}`);
+      await reloadDiscoverData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const startEditDecision = (item:OppDecision)=>{
+    setEditingDecisionId(item.id);
+    setDecisionForm({
+      title: item.title || "",
+      context: item.context || "",
+      decision: item.decision || "",
+      consequences: item.consequences || "",
+      status: item.status || "proposed",
+      tags: Array.isArray(item.tags) ? item.tags.join(", ") : "",
+      business_case_id: item.business_case_id || "",
+      decided_by: item.decided_by || "",
+      decision_date: item.decision_date || "",
+    });
+  };
+
+  const updateDecision = async()=>{
+    if(!editingDecisionId || !decisionForm.title.trim()) return;
+    try{
+      await apiPatch(`/opportunities/opportunity-decisions/${editingDecisionId}`, {
+        ...decisionForm,
+        tags: decisionForm.tags ? decisionForm.tags.split(",").map(s=>s.trim()).filter(Boolean) : [],
+        business_case_id: decisionForm.business_case_id || null,
+        decision_date: decisionForm.decision_date || null,
+      });
+      setEditingDecisionId(null);
+      setDecisionForm(EMPTY_DECISION);
+      await reloadJourneyBusinessData();
+    }catch{ setError(t("discovery.err_save")); }
+  };
+
+  const deleteDecision = async(item:DiscoveryItem)=>{
+    try{
+      await apiDelete(`/opportunities/opportunity-decisions/${item.id}`);
+      if(editingDecisionId===item.id){
+        setEditingDecisionId(null);
+        setDecisionForm(EMPTY_DECISION);
+      }
+      await reloadJourneyBusinessData();
+      if(selectedOpp) await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const saveBusinessCase = async()=>{
+    if(!selectedOpp || !businessCaseForm.title.trim()) return;
+    try{
+      await apiPut(`/discovery/opportunities/${selectedOpp.id}/business-case`, businessCaseForm);
+      await reloadJourneyBusinessData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const saveProjectCharter = async()=>{
+    if(!selectedOpp || !projectCharterForm.project_name.trim()) return;
+    try{
+      await apiPut(`/discovery/opportunities/${selectedOpp.id}/project-charter`, {
+        ...projectCharterForm,
+        business_case_id: projectCharterForm.business_case_id || null,
+        roadmap_item_id: projectCharterForm.roadmap_item_id || null,
+      });
+      await reloadJourneyBusinessData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const forwardToRoadmap = async()=>{
+    if(!selectedOpp) return;
+    try{
+      await apiPost(`/discovery/opportunities/${selectedOpp.id}/forward-to-roadmap`, {});
+      await loadOpps();
+      const refreshed = await apiGet<Opp>(`/opportunities/opportunities/${selectedOpp.id}`);
+      setSelectedOpp(refreshed);
+      setMainTab("journey");
+      setViewStage("promotion_gate");
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const saveDecision = async()=>{
+    if(!selectedOpp || !decisionForm.title.trim()) return;
+    try{
+      await apiPost(`/opportunities/opportunities/${selectedOpp.id}/decisions`, {
+        ...decisionForm,
+        tags: decisionForm.tags ? decisionForm.tags.split(",").map(s=>s.trim()).filter(Boolean) : [],
+        business_case_id: decisionForm.business_case_id || null,
+        decision_date: decisionForm.decision_date || null,
+      });
+      setDecisionForm(EMPTY_DECISION);
+      await reloadJourneyBusinessData();
+      await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
   const renderStageContent = () => {
     if (!selectedOpp) return null;
 
     if (viewStage === "discover") {
+      const completedDiscoverBlocks = [
+        !!problemStatement || jtbdItems.length > 0,
+        researchItems.length > 0 || insightItems.length > 0,
+        solutionItems.length > 0 || vpcCanvases.length > 0,
+        assumptionItems.length > 0 || experimentItems.length > 0 || metricItems.length > 0,
+      ].filter(Boolean).length;
+
       return (
         <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
-          <StageSection title={t("discovery.sources_title","DEMAND ORIGINS")} subtitle={t("discovery.assess_sources_subtitle","Register where this opportunity came from — stakeholder request, customer feedback, external system, etc.")}>
-            <TabSources oppId={selectedOpp.id} sources={sources} onReload={reloadAssessData} />
-          </StageSection>
-          <StageSection title={t("discovery.group_understand")} subtitle={t("discovery.group_understand_subtitle")}>
-            <div style={{ fontSize:11, color:"#7899b0" }}>{t("discovery.discover_process_mapping_hint")}</div>
-          </StageSection>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(4, minmax(0,1fr))", gap:10 }}>
+            <MiniSummaryCard title="UNDERSTAND" value={problemStatement || jtbdItems.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${jtbdItems.length} JTBD · ${(problemStatement?.affected_areas ?? []).length} affected areas`} active={activeDiscoverSection==="understand"} clickable onClick={()=>setActiveDiscoverSection("understand")} />
+            <MiniSummaryCard title="LEARN" value={researchItems.length > 0 || insightItems.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${researchItems.length} research · ${insightItems.length} insights`} active={activeDiscoverSection==="learn"} clickable onClick={()=>setActiveDiscoverSection("learn")} />
+            <MiniSummaryCard title="EXPLORE" value={solutionItems.length > 0 || vpcCanvases.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${solutionItems.length} solution ideas · ${vpcCanvases.length} VPC`} active={activeDiscoverSection==="explore"} clickable onClick={()=>setActiveDiscoverSection("explore")} />
+            <MiniSummaryCard title="VALIDATE" value={assumptionItems.length > 0 || experimentItems.length > 0 || metricItems.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${assumptionItems.length} assumptions · ${experimentItems.length} experiments · ${metricItems.length} metrics`} active={activeDiscoverSection==="validate"} clickable onClick={()=>setActiveDiscoverSection("validate")} />
+          </div>
 
-          <StageSection title={t("discovery.group_learn")} subtitle={t("discovery.group_learn_subtitle")}>
-            <div style={{ fontSize:11, color:"#7899b0" }}>{t("discovery.tab_hint_discover")}</div>
-          </StageSection>
+          <div style={{ maxHeight:"calc(100vh - 280px)", overflowY:"auto", paddingRight:8 }}>
+            {activeDiscoverSection==="understand" && (
+              <StageSection title={t("discovery.group_understand")} subtitle={t("discovery.group_understand_subtitle")}>
+                <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
+                  <div style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:14, borderRadius:3 }}>
+                    <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1, marginBottom:10 }}>PROBLEM STATEMENT</div>
+                    <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
+                      <TextAreaField label="OBSERVED PROBLEM" value={problemForm.observed_problem} onChange={v=>setProblemForm(p=>({ ...p, observed_problem:v }))} />
+                      <TextAreaField label="WHO IS AFFECTED" value={problemForm.who_is_affected} onChange={v=>setProblemForm(p=>({ ...p, who_is_affected:v }))} />
+                      <TextAreaField label="CURRENT IMPACT" value={problemForm.current_impact} onChange={v=>setProblemForm(p=>({ ...p, current_impact:v }))} />
+                      <TextAreaField label="AVAILABLE EVIDENCE" value={problemForm.available_evidence} onChange={v=>setProblemForm(p=>({ ...p, available_evidence:v }))} />
+                      <TextAreaField label="CONSEQUENCE OF INACTION" value={problemForm.consequence_of_inaction} onChange={v=>setProblemForm(p=>({ ...p, consequence_of_inaction:v }))} />
+                    </div>
+                    <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", gap:12, marginTop:12, flexWrap:"wrap" }}>
+                      <button className="btn-save" onClick={saveProblemStatement} disabled={!canSaveProblemStatement}>SAVE PROBLEM STATEMENT</button>
+                    </div>
+                  </div>
 
-          <StageSection title={t("discovery.group_explore")} subtitle={t("discovery.group_explore_subtitle")}>
-            <div style={{ marginBottom:16, padding:"10px 12px", border:`1px solid ${bdr}`, background:"rgba(0,212,255,0.02)" }}>
-              <div style={{ fontSize:11, color:"#7899b0" }}>{t("discovery.discover_vpc_hint")}</div>
-            </div>
-          </StageSection>
+                  <AffectedAreasCard
+                    problem={problemStatement}
+                    form={affectedAreaForm}
+                    hasPersistedProblemStatement={hasPersistedProblemStatement}
+                    bizAreas={bizAreas}
+                    isEditing={!!editingAffectedAreaId}
+                    onStartAdd={()=>{
+                      setEditingAffectedAreaId(null);
+                      setAffectedAreaForm(EMPTY_AFFECTED_AREA_FORM);
+                    }}
+                    onSelectArea={startEditAffectedArea}
+                    onDeleteArea={deleteAffectedArea}
+                    onChangeForm={(next)=>setAffectedAreaForm(p=>({ ...p, ...next }))}
+                    onSave={saveAffectedArea}
+                    onCancelEdit={()=>{
+                      setEditingAffectedAreaId(null);
+                      setAffectedAreaForm(EMPTY_AFFECTED_AREA_FORM);
+                    }}
+                  />
 
-          <StageSection title={t("discovery.group_validate")} subtitle={t("discovery.group_validate_subtitle")}>
-            <div style={{ fontSize:11, color:"#7899b0" }}>{t("discovery.tab_hint_discover")}</div>
-          </StageSection>
+                  <JTBDCard
+                    items={jtbdItems}
+                    form={jtbdForm}
+                    editingId={editingJTBDId}
+                    onChangeForm={(next)=>setJtbdForm(p=>({ ...p, ...next }))}
+                    onSave={editingJTBDId ? saveJTBD : createJTBD}
+                    onDelete={deleteJTBD}
+                    onSelectItem={startEditJTBD}
+                    onStartAdd={()=>{ setEditingJTBDId(null); setJtbdForm(EMPTY_JTBD_FORM); }}
+                  />
+
+                  <LinkedModuleCard
+                    title="PROCESS MAPPING"
+                    description={t("discovery.discover_process_mapping_hint")}
+                    countLabel="Usage"
+                    countValue="Optional support"
+                    actionLabel="OPEN PROCESS MAPPING"
+                    onClick={()=>navigate("/modules/process-mapping")}
+                  />
+                </div>
+              </StageSection>
+            )}
+
+            {activeDiscoverSection==="learn" && (
+              <StageSection title={t("discovery.group_learn")} subtitle={t("discovery.group_learn_subtitle")}>
+                <div style={{ maxHeight:"calc(100vh - 360px)", overflowY:"auto", paddingRight:6 }}>
+
+                  {/* ── RESEARCH ───────────────────────────────────────── */}
+                  <div style={{ marginBottom:0 }}>
+                    <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2, marginBottom:8 }}>RESEARCH</div>
+                    <DataList items={researchItems} emptyMessage="No research evidence registered yet." onEdit={startEditResearch} onDelete={deleteResearch} />
+                    <div style={{ marginTop:12 }}>
+                      {/* Row 1: 3 selects */}
+                      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:10, marginBottom:0 }}>
+                        <Fld lbl="RESEARCH TYPE">
+                          <select className="mod-select" value={researchForm.research_type} onChange={e=>setResearchForm(p=>({ ...p, research_type:e.target.value }))}>
+                            <option value="interview">INTERVIEW</option>
+                            <option value="survey">SURVEY</option>
+                            <option value="observation">OBSERVATION</option>
+                            <option value="data_analysis">DATA ANALYSIS</option>
+                            <option value="desk_research">DESK RESEARCH</option>
+                            <option value="workshop">WORKSHOP</option>
+                          </select>
+                        </Fld>
+                        <Fld lbl="RELIABILITY">
+                          <select className="mod-select" value={researchForm.reliability} onChange={e=>setResearchForm(p=>({ ...p, reliability:e.target.value }))}>
+                            <option value="low">LOW</option>
+                            <option value="medium">MEDIUM</option>
+                            <option value="high">HIGH</option>
+                          </select>
+                        </Fld>
+                        <Fld lbl="SESSION STATUS">
+                          <select className="mod-select" value={researchForm.session_status} onChange={e=>setResearchForm(p=>({ ...p, session_status:e.target.value }))}>
+                            <option value="planned">PLANNED</option>
+                            <option value="in_progress">IN PROGRESS</option>
+                            <option value="completed">COMPLETED</option>
+                            <option value="cancelled">CANCELLED</option>
+                          </select>
+                        </Fld>
+                      </div>
+                      {/* Row 2: Participants full width */}
+                      <TextAreaField label="PARTICIPANTS" value={researchForm.participants} onChange={v=>setResearchForm(p=>({ ...p, participants:v }))} minHeight={44} />
+                      {/* Row 3: Objective + Findings */}
+                      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                        <TextAreaField label="OBJECTIVE" value={researchForm.objective} onChange={v=>setResearchForm(p=>({ ...p, objective:v }))} minHeight={56} />
+                        <TextAreaField label="FINDINGS" value={researchForm.findings} onChange={v=>setResearchForm(p=>({ ...p, findings:v }))} minHeight={56} />
+                      </div>
+                      {/* Row 4: Evidence + Summary */}
+                      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                        <TextAreaField label="EVIDENCE" value={researchForm.evidence} onChange={v=>setResearchForm(p=>({ ...p, evidence:v }))} minHeight={56} />
+                        <TextAreaField label="SUMMARY" value={researchForm.summary} onChange={v=>setResearchForm(p=>({ ...p, summary:v }))} minHeight={56} />
+                      </div>
+                    </div>
+                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8, marginBottom:0 }}>
+                      <button className="btn-save" onClick={editingResearchId ? saveResearch : createResearch}>{editingResearchId ? "UPDATE RESEARCH" : "ADD RESEARCH"}</button>
+                    </div>
+                  </div>
+
+                  {/* ── DIVIDER ─────────────────────────────────────────── */}
+                  <div style={{ borderTop:"1px solid rgba(0,212,255,0.12)", margin:"20px 0" }} />
+
+                  {/* ── INSIGHTS ───────────────────────────────────────── */}
+                  <div>
+                    <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2, marginBottom:8 }}>INSIGHTS</div>
+                    <DataList items={insightItems} emptyMessage="No insights synthesized yet." onEdit={startEditInsight} onDelete={deleteInsight} />
+                    <div style={{ marginTop:12 }}>
+                      {/* Row 1: Insight full width */}
+                      <TextAreaField label="INSIGHT" value={insightForm.insight} onChange={v=>setInsightForm(p=>({ ...p, insight:v }))} minHeight={80} />
+                      {/* Row 2: Impact + Confidence */}
+                      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                        <Fld lbl="IMPACT">
+                          <select className="mod-select" value={insightForm.impact} onChange={e=>setInsightForm(p=>({ ...p, impact:e.target.value }))}>
+                            <option value="low">LOW</option>
+                            <option value="medium">MEDIUM</option>
+                            <option value="high">HIGH</option>
+                          </select>
+                        </Fld>
+                        <Fld lbl="CONFIDENCE">
+                          <select className="mod-select" value={insightForm.confidence} onChange={e=>setInsightForm(p=>({ ...p, confidence:e.target.value }))}>
+                            <option value="low">LOW</option>
+                            <option value="medium">MEDIUM</option>
+                            <option value="high">HIGH</option>
+                          </select>
+                        </Fld>
+                      </div>
+                      {/* Row 3: Affected Audience full width */}
+                      <TextAreaField label="AFFECTED AUDIENCE" value={insightForm.affected_audience} onChange={v=>setInsightForm(p=>({ ...p, affected_audience:v }))} minHeight={44} />
+                      {/* Row 4: Observed Frequency + Product Implication */}
+                      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                        <TextAreaField label="OBSERVED FREQUENCY" value={insightForm.observed_frequency} onChange={v=>setInsightForm(p=>({ ...p, observed_frequency:v }))} minHeight={56} />
+                        <TextAreaField label="PRODUCT IMPLICATION" value={insightForm.product_implication} onChange={v=>setInsightForm(p=>({ ...p, product_implication:v }))} minHeight={56} />
+                      </div>
+                    </div>
+                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8 }}>
+                      <button className="btn-save" onClick={editingInsightId ? saveInsight : createInsight}>{editingInsightId ? "UPDATE INSIGHT" : "ADD INSIGHT"}</button>
+                    </div>
+                  </div>
+
+                </div>
+              </StageSection>
+            )}
+
+            {activeDiscoverSection==="explore" && (
+              <StageSection title={t("discovery.group_explore")} subtitle={t("discovery.group_explore_subtitle")}>
+                <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+                  <div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>SOLUTION IDEAS</div>
+                    <DataList items={solutionItems} emptyMessage="No solution ideas registered yet." onEdit={startEditSolution} onDelete={deleteSolution} />
+                  </div>
+                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                    <TextAreaField label="IDEA" value={solutionForm.idea} onChange={v=>setSolutionForm(p=>({ ...p, idea:v }))} />
+                    <Fld lbl="ESTIMATED COMPLEXITY"><select className="mod-select" value={solutionForm.estimated_complexity} onChange={e=>setSolutionForm(p=>({ ...p, estimated_complexity:e.target.value }))}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></Fld>
+                    <TextAreaField label="DESCRIPTION" value={solutionForm.description} onChange={v=>setSolutionForm(p=>({ ...p, description:v }))} />
+                    <TextAreaField label="RELATED PROBLEM" value={solutionForm.related_problem} onChange={v=>setSolutionForm(p=>({ ...p, related_problem:v }))} />
+                    <TextAreaField label="EXPECTED BENEFIT" value={solutionForm.expected_benefit} onChange={v=>setSolutionForm(p=>({ ...p, expected_benefit:v }))} />
+                    <TextAreaField label="RISKS" value={solutionForm.risks} onChange={v=>setSolutionForm(p=>({ ...p, risks:v }))} />
+                    <TextAreaField label="DEPENDENCIES" value={solutionForm.dependencies} onChange={v=>setSolutionForm(p=>({ ...p, dependencies:v }))} />
+                    <Fld lbl="STATUS"><select className="mod-select" value={solutionForm.status} onChange={e=>setSolutionForm(p=>({ ...p, status:e.target.value }))}><option value="idea">IDEA</option><option value="under_evaluation">UNDER EVALUATION</option><option value="selected">SELECTED</option><option value="discarded">DISCARDED</option></select></Fld>
+                  </div>
+                  <div style={{ display:"flex", justifyContent:"flex-end" }}>
+                    <button className="btn-save" onClick={editingSolutionId ? saveSolution : createSolution}>{editingSolutionId ? "UPDATE SOLUTION IDEA" : "ADD SOLUTION IDEA"}</button>
+                  </div>
+                  <LinkedModuleCard
+                    title="VALUE PROPOSITION CANVAS"
+                    description={t("discovery.discover_vpc_hint")}
+                    countLabel="Related canvases"
+                    countValue={String(vpcCanvases.length)}
+                    actionLabel="OPEN VPC"
+                    onClick={()=>navigate("/modules/vpc")}
+                  />
+                </div>
+              </StageSection>
+            )}
+
+            {activeDiscoverSection==="validate" && (
+              <StageSection title={t("discovery.group_validate")} subtitle={t("discovery.group_validate_subtitle")}>
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:12, marginBottom:12 }}>
+                  <MiniSummaryCard title="ASSUMPTIONS" value={String(assumptionItems.length)} />
+                  <MiniSummaryCard title="EXPERIMENTS" value={String(experimentItems.length)} />
+                  <MiniSummaryCard title="SUCCESS METRICS" value={String(metricItems.length)} />
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
+                  <div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>ASSUMPTIONS</div>
+                    <DataList items={assumptionItems} emptyMessage="No assumptions defined yet." onEdit={startEditAssumption} onDelete={deleteAssumption} />
+                    <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
+                      <TextAreaField label="HYPOTHESIS" value={assumptionForm.hypothesis} onChange={v=>setAssumptionForm(p=>({ ...p, hypothesis:v }))} />
+                      <Fld lbl="ASSUMPTION TYPE"><select className="mod-select" value={assumptionForm.assumption_type} onChange={e=>setAssumptionForm(p=>({ ...p, assumption_type:e.target.value }))}><option value="business">BUSINESS</option><option value="user">USER</option><option value="technical">TECHNICAL</option><option value="market">MARKET</option></select></Fld>
+                      <Fld lbl="IMPACT"><select className="mod-select" value={assumptionForm.impact} onChange={e=>setAssumptionForm(p=>({ ...p, impact:e.target.value }))}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></Fld>
+                      <Fld lbl="UNCERTAINTY"><select className="mod-select" value={assumptionForm.uncertainty_level} onChange={e=>setAssumptionForm(p=>({ ...p, uncertainty_level:e.target.value }))}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></Fld>
+                      <TextAreaField label="EXISTING EVIDENCE" value={assumptionForm.existing_evidence} onChange={v=>setAssumptionForm(p=>({ ...p, existing_evidence:v }))} />
+                      <TextAreaField label="VALIDATION METHOD" value={assumptionForm.validation_method} onChange={v=>setAssumptionForm(p=>({ ...p, validation_method:v }))} />
+                    </div>
+                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+                      <button className="btn-save" onClick={editingAssumptionId ? saveAssumption : createAssumption}>{editingAssumptionId ? "UPDATE ASSUMPTION" : "ADD ASSUMPTION"}</button>
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>EXPERIMENTS</div>
+                    <DataList items={experimentItems} emptyMessage="No experiments planned yet." onEdit={startEditExperiment} onDelete={deleteExperiment} />
+                    <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
+                      <Fld lbl="METHOD"><select className="mod-select" value={experimentForm.method} onChange={e=>setExperimentForm(p=>({ ...p, method:e.target.value }))}><option value="interview">INTERVIEW</option><option value="prototype">PROTOTYPE</option><option value="pilot">PILOT</option><option value="ab_test">A/B TEST</option><option value="data_analysis">DATA ANALYSIS</option></select></Fld>
+                      <TextAreaField label="PARTICIPANTS" value={experimentForm.participants} onChange={v=>setExperimentForm(p=>({ ...p, participants:v }))} minHeight={44} />
+                      <TextAreaField label="SUCCESS CRITERIA" value={experimentForm.success_criteria} onChange={v=>setExperimentForm(p=>({ ...p, success_criteria:v }))} />
+                      <TextAreaField label="RESULT" value={experimentForm.result} onChange={v=>setExperimentForm(p=>({ ...p, result:v }))} />
+                      <TextAreaField label="EVIDENCE" value={experimentForm.evidence} onChange={v=>setExperimentForm(p=>({ ...p, evidence:v }))} />
+                      <TextAreaField label="CONCLUSION" value={experimentForm.conclusion} onChange={v=>setExperimentForm(p=>({ ...p, conclusion:v }))} />
+                      <TextAreaField label="NEXT ACTION" value={experimentForm.next_action} onChange={v=>setExperimentForm(p=>({ ...p, next_action:v }))} />
+                    </div>
+                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+                      <button className="btn-save" onClick={editingExperimentId ? saveExperiment : createExperiment}>{editingExperimentId ? "UPDATE EXPERIMENT" : "ADD EXPERIMENT"}</button>
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>SUCCESS METRICS</div>
+                    <DataList items={metricItems} emptyMessage="No success metrics defined yet." onEdit={startEditMetric} onDelete={deleteMetric} />
+                    <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
+                      <TextAreaField label="METRIC" value={metricForm.metric} onChange={v=>setMetricForm(p=>({ ...p, metric:v }))} minHeight={44} />
+                      <Fld lbl="METRIC TYPE"><select className="mod-select" value={metricForm.metric_type} onChange={e=>setMetricForm(p=>({ ...p, metric_type:e.target.value }))}><option value="outcome">OUTCOME</option><option value="output">OUTPUT</option><option value="guardrail">GUARDRAIL</option></select></Fld>
+                      <TextAreaField label="BASELINE" value={metricForm.baseline} onChange={v=>setMetricForm(p=>({ ...p, baseline:v }))} minHeight={44} />
+                      <TextAreaField label="TARGET" value={metricForm.target} onChange={v=>setMetricForm(p=>({ ...p, target:v }))} minHeight={44} />
+                      <TextAreaField label="DATA SOURCE" value={metricForm.data_source} onChange={v=>setMetricForm(p=>({ ...p, data_source:v }))} minHeight={44} />
+                      <TextAreaField label="MEASUREMENT FREQUENCY" value={metricForm.measurement_frequency} onChange={v=>setMetricForm(p=>({ ...p, measurement_frequency:v }))} minHeight={44} />
+                      <TextAreaField label="RESPONSIBLE" value={metricForm.responsible} onChange={v=>setMetricForm(p=>({ ...p, responsible:v }))} minHeight={44} />
+                    </div>
+                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+                      <button className="btn-save" onClick={editingMetricId ? saveMetric : createMetric}>{editingMetricId ? "UPDATE METRIC" : "ADD METRIC"}</button>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ fontSize:11, color:"#7899b0", borderTop:"1px solid rgba(0,212,255,0.08)", paddingTop:10 }}>
+                  Discovery readiness: {completedDiscoverBlocks}/4 blocks started.
+                </div>
+              </StageSection>
+            )}
+          </div>
         </div>
       );
     }
 
     if (viewStage === "evaluate") {
-      return <StageSection title={t("discovery.evaluate_title")} subtitle={t("discovery.evaluate_subtitle")}><div style={{ fontSize:11, color:"#7899b0" }}>{t("discovery.evaluate_subtitle")}</div></StageSection>;
+      return (
+        <StageSection title={t("discovery.evaluate_title")} subtitle={t("discovery.evaluate_subtitle")}>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <TextAreaField label="TITLE" value={businessCaseForm.title} onChange={v=>setBusinessCaseForm(p=>({ ...p, title:v }))} minHeight={44} />
+            <Fld lbl="STATUS"><select className="mod-select" value={businessCaseForm.status} onChange={e=>setBusinessCaseForm(p=>({ ...p, status:e.target.value }))}><option value="draft">DRAFT</option><option value="under_review">UNDER REVIEW</option><option value="approved">APPROVED</option><option value="rejected">REJECTED</option></select></Fld>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <TextAreaField label="EXECUTIVE SUMMARY" value={businessCaseForm.executive_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, executive_summary:v }))} />
+            <TextAreaField label="PROBLEM STATEMENT" value={businessCaseForm.problem_statement} onChange={v=>setBusinessCaseForm(p=>({ ...p, problem_statement:v }))} />
+            <TextAreaField label="CURRENT SCENARIO" value={businessCaseForm.current_scenario} onChange={v=>setBusinessCaseForm(p=>({ ...p, current_scenario:v }))} />
+            <TextAreaField label="PROPOSED SOLUTION" value={businessCaseForm.proposed_solution} onChange={v=>setBusinessCaseForm(p=>({ ...p, proposed_solution:v }))} />
+            <TextAreaField label="EXPECTED BENEFITS" value={businessCaseForm.expected_benefits} onChange={v=>setBusinessCaseForm(p=>({ ...p, expected_benefits:v }))} />
+            <TextAreaField label="STRATEGIC ALIGNMENT" value={businessCaseForm.strategic_alignment} onChange={v=>setBusinessCaseForm(p=>({ ...p, strategic_alignment:v }))} />
+            <TextAreaField label="FINANCIAL IMPACT" value={businessCaseForm.financial_impact} onChange={v=>setBusinessCaseForm(p=>({ ...p, financial_impact:v }))} />
+            <TextAreaField label="ESTIMATED COST" value={businessCaseForm.estimated_cost} onChange={v=>setBusinessCaseForm(p=>({ ...p, estimated_cost:v }))} />
+            <TextAreaField label="ESTIMATED EFFORT" value={businessCaseForm.estimated_effort} onChange={v=>setBusinessCaseForm(p=>({ ...p, estimated_effort:v }))} />
+            <TextAreaField label="RISKS SUMMARY" value={businessCaseForm.risks_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, risks_summary:v }))} />
+            <TextAreaField label="DEPENDENCIES SUMMARY" value={businessCaseForm.dependencies_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, dependencies_summary:v }))} />
+            <TextAreaField label="ASSUMPTIONS" value={businessCaseForm.assumptions} onChange={v=>setBusinessCaseForm(p=>({ ...p, assumptions:v }))} />
+            <TextAreaField label="CONSTRAINTS" value={businessCaseForm.constraints} onChange={v=>setBusinessCaseForm(p=>({ ...p, constraints:v }))} />
+            <TextAreaField label="GO / NO-GO RECOMMENDATION" value={businessCaseForm.go_no_go_recommendation} onChange={v=>setBusinessCaseForm(p=>({ ...p, go_no_go_recommendation:v }))} />
+          </div>
+          <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+            <button className="btn-save" onClick={saveBusinessCase}>{businessCase ? "UPDATE BUSINESS CASE" : "CREATE BUSINESS CASE"}</button>
+          </div>
+        </StageSection>
+      );
     }
 
     if (viewStage === "decide") {
-      return <StageSection title={t("discovery.decide_title")} subtitle={t("discovery.decide_stage_subtitle")}><div style={{ fontSize:11, color:"#7899b0" }}>{t("discovery.decide_stage_subtitle")}</div></StageSection>;
+      return (
+        <StageSection title={t("discovery.decide_title")} subtitle={t("discovery.decide_stage_subtitle")}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:12, marginBottom:14 }}>
+            <MiniSummaryCard title="DECISIONS" value={String(decisions.length)} />
+            <MiniSummaryCard title="LATEST STATUS" value={decisions[0]?.status?.toUpperCase?.() || "NONE"} />
+            <MiniSummaryCard title="LINKED BUSINESS CASE" value={businessCase ? "YES" : "NO"} />
+          </div>
+          <div style={{ marginBottom:14 }}>
+            <DataList items={decisions.map(d=>({ id:d.id, title:d.title, description:d.decision || d.context || "—", status:d.status }))} emptyMessage="No decisions registered yet." onEdit={(item)=>{ const found = decisions.find(d=>d.id===item.id); if(found) startEditDecision(found); }} onDelete={deleteDecision} />
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <TextAreaField label="TITLE" value={decisionForm.title} onChange={v=>setDecisionForm(p=>({ ...p, title:v }))} minHeight={44} />
+            <Fld lbl="STATUS"><select className="mod-select" value={decisionForm.status} onChange={e=>setDecisionForm(p=>({ ...p, status:e.target.value }))}><option value="proposed">PROPOSED</option><option value="approved">APPROVED</option><option value="pending">PENDING</option><option value="rejected">REJECTED</option></select></Fld>
+            <TextAreaField label="CONTEXT" value={decisionForm.context} onChange={v=>setDecisionForm(p=>({ ...p, context:v }))} />
+            <TextAreaField label="DECISION" value={decisionForm.decision} onChange={v=>setDecisionForm(p=>({ ...p, decision:v }))} />
+            <TextAreaField label="CONSEQUENCES" value={decisionForm.consequences} onChange={v=>setDecisionForm(p=>({ ...p, consequences:v }))} />
+            <TextAreaField label="TAGS (comma separated)" value={decisionForm.tags} onChange={v=>setDecisionForm(p=>({ ...p, tags:v }))} minHeight={44} />
+            <TextAreaField label="DECIDED BY" value={decisionForm.decided_by} onChange={v=>setDecisionForm(p=>({ ...p, decided_by:v }))} minHeight={44} />
+            <Fld lbl="DECISION DATE"><input className="mod-input" type="datetime-local" value={decisionForm.decision_date} onChange={e=>setDecisionForm(p=>({ ...p, decision_date:e.target.value }))} /></Fld>
+          </div>
+          <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+            <button className="btn-save" onClick={editingDecisionId ? updateDecision : saveDecision}>{editingDecisionId ? "UPDATE DECISION" : "REGISTER DECISION"}</button>
+          </div>
+        </StageSection>
+      );
     }
 
-    return <StageSection title={t("discovery.promotion_gate_label")} subtitle={t("discovery.promotion_gate_stage_subtitle")}><div style={{ fontSize:11, color:"#7899b0" }}>{t("discovery.promotion_gate_stage_subtitle")}</div></StageSection>;
+    return (
+      <StageSection title={t("discovery.promotion_gate_label")} subtitle={t("discovery.promotion_gate_stage_subtitle")}>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+          <TextAreaField label="PROJECT NAME" value={projectCharterForm.project_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_name:v }))} minHeight={44} />
+          <Fld lbl="STATUS"><select className="mod-select" value={projectCharterForm.status} onChange={e=>setProjectCharterForm(p=>({ ...p, status:e.target.value }))}><option value="draft">DRAFT</option><option value="under_review">UNDER REVIEW</option><option value="approved">APPROVED</option><option value="archived">ARCHIVED</option></select></Fld>
+          <TextAreaField label="PROJECT PURPOSE" value={projectCharterForm.project_purpose} onChange={v=>setProjectCharterForm(p=>({ ...p, project_purpose:v }))} />
+          <TextAreaField label="BUSINESS OBJECTIVE" value={projectCharterForm.business_objective} onChange={v=>setProjectCharterForm(p=>({ ...p, business_objective:v }))} />
+          <TextAreaField label="OBJECTIVES" value={projectCharterForm.objectives} onChange={v=>setProjectCharterForm(p=>({ ...p, objectives:v }))} />
+          <TextAreaField label="SCOPE IN" value={projectCharterForm.scope_in} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_in:v }))} />
+          <TextAreaField label="SCOPE OUT" value={projectCharterForm.scope_out} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_out:v }))} />
+          <TextAreaField label="SUCCESS CRITERIA" value={projectCharterForm.success_criteria} onChange={v=>setProjectCharterForm(p=>({ ...p, success_criteria:v }))} />
+          <TextAreaField label="HIGH LEVEL REQUIREMENTS" value={projectCharterForm.high_level_requirements} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_requirements:v }))} />
+          <TextAreaField label="MAJOR DELIVERABLES" value={projectCharterForm.major_deliverables} onChange={v=>setProjectCharterForm(p=>({ ...p, major_deliverables:v }))} />
+          <TextAreaField label="HIGH LEVEL TIMELINE" value={projectCharterForm.high_level_timeline} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_timeline:v }))} />
+          <TextAreaField label="BUDGET SUMMARY" value={projectCharterForm.budget_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, budget_summary:v }))} />
+          <TextAreaField label="RISKS SUMMARY" value={projectCharterForm.risks_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, risks_summary:v }))} />
+          <TextAreaField label="ASSUMPTIONS & CONSTRAINTS" value={projectCharterForm.assumptions_constraints} onChange={v=>setProjectCharterForm(p=>({ ...p, assumptions_constraints:v }))} />
+          <TextAreaField label="SPONSOR NAME" value={projectCharterForm.sponsor_name} onChange={v=>setProjectCharterForm(p=>({ ...p, sponsor_name:v }))} minHeight={44} />
+          <TextAreaField label="PROJECT MANAGER NAME" value={projectCharterForm.project_manager_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_manager_name:v }))} minHeight={44} />
+        </div>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:12, gap:12 }}>
+          <button className="btn-icon" onClick={forwardToRoadmap}>FORWARD TO ROADMAP</button>
+          <button className="btn-save" onClick={saveProjectCharter}>{projectCharter ? "UPDATE PROJECT CHARTER" : "CREATE PROJECT CHARTER"}</button>
+        </div>
+      </StageSection>
+    );
   };
 
   const tabBtnStyle = (active:boolean):React.CSSProperties => ({
@@ -511,7 +2132,6 @@ export default function DiscoveryPage() {
           </div>
           <div style={{ display:"flex", gap:8 }}>
             <button className="btn-cancel" onClick={()=>navigate("/modules/discovery")}>{t("discovery.back_to_journey_button")}</button>
-            <button className="btn-add" onClick={()=>setDetailModal({opp:selectedOpp,mode:"edit"})}>{t("discovery.btn_edit")}</button>
           </div>
         </div>
 
@@ -523,18 +2143,29 @@ export default function DiscoveryPage() {
         {mainTab==="opportunity" && (
           <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:10 }}>
-              <SummaryCard label={t("discovery.entry_label")} value={hasIntakeOrigin(selectedOpp) ? "INTAKE" : "—"} />
+              <SummaryCard
+                label={t("discovery.entry_label")}
+                value={
+                  hasIntakeOrigin(selectedOpp)
+                    ? "INTAKE"
+                    : (selectedOpp.source_type
+                        ? t(`discovery.source_type_${selectedOpp.source_type}`, {
+                            defaultValue: selectedOpp.source_type.replace(/_/g, " ").toUpperCase(),
+                          })
+                        : "—")
+                }
+              />
               <SummaryCard label={t("discovery.current_stage_label")} value={formatStageLabel(t, JOURNEY_STAGE_TO_VIEW[currentStage])} />
               <SummaryCard label={t("discovery.readiness_label")} value={readiness.replace(/_/g," ").toUpperCase()} />
             </div>
 
             <div style={{ position:"relative", border:`1px solid ${bdr}`, borderRadius:3, background:"rgba(0,212,255,0.01)" }}>
               <div style={{ overflowY:"auto", maxHeight:"calc(100vh - 340px)", padding:"0 4px 72px 0", display:"flex", flexDirection:"column", gap:14 }}>
-                <StageSection title={t("discovery.sources_title","DEMAND ORIGINS")} subtitle={t("discovery.assess_sources_subtitle","Register where this opportunity came from — stakeholder request, customer feedback, external system, etc.")}>
+                <StageSection title={t("discovery.sources_title")} subtitle={t("discovery.assess_sources_subtitle")}>
                   <TabSources oppId={selectedOpp.id} sources={sources} onReload={reloadAssessData} saveRef={sourceSaveRef} />
                 </StageSection>
 
-                <StageSection title="OPPORTUNITY DETAILS" subtitle="Core information about this opportunity — description, origin, impacted area and responsible.">
+                <StageSection title={t("discovery.opportunity_details_title")} subtitle={t("discovery.opportunity_details_subtitle")}>
                   <OppInlineForm opp={selectedOpp} bizAreas={bizAreas} oppStakeholders={oppStakeholders} onSaved={(updated)=>{ setSelectedOpp(updated); setOpps(p=>p.map(o=>o.id===updated.id?updated:o)); }} saveRef={detailSaveRef} />
                 </StageSection>
               </div>
@@ -552,26 +2183,75 @@ export default function DiscoveryPage() {
             <div style={{ display:"grid", gridTemplateColumns:`repeat(${stageButtons.length}, minmax(0,1fr))`, gap:8, marginBottom:16 }}>
               {stageButtons.map(stage=>{
                 const activeLed = tabHasContent[stage];
+                const isSkipped = !!phaseSkips[stage];
                 return (
                   <button key={stage} onClick={()=>setViewStage(stage)} style={{
                     fontSize:9, padding:"8px 6px", display:"flex", alignItems:"center", justifyContent:"center", gap:6,
                     background:viewStage===stage?"#1a4a6b":"transparent",
-                    border:`1px solid ${viewStage===stage?"#2d7aad":"rgba(0,212,255,0.2)"}`,
-                    color:viewStage===stage?"#e0f0ff":"#c8dce8",
+                    border:`1px solid ${viewStage===stage?"#2d7aad":isSkipped?"rgba(255,153,0,0.3)":"rgba(0,212,255,0.2)"}`,
+                    color:viewStage===stage?"#e0f0ff":isSkipped?"#ff9900":"#c8dce8",
                     fontWeight:viewStage===stage?700:400,
                     cursor:"pointer", letterSpacing:1, fontFamily:"var(--font-mono,monospace)", borderRadius:2, transition:"background 0.15s",
+                    opacity:isSkipped&&viewStage!==stage?0.65:1,
                   }}>
-                    <span>{formatStageLabel(t, stage)}</span>
-                    <span style={{ width:6, height:6, borderRadius:"50%", background:getTabIndicatorColor(activeLed as TabStatus|undefined), boxShadow:activeLed==="complete"?"0 0 4px #00ff88":activeLed==="partial"?"0 0 4px #ff9900":"none" }} />
+                    <span style={{ textDecoration:isSkipped&&viewStage!==stage?"line-through":"none" }}>{formatStageLabel(t, stage)}</span>
+                    {isSkipped
+                      ? <span title="Phase marked as not required" style={{ width:6, height:6, borderRadius:"50%", background:"#ff9900", boxShadow:"0 0 4px #ff990088" }} />
+                      : <span style={{ width:6, height:6, borderRadius:"50%", background:getTabIndicatorColor(activeLed as TabStatus|undefined), boxShadow:activeLed==="complete"?"0 0 4px #00ff88":activeLed==="partial"?"0 0 4px #ff9900":"none" }} />
+                    }
                   </button>
                 );
               })}
             </div>
-            {hintOpen&&(
-              <div style={{ display:"flex", alignItems:"flex-start", gap:12, marginBottom:16, padding:"10px 14px", borderRadius:3, background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)" }}>
+            {phaseSkips[viewStage] && (
+              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, marginBottom:12, padding:"10px 14px", borderRadius:3, background:"rgba(255,153,0,0.06)", border:"1px solid rgba(255,153,0,0.3)", borderLeft:"3px solid rgba(255,153,0,0.7)" }}>
+                <div style={{ display:"flex", alignItems:"flex-start", gap:10 }}>
+                  <span style={{ fontSize:14, color:"rgba(255,153,0,0.8)", flexShrink:0 }}>⊘</span>
+                  <div>
+                  <div style={{ fontSize:10, color:"#ff9900", letterSpacing:1, marginBottom:2 }}>{t("discovery.phase_skipped_banner_title")}</div>
+                    {phaseSkips[viewStage]?.reason && (
+                      <div style={{ fontSize:10, color:"#7899b0", lineHeight:1.5 }}>{phaseSkips[viewStage]?.reason}</div>
+                    )}
+                    <div style={{ fontSize:9, color:"#556677", marginTop:2 }}>
+                      Skipped at {new Date(phaseSkips[viewStage]!.skipped_at).toLocaleDateString()}
+                      {phaseSkips[viewStage]?.skipped_by ? ` by ${phaseSkips[viewStage]?.skipped_by}` : ""}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  className="btn-icon"
+                  style={{ fontSize:8, padding:"3px 8px", whiteSpace:"nowrap", color:"#ff9900", borderColor:"rgba(255,153,0,0.4)" }}
+                  onClick={()=>{ setSkipModal({ phase:viewStage, mode:"revert" }); setSkipReason(""); }}
+                >
+                  {t("discovery.phase_skip_btn_revert")}
+                </button>
+              </div>
+            )}
+
+            {hintOpen ? (
+              <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:16, padding:"10px 14px", borderRadius:3, background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)" }}>
                 <span style={{ fontSize:14, color:"rgba(0,212,255,0.6)", flexShrink:0 }}>ℹ</span>
                 <span style={{ flex:1, fontSize:11, color:"#7899b0", lineHeight:1.6 }}>{t(`discovery.tab_hint_${viewStage}`,{defaultValue:""})}</span>
+                {!phaseSkips[viewStage] && (
+                  <button
+                    onClick={()=>{ setSkipModal({ phase:viewStage, mode:"skip" }); setSkipReason(""); }}
+                    title="Mark this phase as not required for this opportunity"
+                    style={{ background:"transparent", border:"1px solid rgba(120,153,176,0.4)", color:"#7899b0", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, padding:"4px 12px", cursor:"pointer", borderRadius:2, display:"flex", alignItems:"center", gap:5, flexShrink:0 }}
+                  >
+                    <span style={{ fontSize:11, lineHeight:1 }}>⊘</span> {t("discovery.phase_skip_btn_not_required")}
+                  </button>
+                )}
                 <button onClick={handleHintDismiss} style={{ background:"rgba(0,212,255,0.08)", border:"1px solid rgba(0,212,255,0.3)", borderRadius:2, color:"rgba(0,212,255,0.7)", fontFamily:"var(--font-mono,monospace)", fontSize:8, letterSpacing:2, padding:"3px 8px", cursor:"pointer", flexShrink:0 }}>{t("discovery.tab_hint_dismiss")}</button>
+              </div>
+            ) : !phaseSkips[viewStage] && (
+              <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:8 }}>
+                <button
+                  onClick={()=>{ setSkipModal({ phase:viewStage, mode:"skip" }); setSkipReason(""); }}
+                  title="Mark this phase as not required for this opportunity"
+                    style={{ background:"transparent", border:"1px solid rgba(120,153,176,0.4)", color:"#7899b0", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, padding:"4px 12px", cursor:"pointer", borderRadius:2, display:"flex", alignItems:"center", gap:5 }}
+                  >
+                    <span style={{ fontSize:11, lineHeight:1 }}>⊘</span> {t("discovery.phase_skip_btn_not_required")}
+                </button>
               </div>
             )}
             <div style={{ minHeight:300 }}>
@@ -593,6 +2273,69 @@ export default function DiscoveryPage() {
             oppStakeholders={oppStakeholders}
           />
         )}
+
+        {skipModal && (
+          <div className="mod-overlay" onClick={()=>setSkipModal(null)}>
+            <div className="mod-modal" style={{ maxWidth:480 }} onClick={e=>e.stopPropagation()}>
+              <div className="mod-modal__header">
+                <div>
+                  <span className="mod-modal__eyebrow">{t("discovery.phase_management_eyebrow")}</span>
+                  <h3 className="mod-modal__title">
+                    {skipModal.mode==="skip" ? t("discovery.phase_skip_title") : t("discovery.phase_revert_title")}
+                  </h3>
+                </div>
+                <button className="mod-modal__close" onClick={()=>setSkipModal(null)}>✕</button>
+              </div>
+              <div className="mod-modal__body">
+                <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.6, marginBottom:14 }}>
+                  {skipModal.mode==="skip"
+                    ? `The phase "${formatStageLabel(t, skipModal.phase as ViewStage)}" will be marked as not required for this opportunity. It will appear visually dimmed in the journey, and you can revert this at any time.`
+                    : `The phase "${formatStageLabel(t, skipModal.phase as ViewStage)}" will be restored as required. The team will need to complete it before moving forward.`
+                  }
+                </div>
+                {skipModal.mode==="skip" && (
+                  <div className="mod-field">
+                    <label className="mod-field__label">{t("discovery.phase_skip_reason")}</label>
+                    <textarea
+                      className="mod-textarea"
+                      style={{ minHeight:64 }}
+                      value={skipReason}
+                      placeholder={t("discovery.phase_skip_reason_placeholder")}
+                      onChange={e=>setSkipReason(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="mod-modal__footer">
+                <button className="btn-cancel" onClick={()=>setSkipModal(null)}>CANCEL</button>
+                <button
+                  className="btn-save"
+                  disabled={skipSaving}
+                  style={skipModal.mode==="revert" ? { background:"rgba(255,70,100,0.12)", border:"1px solid rgba(255,70,100,0.4)", color:"#ff7788" } : {}}
+                  onClick={async()=>{
+                    if(!selectedOpp) return;
+                    setSkipSaving(true);
+                    try{
+                      if(skipModal.mode==="skip"){
+                        await apiPost(`/opportunities/opportunities/${selectedOpp.id}/phase-skips`, { phase:skipModal.phase, reason:skipReason||null });
+                      } else {
+                        await apiDelete(`/opportunities/opportunities/${selectedOpp.id}/phase-skips/${skipModal.phase}`);
+                      }
+                      await reloadPhaseSkips();
+                      setSkipModal(null);
+                    }catch{
+                      setError(t("discovery.err_save"));
+                    }finally{
+                      setSkipSaving(false);
+                    }
+                  }}
+                >
+                  {skipSaving ? t("discovery.btn_saving") : (skipModal.mode==="skip" ? t("discovery.phase_skip_confirm") : t("discovery.phase_revert_confirm"))}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </ModuleLayout>
     );
   }
@@ -607,7 +2350,6 @@ export default function DiscoveryPage() {
           {productId&&<p className="mod-header__meta">{opps.length} {t("discovery.sidebar_title").toLowerCase()}</p>}
         </div>
         <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-          {productId&&<button className="btn-icon" onClick={()=>navigate("/modules/intakes")}>{t("discovery.open_intakes")}</button>}
           {productId&&<button className="btn-add" onClick={openNewOpp}>{t("discovery.btn_new_opp")}</button>}
         </div>
       </div>
@@ -615,40 +2357,10 @@ export default function DiscoveryPage() {
       {!productId&&<div className="mod-empty"><div className="mod-empty__icon">◎</div><div className="mod-empty__title">{t("discovery.no_product")}</div></div>}
 
       {productId&&opps.length===0&&(
-        <>
-          <div style={{ marginBottom:16, padding:"12px 14px", border:"1px solid rgba(139,92,246,0.18)", background:"rgba(139,92,246,0.05)", borderLeft:"3px solid #8b5cf6", borderRadius:3 }}>
-            <div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", flexWrap:"wrap" }}>
-              <div>
-                <div style={{ fontSize:10, color:"#8b5cf6", letterSpacing:2, marginBottom:4 }}>{t("discovery.opportunities_entry_eyebrow")}</div>
-                <div style={{ fontSize:12, color:"#c8dce8", fontWeight:600 }}>{t("discovery.opportunities_entry_title")}</div>
-                <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.5, marginTop:4 }}>
-                  {t("discovery.opportunities_entry_desc")}
-                </div>
-              </div>
-              <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                <button className="btn-icon" onClick={()=>navigate("/modules/intakes")}>{t("discovery.manage_intakes")}</button>
-              </div>
-            </div>
-          </div>
-          <div className="mod-empty"><div className="mod-empty__icon">◎</div><div className="mod-empty__title">{t("discovery.sidebar_empty")}</div><div className="mod-empty__sub">{t("discovery.sidebar_empty_sub")}</div></div>
-        </>
+        <div className="mod-empty"><div className="mod-empty__icon">◎</div><div className="mod-empty__title">{t("discovery.sidebar_empty")}</div><div className="mod-empty__sub">{t("discovery.sidebar_empty_sub")}</div></div>
       )}
       {productId&&opps.length>0&&(
         <div>
-          <div style={{ marginBottom:16, padding:"12px 14px", border:"1px solid rgba(139,92,246,0.18)", background:"rgba(139,92,246,0.05)", borderLeft:"3px solid #8b5cf6", borderRadius:3 }}>
-            <div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", flexWrap:"wrap" }}>
-              <div>
-                <div style={{ fontSize:10, color:"#8b5cf6", letterSpacing:2, marginBottom:4 }}>{t("discovery.opportunities_entry_eyebrow")}</div>
-                <div style={{ fontSize:12, color:"#c8dce8", fontWeight:600 }}>{t("discovery.opportunities_entry_title")}</div>
-                <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.5, marginTop:4 }}>
-                  {t("discovery.opportunities_entry_desc")}
-                </div>
-              </div>
-              <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                <button className="btn-icon" onClick={()=>navigate("/modules/intakes")}>{t("discovery.manage_intakes")}</button>
-              </div>
-            </div>
-          </div>
           <div className="mod-table-wrap" style={{ marginBottom:10, overflowX:"auto", border:`1px solid ${bdr}`, borderRadius:3 }}>
             <table className="mod-table" style={{ tableLayout:"fixed", width:"100%" }}>
               <thead><tr>
@@ -669,7 +2381,11 @@ export default function DiscoveryPage() {
                       <strong style={{ display:"block", fontSize:12, color:isActive?"#e0eaff":"#c8dce8", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{o.title}</strong>
                       {o.identified_at&&<div style={{ fontSize:9, color:"#556677", marginTop:1 }}>{o.identified_at}</div>}
                     </td>
-                    <td style={{ color:"#7899b0", fontSize:10, textAlign:"center", wordBreak:"break-word" }}>{o.primary_source?.source_type?.replace(/_/g," ").toUpperCase() ?? (o.origin?t(`discovery.origin_${o.origin}`,{defaultValue:o.origin}):"—")}</td>
+                    <td style={{ color:"#7899b0", fontSize:10, textAlign:"center", wordBreak:"break-word" }}>
+                      {o.source_type
+                        ? t(`discovery.source_type_${o.source_type}`, { defaultValue:o.source_type.replace(/_/g," ").toUpperCase() })
+                        : (o.origin ? t(`discovery.origin_${o.origin}`, { defaultValue:o.origin }) : "—")}
+                    </td>
                     <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(getDisplayedJourneyStage(o))}44`, color:statusColor(getDisplayedJourneyStage(o)), background:`${statusColor(getDisplayedJourneyStage(o))}0d` }}>{formatStageLabel(t, JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(o)])}</span></td>
                     <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(o.lifecycle_status || "active")}44`, color:statusColor(o.lifecycle_status || "active"), background:`${statusColor(o.lifecycle_status || "active")}0d` }}>{(o.lifecycle_status || "active").replace(/_/g," ").toUpperCase()}</span></td>
                     <td style={{ textAlign:"center", color:isActive?"#e0eaff":"#7899b0", fontSize:12, fontWeight:700 }}>{o.priority}</td>

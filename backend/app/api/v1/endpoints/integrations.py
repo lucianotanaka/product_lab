@@ -47,6 +47,7 @@ from app.models.intake import (
     IntakeTransitionSyncStatus,
 )
 from app.models.backlog import BacklogItemType
+from app.models.roadmap import RoadmapItem, RoadmapItemType, RoadmapItemStatus, RoadmapExecutiveStatus
 from app.models.team_member import TeamMember, TeamMemberProduct
 from app.services.axet_flows_discovery import AxetFlowsDiscoveryService
 
@@ -1138,6 +1139,9 @@ def _apply_ado_sprint_state(existing, sprint) -> None:
 def _is_intake_type(raw_type: Any) -> bool:
     return _normalize_work_item_type_name(raw_type).lower() == "intake"
 
+def _is_iniciativa_type(raw_type: Any) -> bool:
+    return str(raw_type or "").strip().lower() == "iniciativa"
+
 def _ado_work_item_url(org_url: str, project: str, ado_id: str) -> str:
     base = org_url.rstrip("/")
     return f"{base}/{project}/_workitems/edit/{ado_id}"
@@ -1162,6 +1166,121 @@ def _build_ado_intake_full_payload(wi: dict) -> dict:
         "relations": relations,
         "_links": links,
     }
+
+def _upsert_roadmap_item_from_ado_work_item(
+    db: Session,
+    c: IntegrationConnection,
+    wi: dict,
+) -> str:
+    """Create or update a RoadmapItem from an ADO Iniciativa work item."""
+    fields = wi.get("fields", {})
+    ado_id = str(wi.get("id", ""))
+    title = fields.get("System.Title", "") or f"Iniciativa ADO #{ado_id}"
+    ado_type = str(fields.get("System.WorkItemType", "Iniciativa")).strip()
+    description = _strip_html(fields.get("System.Description"))
+    ado_state = fields.get("System.State")
+    created_raw = fields.get("System.CreatedDate")
+    changed_raw = fields.get("System.ChangedDate")
+
+    ado_created_date = None
+    if created_raw:
+        try:
+            ado_created_date = datetime.fromisoformat(str(created_raw).replace("Z", "+00:00")).replace(tzinfo=None)
+        except Exception:
+            pass
+
+    ado_changed_date = None
+    if changed_raw:
+        try:
+            ado_changed_date = datetime.fromisoformat(str(changed_raw).replace("Z", "+00:00")).replace(tzinfo=None)
+        except Exception:
+            pass
+
+    org_url = (c.params or {}).get("org_url", "").rstrip("/")
+    project = (c.params or {}).get("project", "")
+    ado_url = _ado_work_item_url(org_url, project, ado_id)
+
+    raw_payload = {
+        "id": wi.get("id"),
+        "rev": wi.get("rev"),
+        "url": wi.get("url"),
+        "fields": {k: (_strip_html(v) if isinstance(v, str) else v) for k, v in fields.items()},
+    }
+
+    existing = (
+        db.query(RoadmapItem)
+        .filter(
+            RoadmapItem.integration_connection_id == c.id,
+            RoadmapItem.ado_work_item_id == ado_id,
+        )
+        .first()
+    )
+
+    if existing:
+        existing.title = title
+        existing.description = description or existing.description
+        existing.ado_state = str(ado_state) if ado_state not in (None, "") else existing.ado_state
+        existing.ado_work_item_type = ado_type
+        existing.ado_url = ado_url
+        existing.ado_created_date = ado_created_date
+        existing.ado_changed_date = ado_changed_date
+        existing.raw_payload = raw_payload
+        existing.last_synced_at = datetime.utcnow()
+        # Reconcile intake link: if an intake has this ado_work_item_id, set its roadmap_item_id
+        _reconcile_intake_roadmap_link(db, c, ado_id, existing.id)
+        return "updated"
+
+    new_item = RoadmapItem(
+        id=str(uuid.uuid4()),
+        product_id=str(c.product_id),
+        title=title,
+        description=description,
+        type=RoadmapItemType.strategic_initiative,
+        status=RoadmapItemStatus.planned,
+        executive_status=RoadmapExecutiveStatus.not_started,
+        ado_work_item_id=ado_id,
+        ado_work_item_type=ado_type,
+        ado_state=str(ado_state) if ado_state not in (None, "") else None,
+        ado_url=ado_url,
+        ado_created_date=ado_created_date,
+        ado_changed_date=ado_changed_date,
+        integration_connection_id=c.id,
+        raw_payload=raw_payload,
+        last_synced_at=datetime.utcnow(),
+    )
+    db.add(new_item)
+    db.flush()
+    # Reconcile intake link on creation too
+    _reconcile_intake_roadmap_link(db, c, ado_id, new_item.id)
+    return "created"
+
+
+def _reconcile_intake_roadmap_link(
+    db: Session,
+    c: IntegrationConnection,
+    ado_work_item_id: str,
+    roadmap_item_id: str,
+) -> None:
+    """
+    If an intake exists with the same ado_work_item_id under the same product,
+    set its roadmap_item_id and update processing/decision stage to reflect conversion.
+    """
+    intake = (
+        db.query(Intake)
+        .filter(
+            Intake.product_id == c.product_id,
+            Intake.ado_work_item_id == ado_work_item_id,
+        )
+        .first()
+    )
+    if intake and intake.roadmap_item_id != roadmap_item_id:
+        intake.roadmap_item_id = roadmap_item_id
+        if intake.processing_stage != IntakeProcessingStage.roadmap:
+            intake.processing_stage = IntakeProcessingStage.roadmap
+        if intake.decision_status != IntakeDecisionStatus.converted_to_roadmap:
+            intake.decision_status = IntakeDecisionStatus.converted_to_roadmap
+        intake.last_synced_at = datetime.utcnow()
+
 
 def _upsert_intake_from_ado_work_item(
     db: Session,
@@ -1239,14 +1358,28 @@ def _mark_missing_intakes_as_removed(
     c: IntegrationConnection,
     active_ado_intake_ids: Set[str],
 ) -> int:
-    technical_reason = "deleted_in_ado"
-    technical_note = "Baixa automática: item removido na origem (ADO)."
-
+    """
+    For each intake linked to this connection that is NOT in the current ADO sync:
+      - If the intake's ado_work_item_id exists in roadmap_items (same product) →
+        the intake was converted to an initiative in ADO → mark as converted_to_roadmap.
+      - Otherwise → item was deleted in ADO → mark as dismissed/invalid.
+    """
     existing_intakes = (
         db.query(Intake)
         .filter(Intake.integration_connection_id == c.id)
         .all()
     )
+
+    # Build lookup: ado_work_item_id → roadmap_item_id for the same product
+    roadmap_items_by_ado_id: Dict[str, str] = {
+        str(ri.ado_work_item_id): str(ri.id)
+        for ri in db.query(RoadmapItem)
+        .filter(
+            RoadmapItem.product_id == str(c.product_id),
+            RoadmapItem.ado_work_item_id.isnot(None),
+        )
+        .all()
+    }
 
     marked_count = 0
     for intake in existing_intakes:
@@ -1255,48 +1388,69 @@ def _mark_missing_intakes_as_removed(
 
         changed = False
 
-        if intake.ado_state != "Rejeitado":
-            intake.last_transition_from_state = intake.ado_state
-            intake.ado_state = "Rejeitado"
-            intake.last_transition_to_state = "Rejeitado"
-            changed = True
+        # Check if this intake was converted to an initiative in ADO
+        roadmap_item_id = roadmap_items_by_ado_id.get(intake.ado_work_item_id)
+        if roadmap_item_id:
+            # Intake was converted to Iniciativa in ADO
+            if intake.roadmap_item_id != roadmap_item_id:
+                intake.roadmap_item_id = roadmap_item_id
+                changed = True
+            if intake.processing_stage != IntakeProcessingStage.roadmap:
+                intake.processing_stage = IntakeProcessingStage.roadmap
+                changed = True
+            if intake.decision_status != IntakeDecisionStatus.converted_to_roadmap:
+                intake.decision_status = IntakeDecisionStatus.converted_to_roadmap
+                changed = True
+            if intake.is_active:
+                intake.is_active = False
+                changed = True
+            if intake.sync_status != IntakeSyncStatus.synced:
+                intake.sync_status = IntakeSyncStatus.synced
+                changed = True
+            if intake.transition_sync_status != IntakeTransitionSyncStatus.not_required:
+                intake.transition_sync_status = IntakeTransitionSyncStatus.not_required
+                changed = True
+            if intake.last_transition_actor != "system:ado_sync":
+                intake.last_transition_actor = "system:ado_sync"
+                changed = True
+        else:
+            # Item was deleted or not found anywhere → mark as deleted_in_ado
+            technical_reason = "deleted_in_ado"
+            technical_note = "Baixa automática: item removido na origem (ADO)."
 
-        if intake.processing_stage != IntakeProcessingStage.dismissed:
-            intake.processing_stage = IntakeProcessingStage.dismissed
-            changed = True
-
-        if intake.decision_status != IntakeDecisionStatus.invalid:
-            intake.decision_status = IntakeDecisionStatus.invalid
-            changed = True
-
-        if intake.dismissed_reason != technical_reason:
-            intake.dismissed_reason = technical_reason
-            changed = True
-
-        next_triage_notes = _append_unique_note(intake.triage_notes, technical_note)
-        if next_triage_notes != (intake.triage_notes or "").strip():
-            intake.triage_notes = next_triage_notes
-            changed = True
-
-        if intake.is_active:
-            intake.is_active = False
-            changed = True
-
-        if intake.sync_status != IntakeSyncStatus.synced:
-            intake.sync_status = IntakeSyncStatus.synced
-            changed = True
-
-        if intake.transition_sync_status != IntakeTransitionSyncStatus.not_required:
-            intake.transition_sync_status = IntakeTransitionSyncStatus.not_required
-            changed = True
-
-        if intake.last_transition_actor != "system:ado_sync":
-            intake.last_transition_actor = "system:ado_sync"
-            changed = True
-
-        if intake.last_transition_error is not None:
-            intake.last_transition_error = None
-            changed = True
+            if intake.ado_state != "Rejeitado":
+                intake.last_transition_from_state = intake.ado_state
+                intake.ado_state = "Rejeitado"
+                intake.last_transition_to_state = "Rejeitado"
+                changed = True
+            if intake.processing_stage != IntakeProcessingStage.dismissed:
+                intake.processing_stage = IntakeProcessingStage.dismissed
+                changed = True
+            if intake.decision_status != IntakeDecisionStatus.invalid:
+                intake.decision_status = IntakeDecisionStatus.invalid
+                changed = True
+            if intake.dismissed_reason != technical_reason:
+                intake.dismissed_reason = technical_reason
+                changed = True
+            next_triage_notes = _append_unique_note(intake.triage_notes, technical_note)
+            if next_triage_notes != (intake.triage_notes or "").strip():
+                intake.triage_notes = next_triage_notes
+                changed = True
+            if intake.is_active:
+                intake.is_active = False
+                changed = True
+            if intake.sync_status != IntakeSyncStatus.synced:
+                intake.sync_status = IntakeSyncStatus.synced
+                changed = True
+            if intake.transition_sync_status != IntakeTransitionSyncStatus.not_required:
+                intake.transition_sync_status = IntakeTransitionSyncStatus.not_required
+                changed = True
+            if intake.last_transition_actor != "system:ado_sync":
+                intake.last_transition_actor = "system:ado_sync"
+                changed = True
+            if intake.last_transition_error is not None:
+                intake.last_transition_error = None
+                changed = True
 
         if changed:
             intake.last_synced_at = datetime.utcnow()
@@ -3057,10 +3211,12 @@ def _run_ado_sync(c: IntegrationConnection, db: Session) -> dict:
 
     created = updated = skipped = 0
     intake_created = intake_updated = 0
+    roadmap_created = roadmap_updated = 0
     synced_intake_ids: Set[str] = set()
     for wi in ado_items:
         f = wi.get("fields", {})
         wi_type = _normalize_work_item_type_name(f.get("System.WorkItemType", "User Story"))
+        raw_type = str(f.get("System.WorkItemType", "") or "").strip()
 
         if _is_intake_type(wi_type):
             synced_intake_ids.add(str(wi.get("id", "")))
@@ -3069,6 +3225,14 @@ def _run_ado_sync(c: IntegrationConnection, db: Session) -> dict:
                 intake_created += 1
             else:
                 intake_updated += 1
+            continue
+
+        if _is_iniciativa_type(raw_type):
+            action = _upsert_roadmap_item_from_ado_work_item(db, c, wi)
+            if action == "created":
+                roadmap_created += 1
+            else:
+                roadmap_updated += 1
             continue
 
         ado_id = str(wi.get("id", ""))

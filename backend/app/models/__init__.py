@@ -45,6 +45,7 @@ from .integration import (
 )
 from .intake import Intake, IntakeSourceSystem, IntakeSyncStatus, IntakeProcessingStage, IntakeDecisionStatus, IntakeTransitionSyncStatus
 from .intake_discussion import IntakeDiscussionEntry
+from .opportunity_phase_skip import OppPhaseSkip
 from .communication import (
     CommunicationType, CommunicationTemplate, TemplateSection,
     Communication, CommunicationSchedule,
@@ -89,6 +90,8 @@ __all__ = [
     # Integrations
     "IntegrationFieldSchema", "IntegrationConnection", "IntegrationSyncLog",
     "IntegrationProvider", "IntegrationScope",
+    # Opportunity Phase Skips
+    "OppPhaseSkip",
     # Intake
     "Intake", "IntakeSourceSystem", "IntakeSyncStatus",
     "IntakeProcessingStage", "IntakeDecisionStatus", "IntakeTransitionSyncStatus",

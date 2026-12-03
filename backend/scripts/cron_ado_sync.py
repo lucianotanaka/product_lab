@@ -155,6 +155,25 @@ def run_connection_sync(connection_id: str) -> dict:
         db.close()
 
 
+def _is_iniciativa_connection(conn: IntegrationConnection) -> bool:
+    """Returns True if this connection syncs Iniciativa work items."""
+    params = conn.params or {}
+    sync_types_raw = params.get("sync_types", "")
+    sync_types = [t.strip().lower() for t in str(sync_types_raw or "").split(",") if t.strip()]
+    return any(t == "iniciativa" for t in sync_types)
+
+
+def _sort_connections_for_sync(connections: list) -> list:
+    """
+    Sort connections so that Iniciativa connections always run BEFORE Intake connections.
+    This ensures roadmap_items are populated before the Intake reconciliation runs.
+    Order within each group is preserved (by created_at asc).
+    """
+    iniciativa_conns = [c for c in connections if _is_iniciativa_connection(c)]
+    other_conns = [c for c in connections if not _is_iniciativa_connection(c)]
+    return iniciativa_conns + other_conns
+
+
 def main() -> int:
     socket.setdefaulttimeout(SOCKET_TIMEOUT)
     db = SessionLocal()
@@ -168,7 +187,8 @@ def main() -> int:
             .order_by(IntegrationConnection.created_at.asc())
             .all()
         )
-        connection_ids = [conn.id for conn in connections]
+        sorted_connections = _sort_connections_for_sync(connections)
+        connection_ids = [conn.id for conn in sorted_connections]
     finally:
         db.close()
 
@@ -176,7 +196,10 @@ def main() -> int:
         logger.info("No active Azure DevOps connections found.")
         return 0
 
-    logger.info("Found %s active Azure DevOps connection(s).", len(connection_ids))
+    logger.info(
+        "Found %s active Azure DevOps connection(s). Iniciativa connections will run first.",
+        len(connection_ids),
+    )
 
     results = [run_connection_sync(connection_id) for connection_id in connection_ids]
 

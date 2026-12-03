@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from enum import Enum
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Integer, JSON, String, Text
 from sqlalchemy import Enum as SAE
 from app.core.database import Base
 
@@ -48,6 +48,16 @@ class RoadmapItem(Base):
     owner_member_id=Column(Integer,nullable=True)
     sponsor_stakeholder_id=Column(Integer,nullable=True)
     primary_company_area_id=Column(Integer,nullable=True)
+    # ADO sync fields (added in 029_roadmap_ado_sync.sql)
+    ado_work_item_id=Column(String(50),nullable=True,index=True)
+    ado_work_item_type=Column(String(100),nullable=True)
+    ado_state=Column(String(120),nullable=True)
+    ado_url=Column(String(500),nullable=True)
+    ado_created_date=Column(DateTime,nullable=True)
+    ado_changed_date=Column(DateTime,nullable=True)
+    integration_connection_id=Column(String(36),nullable=True,index=True)
+    last_synced_at=Column(DateTime,nullable=True)
+    raw_payload=Column(JSON,nullable=True)
     created_at=Column(DateTime,default=datetime.utcnow,nullable=False)
     updated_at=Column(DateTime,default=datetime.utcnow,onupdate=datetime.utcnow,nullable=False)
 

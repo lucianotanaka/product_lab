@@ -167,6 +167,45 @@ CREATE TYPE public.impactlevel AS ENUM (
 	'medium',
 	'low');
 
+-- DROP TYPE public.intake_decision_status;
+
+CREATE TYPE public.intake_decision_status AS ENUM (
+	'pending_triage',
+	'under_review',
+	'linked_to_opportunity',
+	'converted_to_roadmap',
+	'dismissed',
+	'invalid',
+	'test_record');
+
+-- DROP TYPE public.intake_processing_stage;
+
+CREATE TYPE public.intake_processing_stage AS ENUM (
+	'triage',
+	'opportunity',
+	'roadmap',
+	'dismissed');
+
+-- DROP TYPE public.intake_source_system;
+
+CREATE TYPE public.intake_source_system AS ENUM (
+	'azure_devops');
+
+-- DROP TYPE public.intake_sync_status;
+
+CREATE TYPE public.intake_sync_status AS ENUM (
+	'pending',
+	'synced',
+	'error');
+
+-- DROP TYPE public.intake_transition_sync_status;
+
+CREATE TYPE public.intake_transition_sync_status AS ENUM (
+	'not_required',
+	'pending',
+	'synced',
+	'failed');
+
 -- DROP TYPE public.integration_provider;
 
 CREATE TYPE public.integration_provider AS ENUM (
@@ -1731,6 +1770,63 @@ CREATE INDEX ix_meetings_product_id ON public.meetings USING btree (product_id);
 CREATE INDEX ix_meetings_status ON public.meetings USING btree (status);
 
 
+-- public.opportunities definition
+
+-- Drop table
+
+-- DROP TABLE public.opportunities;
+
+CREATE TABLE public.opportunities (
+	id varchar(36) NOT NULL,
+	product_id int4 NOT NULL,
+	title varchar(300) NOT NULL,
+	description text NULL,
+	impacted_area_id int4 NULL,
+	responsible_stakeholder_id int4 NULL,
+	identified_at date NULL,
+	status varchar(50) DEFAULT 'identified'::character varying NOT NULL,
+	journey_stage varchar(30) DEFAULT 'intake'::character varying NOT NULL,
+	lifecycle_status varchar(30) DEFAULT 'active'::character varying NOT NULL,
+	priority int4 DEFAULT 3 NOT NULL,
+	source_type varchar(60) DEFAULT 'other'::character varying NOT NULL,
+	source_system varchar(200) NULL,
+	external_reference varchar(200) NULL,
+	external_url varchar(500) NULL,
+	requester_reference varchar(200) NULL,
+	requester_name varchar(200) NULL,
+	sponsor_reference varchar(200) NULL,
+	sponsor_name varchar(200) NULL,
+	received_at timestamp NULL,
+	original_context text NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT chk_opportunities_journey_stage CHECK (((journey_stage)::text = ANY ((ARRAY['intake'::character varying, 'triage'::character varying, 'discover'::character varying, 'evaluate'::character varying, 'decide'::character varying])::text[]))),
+	CONSTRAINT chk_opportunities_lifecycle_status CHECK (((lifecycle_status)::text = ANY ((ARRAY['active'::character varying, 'on_hold'::character varying, 'closed'::character varying])::text[]))),
+	CONSTRAINT chk_opportunities_priority CHECK (((priority >= 1) AND (priority <= 5))),
+	CONSTRAINT chk_opportunities_source_type CHECK (((source_type)::text = ANY ((ARRAY['stakeholder_request'::character varying, 'customer_feedback'::character varying, 'data_analysis'::character varying, 'market_research'::character varying, 'consultant_discovery'::character varying, 'external_demand_system'::character varying, 'workshop'::character varying, 'regulatory_requirement'::character varying, 'internal_analysis'::character varying, 'other'::character varying])::text[]))),
+	CONSTRAINT chk_opportunities_status CHECK (((status)::text = ANY ((ARRAY['identified'::character varying, 'under_investigation'::character varying, 'validated'::character varying, 'paused'::character varying, 'discarded'::character varying, 'forwarded_to_roadmap'::character varying])::text[]))),
+	CONSTRAINT opportunities_created_at_not_null NOT NULL created_at,
+	CONSTRAINT opportunities_id_not_null NOT NULL id,
+	CONSTRAINT opportunities_journey_stage_not_null NOT NULL journey_stage,
+	CONSTRAINT opportunities_lifecycle_status_not_null NOT NULL lifecycle_status,
+	CONSTRAINT opportunities_pkey PRIMARY KEY (id),
+	CONSTRAINT opportunities_priority_not_null NOT NULL priority,
+	CONSTRAINT opportunities_product_id_not_null NOT NULL product_id,
+	CONSTRAINT opportunities_source_type_not_null NOT NULL source_type,
+	CONSTRAINT opportunities_status_not_null NOT NULL status,
+	CONSTRAINT opportunities_title_not_null NOT NULL title,
+	CONSTRAINT opportunities_updated_at_not_null NOT NULL updated_at
+);
+CREATE INDEX idx_opportunities_external_reference ON public.opportunities USING btree (external_reference);
+CREATE INDEX idx_opportunities_identified_at ON public.opportunities USING btree (identified_at);
+CREATE INDEX idx_opportunities_journey_stage ON public.opportunities USING btree (journey_stage);
+CREATE INDEX idx_opportunities_lifecycle_status ON public.opportunities USING btree (lifecycle_status);
+CREATE INDEX idx_opportunities_product_id ON public.opportunities USING btree (product_id);
+CREATE INDEX idx_opportunities_requester_name ON public.opportunities USING btree (requester_name);
+CREATE INDEX idx_opportunities_source_type ON public.opportunities USING btree (source_type);
+CREATE INDEX idx_opportunities_status ON public.opportunities USING btree (status);
+
+
 -- public.prioritization_criteria definition
 
 -- Drop table
@@ -2608,6 +2704,39 @@ CREATE INDEX ix_meeting_transcripts_session_id ON public.meeting_transcripts USI
 CREATE INDEX ix_meeting_transcripts_source_type ON public.meeting_transcripts USING btree (source_type);
 
 
+-- public.opportunity_phase_skips definition
+
+-- Drop table
+
+-- DROP TABLE public.opportunity_phase_skips;
+
+CREATE TABLE public.opportunity_phase_skips (
+	id varchar(36) DEFAULT gen_random_uuid()::character varying NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	phase varchar(30) NOT NULL, -- Fase dispensada: discover | evaluate | decide | promotion_gate
+	skipped_at timestamp DEFAULT now() NOT NULL,
+	skipped_by varchar(200) NULL,
+	reason text NULL,
+	reverted_at timestamp NULL, -- Preenchido quando o pulo é desfeito (fase volta a ser necessária).
+	reverted_by varchar(200) NULL,
+	CONSTRAINT opportunity_phase_skips_id_not_null NOT NULL id,
+	CONSTRAINT opportunity_phase_skips_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT opportunity_phase_skips_opportunity_id_phase_key UNIQUE (opportunity_id, phase),
+	CONSTRAINT opportunity_phase_skips_phase_check CHECK (((phase)::text = ANY ((ARRAY['discover'::character varying, 'evaluate'::character varying, 'decide'::character varying, 'promotion_gate'::character varying])::text[]))),
+	CONSTRAINT opportunity_phase_skips_phase_not_null NOT NULL phase,
+	CONSTRAINT opportunity_phase_skips_pkey PRIMARY KEY (id),
+	CONSTRAINT opportunity_phase_skips_skipped_at_not_null NOT NULL skipped_at,
+	CONSTRAINT opportunity_phase_skips_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_phase_skips_opp ON public.opportunity_phase_skips USING btree (opportunity_id);
+COMMENT ON TABLE public.opportunity_phase_skips IS 'Registra fases do Opportunity Journey dispensadas intencionalmente pelo PM.';
+
+-- Column comments
+
+COMMENT ON COLUMN public.opportunity_phase_skips.phase IS 'Fase dispensada: discover | evaluate | decide | promotion_gate';
+COMMENT ON COLUMN public.opportunity_phase_skips.reverted_at IS 'Preenchido quando o pulo é desfeito (fase volta a ser necessária).';
+
+
 -- public.prioritization_scores definition
 
 -- Drop table
@@ -3186,10 +3315,11 @@ CREATE TABLE public.discovery_opportunities (
 	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	responsible_stakeholder_id int4 NULL,
 	impacted_area_id int4 NULL,
-	journey_stage varchar(30) DEFAULT 'capture'::character varying NOT NULL,
+	journey_stage varchar(30) DEFAULT 'intake'::character varying NOT NULL,
 	lifecycle_status varchar(30) DEFAULT 'active'::character varying NOT NULL,
 	CONSTRAINT discovery_opportunities_created_at_not_null NOT NULL created_at,
 	CONSTRAINT discovery_opportunities_id_not_null NOT NULL id,
+	CONSTRAINT discovery_opportunities_journey_stage_check CHECK (((journey_stage)::text = ANY ((ARRAY['intake'::character varying, 'triage'::character varying, 'discover'::character varying, 'evaluate'::character varying, 'decide'::character varying])::text[]))),
 	CONSTRAINT discovery_opportunities_journey_stage_not_null NOT NULL journey_stage,
 	CONSTRAINT discovery_opportunities_lifecycle_status_not_null NOT NULL lifecycle_status,
 	CONSTRAINT discovery_opportunities_pkey PRIMARY KEY (id),
@@ -4158,6 +4288,7 @@ CREATE TABLE public.risks (
 	domain_id int4 NULL,
 	subdomain_id int4 NULL,
 	requirement_id int4 NULL,
+	opportunity_id varchar(36) NULL,
 	CONSTRAINT risks_created_at_not_null NOT NULL created_at,
 	CONSTRAINT risks_id_not_null NOT NULL id,
 	CONSTRAINT risks_pkey PRIMARY KEY (id),
@@ -4168,6 +4299,7 @@ CREATE TABLE public.risks (
 );
 CREATE INDEX idx_risks_disco_opp ON public.risks USING btree (discovery_opportunity_id);
 CREATE INDEX idx_risks_domain ON public.risks USING btree (domain_id);
+CREATE INDEX idx_risks_opportunity ON public.risks USING btree (opportunity_id);
 CREATE INDEX idx_risks_requirement ON public.risks USING btree (requirement_id);
 CREATE INDEX idx_risks_subdomain ON public.risks USING btree (subdomain_id);
 
@@ -4374,6 +4506,7 @@ CREATE TABLE public.vpc_canvas (
 	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	discovery_opportunity_id varchar(36) NULL,
+	opportunity_id varchar(36) NULL,
 	CONSTRAINT vpc_canvas_created_at_not_null NOT NULL created_at,
 	CONSTRAINT vpc_canvas_id_not_null NOT NULL id,
 	CONSTRAINT vpc_canvas_name_not_null NOT NULL name,
@@ -4383,6 +4516,7 @@ CREATE TABLE public.vpc_canvas (
 	CONSTRAINT vpc_canvas_discovery_opportunity_id_fkey FOREIGN KEY (discovery_opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE SET NULL
 );
 CREATE INDEX idx_vpc_canvas_disco_opp ON public.vpc_canvas USING btree (discovery_opportunity_id);
+CREATE INDEX idx_vpc_canvas_opportunity ON public.vpc_canvas USING btree (opportunity_id);
 CREATE INDEX ix_vpc_canvas_product_id ON public.vpc_canvas USING btree (product_id);
 
 
@@ -4707,6 +4841,7 @@ CREATE TABLE public.decisions (
 	decision_date timestamp NULL,
 	business_case_id varchar(36) NULL,
 	decided_by varchar(200) NULL,
+	opportunity_id varchar(36) NULL,
 	CONSTRAINT decisions_created_at_not_null NOT NULL created_at,
 	CONSTRAINT decisions_id_not_null NOT NULL id,
 	CONSTRAINT decisions_pkey PRIMARY KEY (id),
@@ -4718,6 +4853,7 @@ CREATE TABLE public.decisions (
 CREATE INDEX idx_decisions_business_case ON public.decisions USING btree (business_case_id);
 CREATE INDEX idx_decisions_disco_opp ON public.decisions USING btree (discovery_opportunity_id);
 CREATE INDEX idx_decisions_opportunity ON public.decisions USING btree (discovery_opportunity_id);
+CREATE INDEX idx_decisions_opportunity_ref ON public.decisions USING btree (opportunity_id);
 CREATE INDEX ix_decisions_product_id ON public.decisions USING btree (product_id);
 
 
@@ -4967,6 +5103,80 @@ COMMENT ON TABLE public.execution_evidences IS 'Evid??ncias utilizadas por uma e
 
 COMMENT ON COLUMN public.execution_evidences.source_type IS 'Tipo da entidade de origem, como PRODUCT_IMPACT, BACKLOG_ITEM, DECISION ou VPC.';
 COMMENT ON COLUMN public.execution_evidences.evidence_snapshot IS 'Snapshot opcional da evid??ncia no momento da execu????o, permitindo reprodutibilidade.';
+
+
+-- public.intakes definition
+
+-- Drop table
+
+-- DROP TABLE public.intakes;
+
+CREATE TABLE public.intakes (
+	id varchar(36) NOT NULL,
+	product_id int4 NOT NULL,
+	integration_connection_id varchar(36) NULL,
+	opportunity_id varchar(36) NULL,
+	source_system varchar(50) DEFAULT 'azure_devops'::character varying NOT NULL,
+	sync_status varchar(20) DEFAULT 'synced'::character varying NOT NULL,
+	ado_work_item_id varchar(50) NOT NULL,
+	ado_work_item_type varchar(100) NOT NULL,
+	title varchar(300) NOT NULL,
+	description text NULL,
+	ado_state varchar(120) NULL,
+	ado_url varchar(500) NULL,
+	ado_changed_date timestamp NULL,
+	raw_payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+	is_active bool DEFAULT true NOT NULL,
+	last_synced_at timestamp NULL,
+	created_at timestamp DEFAULT now() NOT NULL,
+	updated_at timestamp DEFAULT now() NOT NULL,
+	roadmap_item_id varchar(36) NULL,
+	processing_stage varchar(30) DEFAULT 'triage'::character varying NOT NULL,
+	decision_status varchar(40) DEFAULT 'pending_triage'::character varying NOT NULL,
+	triage_notes text NULL,
+	dismissed_reason varchar(100) NULL,
+	last_state_synced_at timestamp NULL,
+	transition_sync_status varchar(30) DEFAULT 'not_required'::character varying NOT NULL,
+	last_transition_from_state varchar(120) NULL,
+	last_transition_to_state varchar(120) NULL,
+	last_transition_actor varchar(200) NULL,
+	last_transition_error text NULL,
+	responsible_member_id int4 NULL,
+	ado_created_date timestamp NULL,
+	CONSTRAINT intakes_ado_work_item_id_not_null NOT NULL ado_work_item_id,
+	CONSTRAINT intakes_ado_work_item_type_not_null NOT NULL ado_work_item_type,
+	CONSTRAINT intakes_created_at_not_null NOT NULL created_at,
+	CONSTRAINT intakes_decision_status_not_null NOT NULL decision_status,
+	CONSTRAINT intakes_id_not_null NOT NULL id,
+	CONSTRAINT intakes_is_active_not_null NOT NULL is_active,
+	CONSTRAINT intakes_pkey PRIMARY KEY (id),
+	CONSTRAINT intakes_processing_stage_not_null NOT NULL processing_stage,
+	CONSTRAINT intakes_product_id_not_null NOT NULL product_id,
+	CONSTRAINT intakes_raw_payload_not_null NOT NULL raw_payload,
+	CONSTRAINT intakes_source_system_not_null NOT NULL source_system,
+	CONSTRAINT intakes_sync_status_not_null NOT NULL sync_status,
+	CONSTRAINT intakes_title_not_null NOT NULL title,
+	CONSTRAINT intakes_transition_sync_status_not_null NOT NULL transition_sync_status,
+	CONSTRAINT intakes_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT fk_intakes_integration_connection FOREIGN KEY (integration_connection_id) REFERENCES public.integration_connections(id) ON DELETE SET NULL,
+	CONSTRAINT fk_intakes_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE SET NULL,
+	CONSTRAINT fk_intakes_product FOREIGN KEY (product_id) REFERENCES public.products(product_id) ON DELETE CASCADE,
+	CONSTRAINT fk_intakes_responsible_member FOREIGN KEY (responsible_member_id) REFERENCES public.team_members(member_id) ON DELETE SET NULL,
+	CONSTRAINT fk_intakes_roadmap_item FOREIGN KEY (roadmap_item_id) REFERENCES public.roadmap_items(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_intakes_ado_created_date ON public.intakes USING btree (ado_created_date);
+CREATE INDEX idx_intakes_ado_work_item_id ON public.intakes USING btree (ado_work_item_id);
+CREATE INDEX idx_intakes_decision_status ON public.intakes USING btree (decision_status);
+CREATE INDEX idx_intakes_last_synced_at ON public.intakes USING btree (last_synced_at);
+CREATE INDEX idx_intakes_opportunity_id ON public.intakes USING btree (opportunity_id);
+CREATE INDEX idx_intakes_processing_stage ON public.intakes USING btree (processing_stage);
+CREATE INDEX idx_intakes_product_id ON public.intakes USING btree (product_id);
+CREATE INDEX idx_intakes_responsible_member ON public.intakes USING btree (responsible_member_id);
+CREATE INDEX idx_intakes_roadmap_item_id ON public.intakes USING btree (roadmap_item_id);
+CREATE INDEX idx_intakes_source_system ON public.intakes USING btree (source_system);
+CREATE INDEX idx_intakes_sync_status ON public.intakes USING btree (sync_status);
+CREATE INDEX idx_intakes_transition_sync_status ON public.intakes USING btree (transition_sync_status);
+CREATE UNIQUE INDEX uq_intakes_conn_ado_work_item ON public.intakes USING btree (integration_connection_id, ado_work_item_id);
 
 
 -- public.process_groups definition
@@ -5652,6 +5862,89 @@ CREATE TABLE public.wsjf_assessment_answers (
 );
 CREATE INDEX idx_wsjf_assessment_answers_assessment ON public.wsjf_assessment_answers USING btree (assessment_id);
 CREATE UNIQUE INDEX uq_wsjf_assessment_question ON public.wsjf_assessment_answers USING btree (assessment_id, question_id);
+
+
+-- public.intake_discussion_entries definition
+
+-- Drop table
+
+-- DROP TABLE public.intake_discussion_entries;
+
+CREATE TABLE public.intake_discussion_entries (
+	id varchar(36) NOT NULL,
+	intake_id varchar(36) NOT NULL,
+	integration_connection_id varchar(36) NULL,
+	product_id int4 NOT NULL,
+	"source" varchar(40) NOT NULL,
+	entry_type varchar(40) NOT NULL,
+	external_comment_id varchar(100) NULL,
+	author_name varchar(200) NULL,
+	author_email varchar(200) NULL,
+	"content" text NOT NULL,
+	published_at timestamp NULL,
+	synced_at timestamp NULL,
+	raw_payload jsonb NULL,
+	created_at timestamp NOT NULL,
+	updated_at timestamp NOT NULL,
+	CONSTRAINT intake_discussion_entries_content_not_null NOT NULL content,
+	CONSTRAINT intake_discussion_entries_created_at_not_null NOT NULL created_at,
+	CONSTRAINT intake_discussion_entries_entry_type_not_null NOT NULL entry_type,
+	CONSTRAINT intake_discussion_entries_id_not_null NOT NULL id,
+	CONSTRAINT intake_discussion_entries_intake_id_not_null NOT NULL intake_id,
+	CONSTRAINT intake_discussion_entries_pkey PRIMARY KEY (id),
+	CONSTRAINT intake_discussion_entries_product_id_not_null NOT NULL product_id,
+	CONSTRAINT intake_discussion_entries_source_not_null NOT NULL source,
+	CONSTRAINT intake_discussion_entries_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT intake_discussion_entries_intake_id_fkey FOREIGN KEY (intake_id) REFERENCES public.intakes(id) ON DELETE CASCADE,
+	CONSTRAINT intake_discussion_entries_integration_connection_id_fkey FOREIGN KEY (integration_connection_id) REFERENCES public.integration_connections(id) ON DELETE SET NULL
+);
+CREATE INDEX ix_intake_discussion_entries_entry_type ON public.intake_discussion_entries USING btree (entry_type);
+CREATE INDEX ix_intake_discussion_entries_external_comment_id ON public.intake_discussion_entries USING btree (external_comment_id);
+CREATE INDEX ix_intake_discussion_entries_intake_id ON public.intake_discussion_entries USING btree (intake_id);
+CREATE INDEX ix_intake_discussion_entries_integration_connection_id ON public.intake_discussion_entries USING btree (integration_connection_id);
+CREATE INDEX ix_intake_discussion_entries_product_id ON public.intake_discussion_entries USING btree (product_id);
+CREATE INDEX ix_intake_discussion_entries_source ON public.intake_discussion_entries USING btree (source);
+
+
+-- public.intake_state_transitions definition
+
+-- Drop table
+
+-- DROP TABLE public.intake_state_transitions;
+
+CREATE TABLE public.intake_state_transitions (
+	id varchar(36) NOT NULL,
+	intake_id varchar(36) NOT NULL,
+	integration_connection_id varchar(36) NULL,
+	product_id int4 NOT NULL,
+	actor_user_id int4 NULL,
+	actor_name varchar(200) NULL,
+	"source" varchar(40) DEFAULT 'product_lab'::character varying NOT NULL,
+	from_ado_state varchar(120) NULL,
+	to_ado_state varchar(120) NOT NULL,
+	from_processing_stage varchar(30) NULL,
+	to_processing_stage varchar(30) NULL,
+	from_decision_status varchar(40) NULL,
+	to_decision_status varchar(40) NULL,
+	sync_status varchar(30) DEFAULT 'pending'::character varying NOT NULL,
+	sync_error text NULL,
+	created_at timestamp DEFAULT now() NOT NULL,
+	synced_at timestamp NULL,
+	CONSTRAINT intake_state_transitions_created_at_not_null NOT NULL created_at,
+	CONSTRAINT intake_state_transitions_id_not_null NOT NULL id,
+	CONSTRAINT intake_state_transitions_intake_id_not_null NOT NULL intake_id,
+	CONSTRAINT intake_state_transitions_pkey PRIMARY KEY (id),
+	CONSTRAINT intake_state_transitions_product_id_not_null NOT NULL product_id,
+	CONSTRAINT intake_state_transitions_source_not_null NOT NULL source,
+	CONSTRAINT intake_state_transitions_sync_status_not_null NOT NULL sync_status,
+	CONSTRAINT intake_state_transitions_to_ado_state_not_null NOT NULL to_ado_state,
+	CONSTRAINT fk_intake_state_transitions_actor FOREIGN KEY (actor_user_id) REFERENCES public.users(user_id) ON DELETE SET NULL,
+	CONSTRAINT fk_intake_state_transitions_connection FOREIGN KEY (integration_connection_id) REFERENCES public.integration_connections(id) ON DELETE SET NULL,
+	CONSTRAINT fk_intake_state_transitions_intake FOREIGN KEY (intake_id) REFERENCES public.intakes(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_intake_state_transitions_created_at ON public.intake_state_transitions USING btree (created_at);
+CREATE INDEX idx_intake_state_transitions_intake_id ON public.intake_state_transitions USING btree (intake_id);
+CREATE INDEX idx_intake_state_transitions_sync_status ON public.intake_state_transitions USING btree (sync_status);
 
 
 -- public.process_edges definition
