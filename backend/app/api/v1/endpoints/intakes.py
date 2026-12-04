@@ -257,6 +257,33 @@ def _sync_additional_fields_to_ado(intake: Intake, connection: IntegrationConnec
     _patch_ado_fields(connection, intake.ado_work_item_id, operations)
 
 
+def _post_intake_discussion_to_ado(intake: Intake, connection: IntegrationConnection, content: str) -> dict:
+    org_url, project = _ado_org_project(connection)
+    if not org_url or not project:
+        raise HTTPException(status_code=400, detail="ADO connection is missing org_url or project")
+
+    url = f"{org_url}/{project}/_apis/wit/workItems/{intake.ado_work_item_id}/comments?api-version=7.1-preview.4"
+    payload = {"text": content}
+    try:
+        response = httpx.post(
+            url,
+            headers={
+                "Authorization": _ado_headers(connection)["Authorization"],
+                "Content-Type": "application/json",
+            },
+            json=payload,
+            timeout=SOCKET_TIMEOUT,
+            verify=SSL_VERIFY,
+        )
+        if response.status_code not in (200, 201):
+            raise HTTPException(status_code=502, detail=f"ADO COMMENT POST failed {response.status_code}: {response.text[:500]}")
+        return response.json()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"ADO COMMENT POST exception: {exc}")
+
+
 def _fetch_and_store_intake_discussion(intake: Intake, db: Session) -> list[dict]:
     if not intake.integration_connection_id:
         return []
@@ -801,6 +828,24 @@ def create_intake_discussion(
     published_at = datetime.utcnow()
     actor_name = _sync_actor_name(current_user)
     actor_email = getattr(current_user, "user_email", None)
+    connection = db.get(IntegrationConnection, intake.integration_connection_id) if intake.integration_connection_id else None
+
+    external_comment_id = None
+    synced_at = None
+    raw_payload = {
+        "source": "product_lab",
+        "author_name": actor_name,
+        "author_email": actor_email,
+        "content": content,
+        "published_at": published_at.isoformat(),
+    }
+
+    if connection:
+        ado_comment = _post_intake_discussion_to_ado(intake, connection, content)
+        external_comment_id = str(ado_comment.get("id", "")) or None
+        published_at = ado_comment.get("createdDate") or published_at
+        synced_at = datetime.utcnow()
+        raw_payload = ado_comment
 
     db.execute(
         text(
@@ -823,22 +868,13 @@ def create_intake_discussion(
             "product_id": intake.product_id,
             "source": "product_lab",
             "entry_type": "comment",
-            "external_comment_id": None,
+            "external_comment_id": external_comment_id,
             "author_name": actor_name,
             "author_email": actor_email,
             "content": content,
             "published_at": published_at,
-            "synced_at": None,
-            "raw_payload": httpx.Response(
-                200,
-                json={
-                    "source": "product_lab",
-                    "author_name": actor_name,
-                    "author_email": actor_email,
-                    "content": content,
-                    "published_at": published_at.isoformat(),
-                },
-            ).text,
+            "synced_at": synced_at,
+            "raw_payload": httpx.Response(200, json=raw_payload).text,
         },
     )
     db.commit()

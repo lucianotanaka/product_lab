@@ -90,7 +90,7 @@ type DiscussionEntry = {
 const STATE_OPTIONS = [
   "Novo",
   "Em Avaliação",
-  "Aguardando Informação",
+  "Aguardando Informações",
   "Aprovado",
   "Convertido em Iniciativa",
   "Rejeitado",
@@ -116,7 +116,7 @@ const PROCESSING_OPTIONS = [
 const STATE_LABEL_KEYS: Record<string, string> = {
   Novo: "intakes.detail.options.adoState.Novo",
   "Em Avaliação": "intakes.detail.options.adoState.Em Avaliação",
-  "Aguardando Informação": "intakes.detail.options.adoState.Aguardando Informação",
+  "Aguardando Informações": "intakes.detail.options.adoState.Aguardando Informações",
   Aprovado: "intakes.detail.options.adoState.Aprovado",
   "Convertido em Iniciativa": "intakes.detail.options.adoState.Convertido em Iniciativa",
   Rejeitado: "intakes.detail.options.adoState.Rejeitado",
