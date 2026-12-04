@@ -17,6 +17,7 @@ logs/
 *.log
 nohup.out
 .DS_Store
+.productlab.pids
 
 # graphify-axet
 .graphify/

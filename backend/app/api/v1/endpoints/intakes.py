@@ -23,8 +23,8 @@ ROADMAP_ITEM_TYPE_FALLBACK = RoadmapItemType.epic
 
 ADO_ALLOWED_TRANSITIONS = {
     "Novo": {"Em Avaliação", "Rejeitado"},
-    "Em Avaliação": {"Aguardando Informação", "Aprovado", "Rejeitado"},
-    "Aguardando Informação": {"Em Avaliação", "Rejeitado"},
+    "Em Avaliação": {"Aguardando Informações", "Aprovado", "Rejeitado"},
+    "Aguardando Informações": {"Em Avaliação", "Rejeitado"},
     "Aprovado": {"Convertido em Iniciativa", "Rejeitado"},
     "Convertido em Iniciativa": set(),
     "Rejeitado": set(),
@@ -34,7 +34,7 @@ VALID_ADO_STATES = set(ADO_ALLOWED_TRANSITIONS.keys())
 STATE_STAGE_POLICY = {
     "Novo": (IntakeProcessingStage.triage, IntakeDecisionStatus.pending_triage),
     "Em Avaliação": (IntakeProcessingStage.triage, IntakeDecisionStatus.under_review),
-    "Aguardando Informação": (IntakeProcessingStage.triage, IntakeDecisionStatus.under_review),
+    "Aguardando Informações": (IntakeProcessingStage.triage, IntakeDecisionStatus.under_review),
     "Aprovado": (IntakeProcessingStage.triage, IntakeDecisionStatus.under_review),
     "Convertido em Iniciativa": (IntakeProcessingStage.roadmap, IntakeDecisionStatus.converted_to_roadmap),
     "Rejeitado": (IntakeProcessingStage.dismissed, IntakeDecisionStatus.dismissed),
@@ -56,6 +56,8 @@ INTAKE_SLA_STATE_ALIASES = {
     "en evaluacion": "under_evaluation",
     "aguardando informação": "waiting_information",
     "aguardando informacao": "waiting_information",
+    "aguardando informações": "waiting_information",
+    "aguardando informacoes": "waiting_information",
     "waiting for information": "waiting_information",
     "en espera de información": "waiting_information",
     "en espera de informacion": "waiting_information",
@@ -1085,7 +1087,7 @@ def create_roadmap_item_from_intake(
         _advance_intake_state(intake, "Aprovado", db, current_user, connection)
         current_state = intake.ado_state
 
-    if current_state == "Aguardando Informação":
+    if current_state == "Aguardando Informações":
         _advance_intake_state(intake, "Em Avaliação", db, current_user, connection)
         current_state = intake.ado_state
 
