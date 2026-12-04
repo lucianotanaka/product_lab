@@ -7,7 +7,7 @@ What it does
 - Finds active integration connections where provider = azure_devops
 - Skips any connection that already has a running sync/apply/full_sync log
 - Creates a new full_sync running log
-- Executes the existing backend sync logic for that connection
+- Executes the exact same background sync flow used by the API/UI
 - Marks the log as completed/failed exactly like the API background sync flow
 
 Intended usage
@@ -21,8 +21,9 @@ import logging
 import socket
 import sys
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
@@ -32,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.models.integration import IntegrationConnection, IntegrationSyncLog
-from app.api.v1.endpoints.integrations import _run_ado_sync
+from app.api.v1.endpoints.integrations import _background_sync
 
 SOCKET_TIMEOUT = 60
 
@@ -57,19 +58,48 @@ def has_running_sync(db: Session, connection_id: str) -> bool:
     return running_log is not None
 
 
+def _utcnow() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
 def create_running_log(db: Session, connection_id: str) -> IntegrationSyncLog:
     log = IntegrationSyncLog(
         id=str(uuid.uuid4()),
         connection_id=connection_id,
         operation_type="full_sync",
         status="running",
-        started_at=datetime.utcnow(),
+        started_at=_utcnow(),
         triggered_by=None,
     )
     db.add(log)
     db.commit()
     db.refresh(log)
     return log
+
+
+def _validate_ado_connection(connection: IntegrationConnection) -> list[str]:
+    params = connection.params or {}
+    secrets = connection.secrets or {}
+    errors: list[str] = []
+
+    org_url = str(params.get("org_url", "") or "").strip()
+    project = str(params.get("project", "") or "").strip()
+    pat = str(secrets.get("pat", "") or "").strip()
+
+    if not org_url:
+        errors.append("Missing params.org_url")
+    else:
+        parsed = urlparse(org_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            errors.append("Invalid params.org_url: must start with http:// or https://")
+
+    if not project:
+        errors.append("Missing params.project")
+
+    if not pat:
+        errors.append("Missing secrets.pat")
+
+    return errors
 
 
 def run_connection_sync(connection_id: str) -> dict:
@@ -96,58 +126,90 @@ def run_connection_sync(connection_id: str) -> dict:
                 "message": "Sync already running",
             }
 
-        log = create_running_log(db, connection_id)
-        logger.info("Starting sync for connection %s (%s)", connection.name, connection.id)
-
-        try:
-            result = _run_ado_sync(connection, db)
-
-            log.status = "completed"
-            log.finished_at = datetime.utcnow()
-            log.items_created = result["created"]
-            log.items_updated = result["updated"]
-            log.items_skipped = result["skipped"]
-            log.details = result.get("details")
-            connection.last_sync_at = datetime.utcnow()
-            connection.last_error = None
+        validation_errors = _validate_ado_connection(connection)
+        if validation_errors:
+            message = "; ".join(validation_errors)
+            connection.last_error = f"ADO cron preflight validation failed: {message}"
             db.commit()
-
-            logger.info(
-                "Completed sync for connection %s (%s): created=%s updated=%s skipped=%s",
+            logger.warning(
+                "Skipping connection %s (%s) due to invalid configuration: %s",
                 connection.name,
                 connection.id,
-                result["created"],
-                result["updated"],
-                result["skipped"],
+                message,
             )
             return {
                 "connection_id": connection.id,
                 "name": connection.name,
-                "status": "completed",
-                "created": result["created"],
-                "updated": result["updated"],
-                "skipped": result["skipped"],
+                "status": "skipped_invalid_config",
+                "message": message,
             }
-        except BaseException as exc:
+
+        log = create_running_log(db, connection_id)
+        logger.info("Starting sync for connection %s (%s)", connection.name, connection.id)
+
+        try:
+            db.close()
+            _background_sync(log.id, connection_id)
+
+            verify_db = SessionLocal()
             try:
-                db.rollback()
-            except Exception:
-                pass
+                refreshed_log = (
+                    verify_db.query(IntegrationSyncLog)
+                    .filter(IntegrationSyncLog.id == log.id)
+                    .first()
+                )
+                refreshed_connection = (
+                    verify_db.query(IntegrationConnection)
+                    .filter(IntegrationConnection.id == connection_id)
+                    .first()
+                )
 
-            log = db.query(IntegrationSyncLog).filter(IntegrationSyncLog.id == log.id).first()
-            connection = db.query(IntegrationConnection).filter(IntegrationConnection.id == connection_id).first()
-            if log:
-                log.status = "failed"
-                log.finished_at = datetime.utcnow()
-                log.error_message = repr(exc)
-            if connection:
-                connection.last_error = repr(exc)
-            db.commit()
+                if not refreshed_log:
+                    logger.error("Sync log %s was not found after background execution.", log.id)
+                    return {
+                        "connection_id": connection_id,
+                        "name": connection.name,
+                        "status": "failed",
+                        "message": "Sync log not found after background execution",
+                    }
 
-            logger.exception("Sync failed for connection %s", connection_id)
+                if refreshed_log.status == "completed":
+                    logger.info(
+                        "Completed sync for connection %s (%s): created=%s updated=%s skipped=%s",
+                        connection.name,
+                        connection.id,
+                        refreshed_log.items_created,
+                        refreshed_log.items_updated,
+                        refreshed_log.items_skipped,
+                    )
+                    return {
+                        "connection_id": connection.id,
+                        "name": connection.name,
+                        "status": "completed",
+                        "created": refreshed_log.items_created,
+                        "updated": refreshed_log.items_updated,
+                        "skipped": refreshed_log.items_skipped,
+                    }
+
+                logger.error(
+                    "Sync failed for connection %s (%s): %s",
+                    connection.name,
+                    connection.id,
+                    refreshed_log.error_message,
+                )
+                return {
+                    "connection_id": connection_id,
+                    "name": refreshed_connection.name if refreshed_connection else connection.name,
+                    "status": "failed",
+                    "message": refreshed_log.error_message or "Unknown sync failure",
+                }
+            finally:
+                verify_db.close()
+        except BaseException as exc:
+            logger.exception("Sync orchestration failed for connection %s", connection_id)
             return {
                 "connection_id": connection_id,
-                "name": connection.name if connection else None,
+                "name": connection.name,
                 "status": "failed",
                 "message": repr(exc),
             }
@@ -205,12 +267,14 @@ def main() -> int:
 
     failed = [item for item in results if item.get("status") == "failed"]
     skipped = [item for item in results if item.get("status") == "skipped_running"]
+    skipped_invalid = [item for item in results if item.get("status") == "skipped_invalid_config"]
     completed = [item for item in results if item.get("status") == "completed"]
 
     logger.info(
-        "Cron sync summary: completed=%s skipped_running=%s failed=%s",
+        "Cron sync summary: completed=%s skipped_running=%s skipped_invalid_config=%s failed=%s",
         len(completed),
         len(skipped),
+        len(skipped_invalid),
         len(failed),
     )
 
