@@ -161,7 +161,6 @@ function AffectedAreasCard({
   onDeleteArea,
   onChangeForm,
   onSave,
-  onCancelEdit,
 }:{
   problem:DiscoveryProblemStatement|null;
   form:{ area_id:string; impact_type:string; description:string };
@@ -173,7 +172,6 @@ function AffectedAreasCard({
   onDeleteArea?:(area:ProblemAffectedArea)=>void;
   onChangeForm:(next:{ area_id?:string; impact_type?:string; description?:string })=>void;
   onSave:()=>void;
-  onCancelEdit:()=>void;
 }) {
   const [activeAreaIndex, setActiveAreaIndex] = useState(0);
   const affectedAreas = problem?.affected_areas ?? [];
@@ -741,7 +739,6 @@ function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; source
     if (!selectedId) { setForm(p=>({...p, sponsor_name:"", sponsor_reference:""})); return; }
     const leader = areaLeaders.find(l=>String(l.stakeholder_id)===selectedId);
     if (leader) {
-      const areaInfo = leader.areas?.[0]?.area_name ?? "";
       setForm(p=>({...p, sponsor_name:leader.full_name, sponsor_reference:String(leader.stakeholder_id)}));
     }
   };
@@ -1793,10 +1790,6 @@ export default function DiscoveryPage() {
                     onDeleteArea={deleteAffectedArea}
                     onChangeForm={(next)=>setAffectedAreaForm(p=>({ ...p, ...next }))}
                     onSave={saveAffectedArea}
-                    onCancelEdit={()=>{
-                      setEditingAffectedAreaId(null);
-                      setAffectedAreaForm(EMPTY_AFFECTED_AREA_FORM);
-                    }}
                   />
 
                   <JTBDCard

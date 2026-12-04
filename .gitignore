@@ -24,3 +24,4 @@ nohup.out
 # Scripts locais
 publish_to_github.ps1
 deploy_prod.sh
+backup_github.sh
