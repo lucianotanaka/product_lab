@@ -188,21 +188,33 @@ export default function IntegrationsPage() {
 
   useEffect(() => {
     const adoConns = connections.filter(c => c.provider === "azure_devops");
-    if (!adoConns.length) return;
+    if (!adoConns.length) {
+      setRunningConnectionIds(new Set());
+      setActiveSyncConnectionId(null);
+      return;
+    }
+
     let cancelled = false;
     Promise.all(adoConns.map(async c => {
       try {
         const rows = await apiGet<SyncLog[]>(`/integrations/connections/${c.id}/logs?limit=1`);
         return rows[0]?.status === "running" ? c.id : null;
-      } catch { return null; }
+      } catch {
+        return null;
+      }
     })).then(results => {
       if (cancelled) return;
       const running = new Set(results.filter(Boolean) as string[]);
       setRunningConnectionIds(running);
-      if (running.size > 0) setActiveSyncConnectionId(prev => prev ?? [...running][0]);
+      setActiveSyncConnectionId(prev => {
+        if (running.size === 0) return null;
+        if (prev && running.has(prev)) return prev;
+        return [...running][0];
+      });
     });
+
     return () => { cancelled = true; };
-  }, [connections.length]);
+  }, [connections]);
 
   useEffect(() => { loadConnections(); }, [productId]);
 
