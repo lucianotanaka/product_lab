@@ -34,7 +34,7 @@ type Intake = {
   sla: IntakeSla;
 };
 
-const DEFAULT_ADO_STATE_FILTERS = ["Novo", "Em Avaliação", "Aguardando Informação"] as const;
+const DEFAULT_ADO_STATE_FILTERS = ["Novo", "Em Avaliação", "Aguardando Informações"] as const;
 const INTAKE_SYNC_TYPES = new Set(["intake"]);
 
 const badgeColor = (value?: string | null) => {

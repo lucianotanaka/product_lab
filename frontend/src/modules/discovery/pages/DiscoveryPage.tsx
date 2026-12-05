@@ -28,6 +28,8 @@ interface BusinessCase { id:string; opportunity_id:string; product_id:number; ti
 interface ProblemAffectedArea { id:string; problem_statement_id:string; area_id:number; area_name?:string; impact_type:string; description?:string; created_at?:string; }
 interface DiscoveryProblemStatement { id:string; observed_problem?:string; who_is_affected?:string; current_impact?:string; available_evidence?:string; consequence_of_inaction?:string; affected_areas?:ProblemAffectedArea[]; }
 interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; created_at?:string; }
+interface ResearchTemplateSummary { id:string; research_type:string; name:string; description?:string|null; objective?:string|null; when_to_use?:string|null; expected_outputs?:string|null; opening_script?:string|null; reference?:string|null; version?:string; is_active?:boolean; sort_order?:number; }
+interface ResearchAnswerOut { id:string; research_id:string; question_id?:string|null; custom_question?:string|null; answer?:string|null; status:string; section?:string|null; question_text?:string|null; hint?:string|null; question_type?:string|null; sort_order?:number|null; }
 interface VpcCanvasSummary { id:string; name:string; description?:string; opportunity_id?:string|null; created_at?:string; }
 interface PhaseSkipOut { id:string; phase:string; skipped_at:string; skipped_by?:string|null; reason?:string|null; }
 
@@ -37,7 +39,8 @@ const EMPTY_PROJECT_CHARTER = { business_case_id:"", roadmap_item_id:"", project
 const EMPTY_DECISION = { title:"", context:"", decision:"", consequences:"", status:"proposed", tags:"", business_case_id:"", decided_by:"", decision_date:"" };
 const EMPTY_PROBLEM_FORM = { observed_problem:"", who_is_affected:"", current_impact:"", available_evidence:"", consequence_of_inaction:"" };
 const EMPTY_JTBD_FORM = { description:"", job_type:"functional", priority:3, frequency:"", context:"", expected_result:"", impacted_area_id:"" };
-const EMPTY_RESEARCH_FORM = { research_type:"interview", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
+const EMPTY_RESEARCH_FORM = { research_type:"interview", template_id:"", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
+const EMPTY_SESSION_QUESTION_FORM = { question:"", section:"during", sort_order:"0", hint:"", save_to_template:false, is_required:false };
 const EMPTY_INSIGHT_FORM = { insight:"", affected_audience:"", impact:"medium", observed_frequency:"", confidence:"medium", product_implication:"" };
 const EMPTY_SOLUTION_FORM = { idea:"", description:"", related_problem:"", expected_benefit:"", estimated_complexity:"medium", risks:"", dependencies:"", status:"idea" };
 const EMPTY_ASSUMPTION_FORM = { hypothesis:"", assumption_type:"business", impact:"medium", uncertainty_level:"high", existing_evidence:"", validation_method:"", status:"unvalidated" };
@@ -126,24 +129,69 @@ function MiniSummaryCard({ title, value, subtitle, active = false, clickable = f
 function EmptyState({ message }:{ message:string }) {
   return <div style={{ fontSize:11, color:"#556677", padding:"8px 0" }}>{message}</div>;
 }
-function DataList({ items, emptyMessage, onEdit, onDelete }:{ items:DiscoveryItem[]; emptyMessage:string; onEdit?:(item:DiscoveryItem)=>void; onDelete?:(item:DiscoveryItem)=>void }) {
+function normalizeTemplateSection(section?:string) {
+  if (section === "before" || section === "after") return section;
+  return "during";
+}
+function DataList({
+  items,
+  emptyMessage,
+  onEdit,
+  onDelete,
+  onView,
+  activeItemId,
+  activeLabel,
+  showOnlyActiveItem = false,
+}:{
+  items:DiscoveryItem[];
+  emptyMessage:string;
+  onEdit?:(item:DiscoveryItem)=>void;
+  onDelete?:(item:DiscoveryItem)=>void;
+  onView?:(item:DiscoveryItem)=>void;
+  activeItemId?:string|null;
+  activeLabel?:string;
+  showOnlyActiveItem?:boolean;
+}) {
   if (!items.length) return <EmptyState message={emptyMessage} />;
+
+  const visibleItems = showOnlyActiveItem && activeItemId
+    ? items.filter(item => item.id === activeItemId)
+    : items;
+
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-      {items.map((item, idx)=>{
+      {visibleItems.map((item, idx)=>{
         const heading = item.title || item.name || item.metric_name || item.metric || item.idea || item.insight || `ITEM ${idx + 1}`;
         const body = item.description || item.summary || item.content || item.hypothesis || "—";
+        const isActive = !!activeItemId && item.id === activeItemId;
+
         return (
-          <div key={item.id || `${heading}-${idx}`} style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:"10px 12px", borderRadius:3 }}>
+          <div
+            key={item.id || `${heading}-${idx}`}
+            onClick={()=>onView?.(item)}
+            style={{
+              border:isActive ? "1px solid rgba(0,212,255,0.45)" : "1px solid rgba(0,212,255,0.10)",
+              background:isActive ? "rgba(0,212,255,0.08)" : "rgba(0,212,255,0.015)",
+              padding:"10px 12px",
+              borderRadius:3,
+              boxShadow:isActive ? "inset 0 0 0 1px rgba(0,212,255,0.10)" : "none",
+              cursor:onView ? "pointer" : "default",
+            }}
+          >
             <div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"flex-start", marginBottom:4 }}>
-              <div style={{ fontSize:11, color:"#c8dce8", fontWeight:700 }}>{heading}</div>
+              <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
+                <div style={{ fontSize:11, color:"#c8dce8", fontWeight:700 }}>{heading}</div>
+                {isActive && (
+                  <div style={{ fontSize:8, letterSpacing:1.2, color:"#00d4ff" }}>{activeLabel || "ACTIVE ITEM"}</div>
+                )}
+              </div>
               <div style={{ display:"flex", alignItems:"center", gap:6 }}>
                 {item.status && <span style={{ fontSize:8, letterSpacing:1, padding:"2px 6px", border:"1px solid rgba(0,212,255,0.2)", color:"#7899b0" }}>{item.status.toUpperCase()}</span>}
-                {onEdit && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px" }} onClick={()=>onEdit(item)}>EDIT</button>}
-                {onDelete && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px", color:"#ff7788", borderColor:"rgba(255,119,136,0.35)" }} onClick={()=>onDelete(item)}>DEL</button>}
+                {onEdit && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px" }} onClick={(e)=>{ e.stopPropagation(); onEdit(item); }}>{activeLabel?.includes("ACTIVE") ? "EDITING" : "EDIT"}</button>}
+                {onDelete && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px", color:"#ff7788", borderColor:"rgba(255,119,136,0.35)" }} onClick={(e)=>{ e.stopPropagation(); onDelete(item); }}>DEL</button>}
               </div>
             </div>
-            <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.5 }}>{body}</div>
+            <div style={{ fontSize:11, color:isActive ? "#9fcfe4" : "#7899b0", lineHeight:1.5 }}>{body}</div>
           </div>
         );
       })}
@@ -173,6 +221,7 @@ function AffectedAreasCard({
   onChangeForm:(next:{ area_id?:string; impact_type?:string; description?:string })=>void;
   onSave:()=>void;
 }) {
+  const { t } = useTranslation();
   const [activeAreaIndex, setActiveAreaIndex] = useState(0);
   const affectedAreas = problem?.affected_areas ?? [];
 
@@ -192,14 +241,18 @@ function AffectedAreasCard({
       .map((area) => String(area.area_id))
   );
   const selectableAreas = bizAreas.filter((area) => !usedAreaIds.has(String(area.id)));
-  const formTitle = isEditing ? `EDITING: ${(activeArea?.area_name || "AFFECTED AREA").toUpperCase()}` : (activeArea ? `EDITING: ${(activeArea.area_name || "AFFECTED AREA").toUpperCase()}` : "NEW AFFECTED AREA");
-  const primaryActionLabel = "SAVE CHANGES";
-  const effectiveIsEditing = isEditing || !!activeArea;
+  const formTitle = isEditing
+    ? `${t("discovery.understand_affected_area_editing_prefix")} ${(activeArea?.area_name || t("discovery.understand_affected_area_label")).toUpperCase()}`
+    : t("discovery.understand_affected_area_new");
+  const primaryActionLabel = isEditing
+    ? t("discovery.understand_save_changes")
+    : t("discovery.understand_add_affected_area");
+  const effectiveIsEditing = isEditing || !!form.area_id || !!form.description.trim();
 
   return (
     <div style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:14, borderRadius:3 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginBottom:10, flexWrap:"wrap" }}>
-        <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1 }}>AFFECTED AREAS</div>
+        <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1 }}>{t("discovery.understand_affected_areas_title")}</div>
         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
           {affectedAreas.length > 1 && (
             <div style={{ display:"flex", alignItems:"center", gap:6 }}>
@@ -236,26 +289,25 @@ function AffectedAreasCard({
               </button>
             </div>
           )}
-          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={onStartAdd} disabled={!hasPersistedProblemStatement}>
-            + ADD
+          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={onStartAdd}>
+            {t("discovery.understand_btn_add")}
           </button>
         </div>
       </div>
 
       {affectedAreas.length === 0 && (
         <div style={{ marginBottom:12 }}>
-          <EmptyState message={hasPersistedProblemStatement ? "No affected areas registered yet. Click + ADD to register." : "Save the problem statement first to manage affected areas."} />
+          <EmptyState message={hasPersistedProblemStatement ? t("discovery.understand_affected_areas_empty") : t("discovery.understand_affected_areas_save_problem_first")} />
         </div>
       )}
 
       <div style={{ borderTop:"1px solid rgba(0,212,255,0.08)", paddingTop:12 }}>
         <div style={{ fontSize:9, color:effectiveIsEditing ? "#9fdfff" : "#7899b0", letterSpacing:1, marginBottom:10 }}>{formTitle}</div>
         <div style={{ display:"grid", gridTemplateColumns:"1.2fr 0.8fr", gap:12, alignItems:"end" }}>
-          <Fld lbl="AFFECTED AREA">
+          <Fld lbl={t("discovery.understand_affected_area_label")}>
             <select
               className="mod-select"
               value={form.area_id}
-              disabled={!hasPersistedProblemStatement}
               onChange={e=>onChangeForm({ area_id:e.target.value })}
             >
               <option value="">—</option>
@@ -267,38 +319,36 @@ function AffectedAreasCard({
               ))}
             </select>
           </Fld>
-          <Fld lbl="IMPACT TYPE">
+          <Fld lbl={t("discovery.understand_impact_type_label")}>
             <select
               className="mod-select"
               value={form.impact_type}
-              disabled={!hasPersistedProblemStatement}
               onChange={e=>onChangeForm({ impact_type:e.target.value })}
             >
-              <option value="direct">DIRECT</option>
-              <option value="indirect">INDIRECT</option>
+              <option value="direct">{t("discovery.understand_impact_type_direct")}</option>
+              <option value="indirect">{t("discovery.understand_impact_type_indirect")}</option>
             </select>
           </Fld>
         </div>
         <div style={{ marginTop:12 }}>
           <TextAreaField
-            label="IMPACT DESCRIPTION"
+            label={t("discovery.understand_impact_description_label")}
             value={form.description}
             onChange={v=>onChangeForm({ description:v })}
             minHeight={44}
-            disabled={!hasPersistedProblemStatement}
           />
           <div style={{ fontSize:10, color:"#7899b0", marginTop:6 }}>
-            Describe how this business area is specifically affected by the problem.
+            {t("discovery.understand_impact_description_help")}
           </div>
         </div>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginTop:12, flexWrap:"wrap" }}>
           <div style={{ fontSize:10, color:"#556677" }}>
-            {effectiveIsEditing ? "You are editing the selected affected area." : ""}
+            {effectiveIsEditing ? t("discovery.understand_affected_area_editing_hint") : ""}
           </div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {activeArea && onDeleteArea && (
               <button className="btn-save" style={{ background:"rgba(255,70,100,0.12)", border:"1px solid rgba(255,70,100,0.4)", color:"#ff7788" }} onClick={()=>onDeleteArea(activeArea)}>
-                DEL
+                {t("discovery.btn_del")}
               </button>
             )}
             {effectiveIsEditing && (
@@ -312,29 +362,6 @@ function AffectedAreasCard({
     </div>
   );
 }
-const JTBD_JOB_TYPES = [
-  { value:"functional", label:"FUNCTIONAL", hint:"The practical task the customer wants to accomplish." },
-  { value:"emotional",  label:"EMOTIONAL",  hint:"The emotional state the customer wants to achieve." },
-  { value:"social",     label:"SOCIAL",     hint:"The social perception the customer wants to project." },
-];
-
-const JTBD_INFO_TEXT = `JTBD — Jobs To Be Done
-
-A JTBD is not a feature or a persona. It is the progress a customer is trying to make in a specific circumstance — combining a task, an emotional state, and a social perception.
-
-JOB STATEMENT formula:
-"When [situation], I want to [motivation], so I can [desired outcome]."
-
-Example:
-"When I'm about to start a new work project, I want to reduce my anxiety, so I can focus and produce faster."
-
-The three dimensions of a job:
-• Functional — the practical task (what the customer wants to do)
-• Emotional — the internal feeling (how the customer wants to feel)
-• Social — the social image (how the customer wants to be perceived)
-
-A well-defined JTBD addresses all three dimensions.`;
-
 function JTBDCard({
   items,
   form,
@@ -354,8 +381,17 @@ function JTBDCard({
   onSelectItem:(item:DiscoveryItem)=>void;
   onStartAdd:()=>void;
 }) {
+  const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState(0);
   const [showInfo, setShowInfo] = useState(false);
+
+  const jtbdJobTypes = [
+    { value:"functional", label:t("discovery.understand_jtbd_type_functional"), hint:t("discovery.understand_jtbd_hint_functional") },
+    { value:"emotional", label:t("discovery.understand_jtbd_type_emotional"), hint:t("discovery.understand_jtbd_hint_emotional") },
+    { value:"social", label:t("discovery.understand_jtbd_type_social"), hint:t("discovery.understand_jtbd_hint_social") },
+  ];
+
+  const jtbdInfoText = t("discovery.understand_jtbd_info_body");
 
   useEffect(() => {
     if (items.length === 0) { setActiveIndex(0); return; }
@@ -366,18 +402,18 @@ function JTBDCard({
   const activeItem = items[safeIndex];
   const effectiveIsEditing = editingId || !!activeItem;
   const formTitle = activeItem
-    ? `EDITING: ${((activeItem.description || "JTBD").substring(0, 40)).toUpperCase()}${(activeItem.description || "").length > 40 ? "…" : ""}`
-    : "NEW JTBD";
+    ? `${t("discovery.understand_affected_area_editing_prefix")} ${((activeItem.description || "JTBD").substring(0, 40)).toUpperCase()}${(activeItem.description || "").length > 40 ? "…" : ""}`
+    : t("discovery.understand_jtbd_new");
 
   return (
     <div style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:14, borderRadius:3 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginBottom:10, flexWrap:"wrap" }}>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1 }}>JTBD</div>
+          <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1 }}>{t("discovery.tab_jtbd")}</div>
           <button
             type="button"
             onClick={()=>setShowInfo(v=>!v)}
-            title="What is JTBD?"
+            title={t("discovery.understand_jtbd_info_title")}
             style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
           >i</button>
         </div>
@@ -396,22 +432,22 @@ function JTBDCard({
           {items.length === 1 && (
             <span style={{ fontSize:9, color:"#7899b0" }}>1 / 1</span>
           )}
-          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={onStartAdd}>+ ADD</button>
+          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={onStartAdd}>{t("discovery.understand_btn_add")}</button>
         </div>
       </div>
 
       {showInfo && (
         <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
-          <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{JTBD_INFO_TEXT}</pre>
+          <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{jtbdInfoText}</pre>
           <div style={{ marginTop:8, textAlign:"right" }}>
-            <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowInfo(false)}>CLOSE</button>
+            <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowInfo(false)}>{t("discovery.btn_close")}</button>
           </div>
         </div>
       )}
 
       {items.length === 0 && (
         <div style={{ marginBottom:12 }}>
-          <EmptyState message="No JTBD registered yet. Click + ADD to register." />
+          <EmptyState message={t("discovery.understand_jtbd_empty")} />
         </div>
       )}
 
@@ -421,9 +457,9 @@ function JTBDCard({
         {/* Row 1: Job Type + Priority + Frequency */}
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:24, marginBottom:12, alignItems:"start" }}>
           <div>
-            <label className="mod-field__label" style={{ display:"block", marginBottom:6 }}>JOB TYPE</label>
+            <label className="mod-field__label" style={{ display:"block", marginBottom:6 }}>{t("discovery.understand_jtbd_job_type")}</label>
             <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-              {JTBD_JOB_TYPES.map(jt=>(
+              {jtbdJobTypes.map(jt=>(
                 <button
                   key={jt.value}
                   type="button"
@@ -446,12 +482,12 @@ function JTBDCard({
             </div>
             {form.job_type && (
               <div style={{ fontSize:9, color:"#556677", marginTop:4, maxWidth:200 }}>
-                {JTBD_JOB_TYPES.find(j=>j.value===form.job_type)?.hint}
+                {jtbdJobTypes.find(j=>j.value===form.job_type)?.hint}
               </div>
             )}
           </div>
 
-          <Fld lbl="PRIORITY">
+          <Fld lbl={t("discovery.understand_priority_label")}>
             <div style={{ display:"flex", gap:4 }}>
               {[1,2,3,4,5].map(n=>(
                 <button
@@ -474,36 +510,36 @@ function JTBDCard({
             </div>
           </Fld>
 
-          <Fld lbl="FREQUENCY">
+          <Fld lbl={t("discovery.understand_frequency_label")}>
             <select className="mod-select" value={form.frequency} onChange={e=>onChangeForm({ frequency:e.target.value })}>
               <option value="">—</option>
-              <option value="daily">DAILY</option>
-              <option value="weekly">WEEKLY</option>
-              <option value="monthly">MONTHLY</option>
-              <option value="occasionally">OCCASIONALLY</option>
-              <option value="rarely">RARELY</option>
+              <option value="daily">{t("discovery.understand_frequency_daily")}</option>
+              <option value="weekly">{t("discovery.understand_frequency_weekly")}</option>
+              <option value="monthly">{t("discovery.understand_frequency_monthly")}</option>
+              <option value="occasionally">{t("discovery.understand_frequency_occasionally")}</option>
+              <option value="rarely">{t("discovery.understand_frequency_rarely")}</option>
             </select>
           </Fld>
         </div>
 
         {/* Row 2: JTBD Description full width */}
         <div style={{ marginBottom:12 }}>
-          <TextAreaField label="JTBD DESCRIPTION" value={form.description} onChange={v=>onChangeForm({ description:v })} />
+          <TextAreaField label={t("discovery.jtbd_field_description")} value={form.description} onChange={v=>onChangeForm({ description:v })} />
         </div>
 
         {/* Row 3: Context */}
         <div style={{ marginBottom:12 }}>
-          <TextAreaField label="CONTEXT" value={form.context} onChange={v=>onChangeForm({ context:v })} />
+          <TextAreaField label={t("discovery.jtbd_field_context")} value={form.context} onChange={v=>onChangeForm({ context:v })} />
         </div>
 
         {/* Row 5: Expected Result */}
         <div style={{ marginBottom:12 }}>
-          <TextAreaField label="EXPECTED RESULT" value={form.expected_result} onChange={v=>onChangeForm({ expected_result:v })} />
+          <TextAreaField label={t("discovery.jtbd_field_result")} value={form.expected_result} onChange={v=>onChangeForm({ expected_result:v })} />
         </div>
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginTop:4, flexWrap:"wrap" }}>
           <div style={{ fontSize:10, color:"#556677" }}>
-            {effectiveIsEditing ? "You are editing the selected JTBD." : ""}
+            {effectiveIsEditing ? t("discovery.understand_jtbd_editing_hint") : ""}
           </div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {activeItem && (
@@ -512,7 +548,7 @@ function JTBDCard({
             )}
             {(effectiveIsEditing || form.description.trim()) && (
               <button className="btn-save" onClick={onSave} disabled={!form.description.trim()}>
-                {activeItem ? "SAVE CHANGES" : "ADD JTBD"}
+                {activeItem ? t("discovery.understand_save_changes") : t("discovery.understand_add_jtbd")}
               </button>
             )}
           </div>
@@ -540,6 +576,187 @@ function TextAreaField({ label, value, onChange, minHeight, disabled }:{ label:s
     <div className="mod-field">
       <label className="mod-field__label">{label}</label>
       <textarea className="mod-textarea" style={{ minHeight:minHeight ?? 72 }} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function ResearchAnswersPanel({
+  title,
+  answers,
+  loading,
+  onChangeAnswer,
+  onChangeStatus,
+  onDelete,
+}:{
+  title:string;
+  answers:ResearchAnswerOut[];
+  loading:boolean;
+  onChangeAnswer:(answerId:string, value:string)=>void;
+  onChangeStatus:(answerId:string, value:string)=>void;
+  onDelete:(answerId:string)=>void;
+}) {
+  const { t } = useTranslation();
+
+  if (loading) {
+    return <div style={{ fontSize:10, color:"#7899b0", padding:"8px 0" }}>{t("discovery.research_loading_session")}</div>;
+  }
+
+  if (!answers.length) {
+    return <EmptyState message={t("discovery.research_no_guided_questions")} />;
+  }
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+      <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:1 }}>{title}</div>
+      {answers.map((answer, index)=>(
+        <div key={answer.id} style={{ border:"1px solid rgba(0,212,255,0.12)", background:"rgba(0,212,255,0.02)", borderRadius:3, padding:"10px 12px" }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, marginBottom:6 }}>
+            <div style={{ fontSize:10, color:"#c8dce8", fontWeight:700 }}>
+              {(index + 1).toString().padStart(2, "0")}. {answer.question_text || answer.custom_question || "Question"}
+            </div>
+            <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+              <select
+                className="mod-select"
+                style={{ minWidth:120, padding:"4px 8px", fontSize:9 }}
+                value={answer.status || "pending"}
+                onChange={e=>onChangeStatus(answer.id, e.target.value)}
+              >
+                <option value="pending">{t("discovery.research_answer_status_pending")}</option>
+                <option value="answered">{t("discovery.research_answer_status_answered")}</option>
+                <option value="skipped">{t("discovery.research_answer_status_skipped")}</option>
+                <option value="na">{t("discovery.research_answer_status_na")}</option>
+              </select>
+              {!answer.question_id && (
+                <button
+                  type="button"
+                  className="btn-icon"
+                  style={{ fontSize:8, padding:"3px 6px", color:"#ff7788", borderColor:"rgba(255,119,136,0.35)" }}
+                  onClick={()=>onDelete(answer.id)}
+                >
+                  DEL
+                </button>
+              )}
+            </div>
+          </div>
+          {answer.hint && (
+            <div style={{ fontSize:10, color:"#7899b0", lineHeight:1.5, marginBottom:6 }}>
+              {answer.hint}
+            </div>
+          )}
+          <textarea
+            className="mod-textarea"
+            style={{ minHeight:72 }}
+            value={answer.answer || ""}
+            onChange={e=>onChangeAnswer(answer.id, e.target.value)}
+            placeholder={t("discovery.research_answer_placeholder")}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function parseParticipantNames(value:string) {
+  return value
+    .split(",")
+    .map(item => item.trim())
+    .filter(Boolean);
+}
+
+function StakeholdersMultiSelect({
+  label,
+  stakeholders,
+  value,
+  onChange,
+}:{
+  label:string;
+  stakeholders:OppStakeholder[];
+  value:string;
+  onChange:(value:string)=>void;
+}) {
+  const { t } = useTranslation();
+  const selectedNames = parseParticipantNames(value);
+  const selectedSet = new Set(selectedNames.map(name => name.toLowerCase()));
+  const availableStakeholders = stakeholders.filter(
+    stakeholder => !selectedSet.has(stakeholder.full_name.trim().toLowerCase())
+  );
+
+  const addStakeholder = (stakeholderName:string) => {
+    const trimmedName = stakeholderName.trim();
+    if (!trimmedName || selectedSet.has(trimmedName.toLowerCase())) return;
+    onChange([...selectedNames, trimmedName].join(", "));
+  };
+
+  const removeStakeholder = (stakeholderName:string) => {
+    onChange(selectedNames.filter(name => name !== stakeholderName).join(", "));
+  };
+
+  return (
+    <div className="mod-field">
+      <label className="mod-field__label">{label}</label>
+      <div
+        style={{
+          minHeight:44,
+          border:"1px solid rgba(0,212,255,0.2)",
+          background:"rgba(7,19,31,0.9)",
+          borderRadius:3,
+          padding:8,
+        }}
+      >
+        <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:selectedNames.length > 0 ? 8 : 0 }}>
+          {selectedNames.length > 0 ? selectedNames.map(name => (
+            <span
+              key={name}
+              style={{
+                display:"inline-flex",
+                alignItems:"center",
+                gap:6,
+                padding:"4px 8px",
+                border:"1px solid rgba(0,212,255,0.25)",
+                background:"rgba(0,212,255,0.08)",
+                color:"#c8dce8",
+                fontSize:10,
+                letterSpacing:0.5,
+                borderRadius:2,
+              }}
+            >
+              <span>{name}</span>
+              <button
+                type="button"
+                onClick={()=>removeStakeholder(name)}
+                style={{
+                  border:"none",
+                  background:"transparent",
+                  color:"#ff7788",
+                  cursor:"pointer",
+                  fontSize:11,
+                  lineHeight:1,
+                  padding:0,
+                }}
+              >
+                ✕
+              </button>
+            </span>
+          )) : (
+            <span style={{ fontSize:10, color:"#556677" }}>{t("discovery.learn_no_participants_selected")}</span>
+          )}
+        </div>
+
+        <select
+          className="mod-select"
+          value=""
+          onChange={e=>{
+            if (e.target.value) addStakeholder(e.target.value);
+          }}
+        >
+          <option value="">{t("discovery.learn_add_stakeholder_option")}</option>
+          {availableStakeholders.map(stakeholder => (
+            <option key={stakeholder.stakeholder_id} value={stakeholder.full_name}>
+              {stakeholder.full_name}{stakeholder.position_title ? ` — ${stakeholder.position_title}` : ""}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }
@@ -580,7 +797,7 @@ function deriveReadiness(opp?:Opp|null) {
 }
 function formatStageLabel(t:(k:string, opts?:any)=>string, stage:ViewStage) {
   if (stage === "promotion_gate") return t("discovery.promotion_gate_label");
-  return t(`discovery.journey_${stage}`, { defaultValue: stage.toUpperCase() });
+  return t(`discovery.journey_${stage}`, { defaultValue: t(`discovery.tab_${stage}`, { defaultValue: stage.toUpperCase() }) });
 }
 function getTabIndicatorColor(status?:TabStatus) {
   if (status === "complete") return "#00ff88";
@@ -790,6 +1007,8 @@ export default function DiscoveryPage() {
   const { t }=useTranslation();
   const navigate = useNavigate();
   const { id: routeOppId } = useParams();
+  const discoveryDetailTabStorageKey = routeOppId ? `pl_discovery_detail_tab:${routeOppId}` : "pl_discovery_detail_tab";
+  const discoveryDiscoverSectionStorageKey = routeOppId ? `pl_discovery_discover_section:${routeOppId}` : "pl_discovery_discover_section";
   const { user }=useAuth();
   const dark=user?.user_theme!=="light";
   const [productId, setProductId]=useState(localStorage.getItem("pl_product")??"");
@@ -803,6 +1022,12 @@ export default function DiscoveryPage() {
   const [problemStatement, setProblemStatement] = useState<DiscoveryProblemStatement|null>(null);
   const [jtbdItems, setJtbdItems] = useState<DiscoveryItem[]>([]);
   const [researchItems, setResearchItems] = useState<DiscoveryItem[]>([]);
+  const [researchTemplates, setResearchTemplates] = useState<ResearchTemplateSummary[]>([]);
+  const [researchAnswers, setResearchAnswers] = useState<ResearchAnswerOut[]>([]);
+  const [activeResearchId, setActiveResearchId] = useState<string|null>(null);
+  const [researchAnswersLoading, setResearchAnswersLoading] = useState(false);
+  const [sessionQuestionForm, setSessionQuestionForm] = useState(EMPTY_SESSION_QUESTION_FORM);
+  const [showSessionQuestionForm, setShowSessionQuestionForm] = useState(false);
   const [insightItems, setInsightItems] = useState<DiscoveryItem[]>([]);
   const [assumptionItems, setAssumptionItems] = useState<DiscoveryItem[]>([]);
   const [solutionItems, setSolutionItems] = useState<DiscoveryItem[]>([]);
@@ -838,7 +1063,6 @@ export default function DiscoveryPage() {
   const [skipModal, setSkipModal]=useState<{phase:string;mode:"skip"|"revert"}|null>(null);
   const [skipReason, setSkipReason]=useState("");
   const [skipSaving, setSkipSaving]=useState(false);
-  const [hintOpen, setHintOpen]=useState(false);
   const [oppModal, setOppModal]=useState<"new"|null>(null);
   const [detailModal, setDetailModal]=useState<{opp:Opp;mode:"view"|"edit"}|null>(null);
   const [error, setError]=useState("");
@@ -850,8 +1074,39 @@ export default function DiscoveryPage() {
   const detailSaveRef = useRef<(() => Promise<void>) | null>(null);
   const oppPageSize = 8;
   const [oppForm, setOppForm]=useState({ title:"", description:"", origin:"", impacted_area_id:"", responsible_stakeholder_id:"", identified_at:"", status:"identified", priority:3 });
-  const [mainTab, setMainTab]=useState<"opportunity"|"journey">("opportunity");
-  const [activeDiscoverSection, setActiveDiscoverSection] = useState<DiscoverSection>("understand");
+  const [mainTab, setMainTab]=useState<"opportunity"|"journey">(()=>{
+    const savedTab = localStorage.getItem(discoveryDetailTabStorageKey);
+    return savedTab === "journey" ? "journey" : "opportunity";
+  });
+  const [activeDiscoverSection, setActiveDiscoverSection] = useState<DiscoverSection>(()=>{
+    const savedSection = localStorage.getItem(discoveryDiscoverSectionStorageKey);
+    return savedSection === "learn" || savedSection === "explore" || savedSection === "validate" ? savedSection : "understand";
+  });
+  const [showResearchForm, setShowResearchForm] = useState(false);
+  const [viewingResearchId, setViewingResearchId] = useState<string|null>(null);
+
+  useEffect(()=>{
+    const savedTab = localStorage.getItem(discoveryDetailTabStorageKey);
+    setMainTab(savedTab === "journey" ? "journey" : "opportunity");
+  },[discoveryDetailTabStorageKey]);
+
+  useEffect(()=>{
+    const savedSection = localStorage.getItem(discoveryDiscoverSectionStorageKey);
+    setActiveDiscoverSection(savedSection === "learn" || savedSection === "explore" || savedSection === "validate" ? savedSection : "understand");
+  },[discoveryDiscoverSectionStorageKey]);
+
+  useEffect(()=>{
+    localStorage.setItem(discoveryDetailTabStorageKey, mainTab);
+  },[discoveryDetailTabStorageKey, mainTab]);
+
+  useEffect(()=>{
+    localStorage.setItem(discoveryDiscoverSectionStorageKey, activeDiscoverSection);
+  },[discoveryDiscoverSectionStorageKey, activeDiscoverSection]);
+
+  useEffect(()=>{
+    setShowResearchForm(false);
+    setViewingResearchId(null);
+  },[selectedOpp?.id]);
 
   const currentStage = getDisplayedJourneyStage(selectedOpp);
   const readiness = deriveReadiness(selectedOpp);
@@ -982,6 +1237,28 @@ export default function DiscoveryPage() {
 
   useEffect(()=>{ reloadDiscoverData(); },[reloadDiscoverData]);
 
+  useEffect(()=>{
+    if (!selectedOpp) {
+      setResearchTemplates([]);
+      return;
+    }
+    apiGet<ResearchTemplateSummary[]>("/discovery/research-templates")
+      .then(setResearchTemplates)
+      .catch(()=>setResearchTemplates([]));
+  },[selectedOpp?.id]);
+
+  useEffect(()=>{
+    if (!activeResearchId) {
+      setResearchAnswers([]);
+      return;
+    }
+    setResearchAnswersLoading(true);
+    apiGet<ResearchAnswerOut[]>(`/discovery/research/${activeResearchId}/answers`)
+      .then(setResearchAnswers)
+      .catch(()=>setResearchAnswers([]))
+      .finally(()=>setResearchAnswersLoading(false));
+  },[activeResearchId]);
+
   const reloadJourneyBusinessData = useCallback(async()=>{
     if(!selectedOpp){
       setBusinessCase(null);
@@ -1053,12 +1330,6 @@ export default function DiscoveryPage() {
   useEffect(()=>{ reloadJourneyBusinessData(); },[reloadJourneyBusinessData]);
 
   useEffect(()=>{
-    if(!selectedOpp)return;
-    const k=`opportunities_hint_${viewStage}_${selectedOpp.id}`;
-    setHintOpen(localStorage.getItem(k)!=="1");
-  },[viewStage, selectedOpp?.id]);
-
-  useEffect(()=>{
     if (selectedOpp) {
       setViewStage(JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(selectedOpp)]);
     }
@@ -1069,8 +1340,6 @@ export default function DiscoveryPage() {
     const match = opps.find(o=>o.id===routeOppId);
     if(match) setSelectedOpp(match);
   },[routeOppId, opps]);
-
-  const handleHintDismiss=()=>{ if(!selectedOpp)return; const k=`opportunities_hint_${viewStage}_${selectedOpp.id}`; localStorage.setItem(k,"1"); setHintOpen(false); };
 
   const loadStageCounts=useCallback(async(oppId:string)=>{
     try {
@@ -1238,8 +1507,9 @@ export default function DiscoveryPage() {
   const createResearch = async()=>{
     if(!selectedOpp || !researchForm.research_type) return;
     try{
-      await apiPost(`/discovery/opportunities/${selectedOpp.id}/research`, {
+      const created = await apiPost<DiscoveryItem>(`/discovery/opportunities/${selectedOpp.id}/research`, {
         research_type: researchForm.research_type,
+        template_id: researchForm.template_id || null,
         participants: researchForm.participants || null,
         objective: researchForm.objective || null,
         findings: researchForm.findings || null,
@@ -1249,8 +1519,52 @@ export default function DiscoveryPage() {
         session_status: researchForm.session_status,
       });
       setResearchForm(EMPTY_RESEARCH_FORM);
+      setShowResearchForm(false);
+      setActiveResearchId(created.id);
       await reloadDiscoverData();
       await loadStageCounts(selectedOpp.id);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const updateResearchAnswer = async(answerId:string, payload:{ answer?:string; status?:string })=>{
+    try{
+      const updated = await apiPatch<ResearchAnswerOut>(`/discovery/answers/${answerId}`, payload);
+      setResearchAnswers(current => current.map(answer => answer.id === answerId ? updated : answer));
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const createSessionQuestion = async()=>{
+    if(!activeResearchId || !sessionQuestionForm.question.trim()) return;
+    try{
+      const created = await apiPost<ResearchAnswerOut>(`/discovery/research/${activeResearchId}/session-questions`, {
+        question: sessionQuestionForm.question,
+        section: sessionQuestionForm.section,
+        sort_order: Number(sessionQuestionForm.sort_order || 0),
+        save_to_template: sessionQuestionForm.save_to_template,
+        is_required: sessionQuestionForm.is_required,
+        hint: sessionQuestionForm.hint || null,
+      });
+      setResearchAnswers(current =>
+        [...current, created].sort((a, b) =>
+          `${a.section || "during"}-${a.sort_order || 0}`.localeCompare(`${b.section || "during"}-${b.sort_order || 0}`)
+        )
+      );
+      setSessionQuestionForm(EMPTY_SESSION_QUESTION_FORM);
+      setShowSessionQuestionForm(false);
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
+
+  const deleteResearchAnswer = async(answerId:string)=>{
+    if(!activeResearchId) return;
+    try{
+      await apiDelete(`/discovery/research/${activeResearchId}/answers/${answerId}`);
+      setResearchAnswers(current => current.filter(answer => answer.id !== answerId));
     }catch{
       setError(t("discovery.err_save"));
     }
@@ -1399,8 +1713,11 @@ export default function DiscoveryPage() {
 
   const startEditResearch = (item:DiscoveryItem)=>{
     setEditingResearchId(item.id);
+    setActiveResearchId(item.id);
+    setShowResearchForm(true);
     setResearchForm({
       research_type: (item as unknown as { research_type?:string }).research_type || "interview",
+      template_id: (item as unknown as { template_id?:string }).template_id || "",
       participants: (item as unknown as { participants?:string }).participants || "",
       objective: (item as unknown as { objective?:string }).objective || "",
       findings: (item as unknown as { findings?:string }).findings || item.description || "",
@@ -1416,6 +1733,7 @@ export default function DiscoveryPage() {
     try{
       await apiPatch(`/discovery/research/${editingResearchId}`, {
         research_type: researchForm.research_type,
+        template_id: researchForm.template_id || null,
         participants: researchForm.participants || null,
         objective: researchForm.objective || null,
         findings: researchForm.findings || null,
@@ -1426,6 +1744,7 @@ export default function DiscoveryPage() {
       });
       setEditingResearchId(null);
       setResearchForm(EMPTY_RESEARCH_FORM);
+      setShowResearchForm(false);
       await reloadDiscoverData();
     }catch{ setError(t("discovery.err_save")); }
   };
@@ -1433,6 +1752,7 @@ export default function DiscoveryPage() {
   const deleteResearch = async(item:DiscoveryItem)=>{
     try{
       await apiDelete(`/discovery/research/${item.id}`);
+      if (activeResearchId === item.id) setActiveResearchId(null);
       await reloadDiscoverData();
       if(selectedOpp) await loadStageCounts(selectedOpp.id);
     }catch{ setError(t("discovery.err_save")); }
@@ -1738,6 +2058,15 @@ export default function DiscoveryPage() {
     }
   };
 
+  const focusedResearchId = editingResearchId || viewingResearchId;
+  const activeResearchItem = focusedResearchId
+    ? researchItems.find(item=>item.id===focusedResearchId) ?? null
+    : null;
+  const researchTemplatesForType = researchTemplates.filter(template=>template.research_type === researchForm.research_type);
+  const beforeAnswers = researchAnswers.filter(answer=>normalizeTemplateSection(answer.section) === "before");
+  const duringAnswers = researchAnswers.filter(answer=>normalizeTemplateSection(answer.section) === "during");
+  const afterAnswers = researchAnswers.filter(answer=>normalizeTemplateSection(answer.section) === "after");
+
   const renderStageContent = () => {
     if (!selectedOpp) return null;
 
@@ -1752,10 +2081,20 @@ export default function DiscoveryPage() {
       return (
         <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
           <div style={{ display:"grid", gridTemplateColumns:"repeat(4, minmax(0,1fr))", gap:10 }}>
-            <MiniSummaryCard title="UNDERSTAND" value={problemStatement || jtbdItems.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${jtbdItems.length} JTBD · ${(problemStatement?.affected_areas ?? []).length} affected areas`} active={activeDiscoverSection==="understand"} clickable onClick={()=>setActiveDiscoverSection("understand")} />
-            <MiniSummaryCard title="LEARN" value={researchItems.length > 0 || insightItems.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${researchItems.length} research · ${insightItems.length} insights`} active={activeDiscoverSection==="learn"} clickable onClick={()=>setActiveDiscoverSection("learn")} />
-            <MiniSummaryCard title="EXPLORE" value={solutionItems.length > 0 || vpcCanvases.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${solutionItems.length} solution ideas · ${vpcCanvases.length} VPC`} active={activeDiscoverSection==="explore"} clickable onClick={()=>setActiveDiscoverSection("explore")} />
-            <MiniSummaryCard title="VALIDATE" value={assumptionItems.length > 0 || experimentItems.length > 0 || metricItems.length > 0 ? "IN PROGRESS" : "EMPTY"} subtitle={`${assumptionItems.length} assumptions · ${experimentItems.length} experiments · ${metricItems.length} metrics`} active={activeDiscoverSection==="validate"} clickable onClick={()=>setActiveDiscoverSection("validate")} />
+            <MiniSummaryCard
+              title={t("discovery.group_understand")}
+              value={problemStatement || jtbdItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")}
+              subtitle={t("discovery.understand_summary_subtitle", {
+                jtbdCount: jtbdItems.length,
+                affectedAreasCount: (problemStatement?.affected_areas ?? []).length,
+              })}
+              active={activeDiscoverSection==="understand"}
+              clickable
+              onClick={()=>setActiveDiscoverSection("understand")}
+            />
+            <MiniSummaryCard title={t("discovery.group_learn")} value={researchItems.length > 0 || insightItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${researchItems.length} research · ${insightItems.length} insights`} active={activeDiscoverSection==="learn"} clickable onClick={()=>setActiveDiscoverSection("learn")} />
+            <MiniSummaryCard title={t("discovery.group_explore")} value={solutionItems.length > 0 || vpcCanvases.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${solutionItems.length} solution ideas · ${vpcCanvases.length} VPC`} active={activeDiscoverSection==="explore"} clickable onClick={()=>setActiveDiscoverSection("explore")} />
+            <MiniSummaryCard title={t("discovery.group_validate")} value={assumptionItems.length > 0 || experimentItems.length > 0 || metricItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${assumptionItems.length} assumptions · ${experimentItems.length} experiments · ${metricItems.length} metrics`} active={activeDiscoverSection==="validate"} clickable onClick={()=>setActiveDiscoverSection("validate")} />
           </div>
 
           <div style={{ maxHeight:"calc(100vh - 280px)", overflowY:"auto", paddingRight:8 }}>
@@ -1763,16 +2102,16 @@ export default function DiscoveryPage() {
               <StageSection title={t("discovery.group_understand")} subtitle={t("discovery.group_understand_subtitle")}>
                 <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
                   <div style={{ border:"1px solid rgba(0,212,255,0.10)", background:"rgba(0,212,255,0.015)", padding:14, borderRadius:3 }}>
-                    <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1, marginBottom:10 }}>PROBLEM STATEMENT</div>
+                    <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1, marginBottom:10 }}>{t("discovery.problem_title")}</div>
                     <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
-                      <TextAreaField label="OBSERVED PROBLEM" value={problemForm.observed_problem} onChange={v=>setProblemForm(p=>({ ...p, observed_problem:v }))} />
-                      <TextAreaField label="WHO IS AFFECTED" value={problemForm.who_is_affected} onChange={v=>setProblemForm(p=>({ ...p, who_is_affected:v }))} />
-                      <TextAreaField label="CURRENT IMPACT" value={problemForm.current_impact} onChange={v=>setProblemForm(p=>({ ...p, current_impact:v }))} />
-                      <TextAreaField label="AVAILABLE EVIDENCE" value={problemForm.available_evidence} onChange={v=>setProblemForm(p=>({ ...p, available_evidence:v }))} />
-                      <TextAreaField label="CONSEQUENCE OF INACTION" value={problemForm.consequence_of_inaction} onChange={v=>setProblemForm(p=>({ ...p, consequence_of_inaction:v }))} />
+                      <TextAreaField label={t("discovery.problem_observed")} value={problemForm.observed_problem} onChange={v=>setProblemForm(p=>({ ...p, observed_problem:v }))} />
+                      <TextAreaField label={t("discovery.problem_who")} value={problemForm.who_is_affected} onChange={v=>setProblemForm(p=>({ ...p, who_is_affected:v }))} />
+                      <TextAreaField label={t("discovery.problem_impact")} value={problemForm.current_impact} onChange={v=>setProblemForm(p=>({ ...p, current_impact:v }))} />
+                      <TextAreaField label={t("discovery.problem_evidence")} value={problemForm.available_evidence} onChange={v=>setProblemForm(p=>({ ...p, available_evidence:v }))} />
+                      <TextAreaField label={t("discovery.problem_consequence")} value={problemForm.consequence_of_inaction} onChange={v=>setProblemForm(p=>({ ...p, consequence_of_inaction:v }))} />
                     </div>
                     <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", gap:12, marginTop:12, flexWrap:"wrap" }}>
-                      <button className="btn-save" onClick={saveProblemStatement} disabled={!canSaveProblemStatement}>SAVE PROBLEM STATEMENT</button>
+                      <button className="btn-save" onClick={saveProblemStatement} disabled={!canSaveProblemStatement}>{t("discovery.problem_btn_save")}</button>
                     </div>
                   </div>
 
@@ -1804,11 +2143,11 @@ export default function DiscoveryPage() {
                   />
 
                   <LinkedModuleCard
-                    title="PROCESS MAPPING"
+                    title={t("modules_section.modules.process_mapping.title")}
                     description={t("discovery.discover_process_mapping_hint")}
-                    countLabel="Usage"
-                    countValue="Optional support"
-                    actionLabel="OPEN PROCESS MAPPING"
+                    countLabel={t("discovery.understand_linked_module_usage")}
+                    countValue={t("discovery.understand_linked_module_optional_support")}
+                    actionLabel={t("discovery.understand_open_process_mapping")}
                     onClick={()=>navigate("/modules/process-mapping")}
                   />
                 </div>
@@ -1821,53 +2160,243 @@ export default function DiscoveryPage() {
 
                   {/* ── RESEARCH ───────────────────────────────────────── */}
                   <div style={{ marginBottom:0 }}>
-                    <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2, marginBottom:8 }}>RESEARCH</div>
-                    <DataList items={researchItems} emptyMessage="No research evidence registered yet." onEdit={startEditResearch} onDelete={deleteResearch} />
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8 }}>
+                      <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.tab_research")}</div>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        {(editingResearchId || viewingResearchId || showResearchForm) && (
+                          <button
+                            className="btn-icon"
+                            style={{ fontSize:8, padding:"3px 8px" }}
+                            onClick={()=>{
+                              setEditingResearchId(null);
+                              setViewingResearchId(null);
+                              setShowResearchForm(false);
+                              setShowSessionQuestionForm(false);
+                              setResearchForm(EMPTY_RESEARCH_FORM);
+                            }}
+                          >
+                            {t("discovery.btn_close")}
+                          </button>
+                        )}
+                        <button
+                          className="btn-icon"
+                          style={{ fontSize:8, padding:"3px 8px" }}
+                          onClick={()=>{
+                            setEditingResearchId(null);
+                            setViewingResearchId(null);
+                            setResearchForm(EMPTY_RESEARCH_FORM);
+                            setShowResearchForm(v=>!v);
+                          }}
+                        >
+                          {t("discovery.understand_btn_add")}
+                        </button>
+                      </div>
+                    </div>
+                    <DataList
+                      items={researchItems}
+                      emptyMessage={t("discovery.learn_research_empty")}
+                      onView={(item)=>{
+                        if (viewingResearchId === item.id && !editingResearchId) {
+                          setViewingResearchId(null);
+                          return;
+                        }
+                        setViewingResearchId(item.id);
+                        setEditingResearchId(null);
+                        setShowResearchForm(false);
+                        setShowSessionQuestionForm(false);
+                      }}
+                      onEdit={startEditResearch}
+                      onDelete={deleteResearch}
+                      activeItemId={focusedResearchId}
+                      activeLabel={editingResearchId
+                        ? t("discovery.research_active_item_label", "ACTIVE RESEARCH")
+                        : t("discovery.research_viewing_item_label", "VIEWING RESEARCH")
+                      }
+                      showOnlyActiveItem={!!focusedResearchId}
+                    />
+                    {(showResearchForm || editingResearchId || researchItems.length === 0 || (viewingResearchId && activeResearchItem)) && (
+                    <>
                     <div style={{ marginTop:12 }}>
                       {/* Row 1: 3 selects */}
                       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:10, marginBottom:0 }}>
-                        <Fld lbl="RESEARCH TYPE">
-                          <select className="mod-select" value={researchForm.research_type} onChange={e=>setResearchForm(p=>({ ...p, research_type:e.target.value }))}>
-                            <option value="interview">INTERVIEW</option>
-                            <option value="survey">SURVEY</option>
-                            <option value="observation">OBSERVATION</option>
-                            <option value="data_analysis">DATA ANALYSIS</option>
-                            <option value="desk_research">DESK RESEARCH</option>
-                            <option value="workshop">WORKSHOP</option>
+                        <Fld lbl={t("discovery.learn_research_type_label")}>
+                          <select className="mod-select" disabled={!editingResearchId && !!viewingResearchId} value={researchForm.research_type} onChange={e=>setResearchForm(p=>({ ...p, research_type:e.target.value, template_id:"" }))}>
+                            <option value="interview">{t("discovery.learn_research_type_interview")}</option>
+                            <option value="survey">{t("discovery.learn_research_type_survey")}</option>
+                            <option value="observation">{t("discovery.learn_research_type_observation")}</option>
+                            <option value="data_analysis">{t("discovery.learn_research_type_data_analysis")}</option>
+                            <option value="desk_research">{t("discovery.learn_research_type_desk_research")}</option>
+                            <option value="workshop">{t("discovery.learn_research_type_workshop")}</option>
                           </select>
                         </Fld>
-                        <Fld lbl="RELIABILITY">
-                          <select className="mod-select" value={researchForm.reliability} onChange={e=>setResearchForm(p=>({ ...p, reliability:e.target.value }))}>
-                            <option value="low">LOW</option>
-                            <option value="medium">MEDIUM</option>
-                            <option value="high">HIGH</option>
+                        <Fld lbl={t("discovery.research_template_label","RESEARCH TEMPLATE")}>
+                          <select className="mod-select" disabled={!editingResearchId && !!viewingResearchId} value={researchForm.template_id} onChange={e=>setResearchForm(p=>({ ...p, template_id:e.target.value }))}>
+                            <option value="">{t("discovery.research_template_none","NO TEMPLATE")}</option>
+                            {researchTemplatesForType.map(template=>(
+                              <option key={template.id} value={template.id}>{template.name}</option>
+                            ))}
                           </select>
                         </Fld>
-                        <Fld lbl="SESSION STATUS">
-                          <select className="mod-select" value={researchForm.session_status} onChange={e=>setResearchForm(p=>({ ...p, session_status:e.target.value }))}>
-                            <option value="planned">PLANNED</option>
-                            <option value="in_progress">IN PROGRESS</option>
-                            <option value="completed">COMPLETED</option>
-                            <option value="cancelled">CANCELLED</option>
+                        <Fld lbl={t("discovery.learn_reliability_label")}>
+                          <select className="mod-select" disabled={!editingResearchId && !!viewingResearchId} value={researchForm.reliability} onChange={e=>setResearchForm(p=>({ ...p, reliability:e.target.value }))}>
+                            <option value="low">{t("discovery.learn_reliability_low")}</option>
+                            <option value="medium">{t("discovery.learn_reliability_medium")}</option>
+                            <option value="high">{t("discovery.learn_reliability_high")}</option>
                           </select>
                         </Fld>
                       </div>
                       {/* Row 2: Participants full width */}
-                      <TextAreaField label="PARTICIPANTS" value={researchForm.participants} onChange={v=>setResearchForm(p=>({ ...p, participants:v }))} minHeight={44} />
+                      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                        <StakeholdersMultiSelect
+                          label={t("discovery.learn_participants_label")}
+                          stakeholders={oppStakeholders}
+                          value={researchForm.participants}
+                          onChange={v=>setResearchForm(p=>({ ...p, participants:v }))}
+                        />
+                        <Fld lbl={t("discovery.learn_session_status_label")}>
+                          <select className="mod-select" value={researchForm.session_status} onChange={e=>setResearchForm(p=>({ ...p, session_status:e.target.value }))}>
+                            <option value="planned">{t("discovery.learn_session_status_planned")}</option>
+                            <option value="in_progress">{t("discovery.learn_session_status_in_progress")}</option>
+                            <option value="completed">{t("discovery.learn_session_status_completed")}</option>
+                            <option value="cancelled">{t("discovery.learn_session_status_cancelled")}</option>
+                          </select>
+                        </Fld>
+                      </div>
                       {/* Row 3: Objective + Findings */}
                       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
-                        <TextAreaField label="OBJECTIVE" value={researchForm.objective} onChange={v=>setResearchForm(p=>({ ...p, objective:v }))} minHeight={56} />
-                        <TextAreaField label="FINDINGS" value={researchForm.findings} onChange={v=>setResearchForm(p=>({ ...p, findings:v }))} minHeight={56} />
+                        <TextAreaField label={t("discovery.learn_objective_label")} value={researchForm.objective} onChange={v=>setResearchForm(p=>({ ...p, objective:v }))} minHeight={56} />
+                        <TextAreaField label={t("discovery.learn_findings_label")} value={researchForm.findings} onChange={v=>setResearchForm(p=>({ ...p, findings:v }))} minHeight={56} />
                       </div>
                       {/* Row 4: Evidence + Summary */}
                       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
-                        <TextAreaField label="EVIDENCE" value={researchForm.evidence} onChange={v=>setResearchForm(p=>({ ...p, evidence:v }))} minHeight={56} />
-                        <TextAreaField label="SUMMARY" value={researchForm.summary} onChange={v=>setResearchForm(p=>({ ...p, summary:v }))} minHeight={56} />
+                        <TextAreaField label={t("discovery.learn_evidence_label")} value={researchForm.evidence} onChange={v=>setResearchForm(p=>({ ...p, evidence:v }))} minHeight={56} />
+                        <TextAreaField label={t("discovery.learn_summary_label")} value={researchForm.summary} onChange={v=>setResearchForm(p=>({ ...p, summary:v }))} minHeight={56} />
                       </div>
                     </div>
                     <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8, marginBottom:0 }}>
-                      <button className="btn-save" onClick={editingResearchId ? saveResearch : createResearch}>{editingResearchId ? "UPDATE RESEARCH" : "ADD RESEARCH"}</button>
+                      <button className="btn-save" onClick={editingResearchId ? saveResearch : createResearch}>{editingResearchId ? t("discovery.learn_update_research") : t("discovery.learn_add_research")}</button>
                     </div>
+                    </>
+                    )}
+
+                    {focusedResearchId && activeResearchItem && (
+                      <div style={{ marginTop:16, paddingTop:16, borderTop:"1px solid rgba(0,212,255,0.12)", display:"flex", flexDirection:"column", gap:12 }}>
+                        <div style={{ padding:"10px 12px", border:"1px solid rgba(0,212,255,0.18)", background:"rgba(0,212,255,0.04)", borderLeft:"3px solid rgba(0,212,255,0.55)", borderRadius:3 }}>
+                          <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:1.4, marginBottom:4 }}>
+                            {editingResearchId
+                              ? t("discovery.research_active_context_label", "YOU ARE EDITING THIS RESEARCH")
+                              : t("discovery.research_viewing_context_label", "YOU ARE VIEWING THIS RESEARCH")
+                            }
+                          </div>
+                          <div style={{ fontSize:11, color:"#c8dce8" }}>
+                            {(activeResearchItem.title || activeResearchItem.name || t("discovery.research_session_fallback_title"))}
+                          </div>
+                        </div>
+                        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+                          <div>
+                            <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>
+                              {editingResearchId
+                                ? t("discovery.research_conduct_btn","CONDUCT RESEARCH")
+                                : t("discovery.research_view_btn","VIEW RESEARCH")
+                              }
+                            </div>
+                            <div style={{ fontSize:11, color:"#7899b0", marginTop:4 }}>
+                              {(activeResearchItem.title || activeResearchItem.name || t("discovery.research_session_fallback_title"))} · {(activeResearchItem.status || "planned").toUpperCase()}
+                            </div>
+                          </div>
+                          <div style={{ fontSize:10, color:"#7899b0" }}>
+                            {t("discovery.research_guided_questions_count", { count: beforeAnswers.length + duringAnswers.length + afterAnswers.length })}
+                          </div>
+                        </div>
+
+                        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+                          <div style={{ fontSize:10, color:"#7899b0" }}>
+                            {t("discovery.research_session_question_hint")}
+                          </div>
+                          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                            {!editingResearchId && (
+                              <button
+                                type="button"
+                                className="btn-icon"
+                                style={{ fontSize:8, padding:"3px 8px" }}
+                                onClick={()=>startEditResearch(activeResearchItem)}
+                              >
+                                {t("discovery.btn_edit")}
+                              </button>
+                            )}
+                            {editingResearchId && (
+                              <button
+                                type="button"
+                                className="btn-icon"
+                                style={{ fontSize:8, padding:"3px 8px" }}
+                                onClick={()=>setShowSessionQuestionForm(v=>!v)}
+                              >
+                                {showSessionQuestionForm ? t("discovery.btn_close") : t("discovery.research_add_session_question")}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {editingResearchId && showSessionQuestionForm && (
+                          <div style={{ border:"1px solid rgba(0,212,255,0.12)", background:"rgba(0,212,255,0.015)", borderRadius:3, padding:12 }}>
+                            <div style={{ display:"grid", gridTemplateColumns:"1.5fr 0.7fr 0.5fr", gap:10 }}>
+                              <TextAreaField label={t("discovery.research_question_label")} value={sessionQuestionForm.question} onChange={v=>setSessionQuestionForm(p=>({ ...p, question:v }))} minHeight={56} />
+                              <Fld lbl={t("discovery.research_section_label")}>
+                                <select className="mod-select" value={sessionQuestionForm.section} onChange={e=>setSessionQuestionForm(p=>({ ...p, section:e.target.value }))}>
+                                  <option value="before">{t("discovery.research_section_before")}</option>
+                                  <option value="during">{t("discovery.research_section_during")}</option>
+                                  <option value="after">{t("discovery.research_section_after")}</option>
+                                </select>
+                              </Fld>
+                              <Fld lbl={t("discovery.research_order_label")}>
+                                <input className="mod-input" value={sessionQuestionForm.sort_order} onChange={e=>setSessionQuestionForm(p=>({ ...p, sort_order:e.target.value }))} />
+                              </Fld>
+                            </div>
+                            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                              <TextAreaField label={t("discovery.research_hint_label")} value={sessionQuestionForm.hint} onChange={v=>setSessionQuestionForm(p=>({ ...p, hint:v }))} minHeight={44} />
+                              <div style={{ display:"flex", flexDirection:"column", gap:10, justifyContent:"center" }}>
+                                <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:10, color:"#c8dce8" }}>
+                                  <input type="checkbox" checked={sessionQuestionForm.save_to_template} onChange={e=>setSessionQuestionForm(p=>({ ...p, save_to_template:e.target.checked }))} />
+                                  {t("discovery.research_save_to_template")}
+                                </label>
+                                <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:10, color:"#c8dce8" }}>
+                                  <input type="checkbox" checked={sessionQuestionForm.is_required} onChange={e=>setSessionQuestionForm(p=>({ ...p, is_required:e.target.checked }))} />
+                                  {t("discovery.research_mark_as_required")}
+                                </label>
+                              </div>
+                            </div>
+                            <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8 }}>
+                              <button className="btn-save" onClick={createSessionQuestion}>{t("discovery.research_add_question")}</button>
+                            </div>
+                          </div>
+                        )}
+
+                        <ResearchAnswersPanel
+                          title={t("discovery.research_section_before_session")}
+                          answers={beforeAnswers}
+                          loading={researchAnswersLoading}
+                          onChangeAnswer={(answerId, value)=>updateResearchAnswer(answerId, { answer:value, status:value.trim() ? "answered" : "pending" })}
+                          onChangeStatus={(answerId, value)=>updateResearchAnswer(answerId, { status:value })}
+                          onDelete={deleteResearchAnswer}
+                        />
+                        <ResearchAnswersPanel
+                          title={t("discovery.research_section_during_session")}
+                          answers={duringAnswers}
+                          loading={researchAnswersLoading}
+                          onChangeAnswer={(answerId, value)=>updateResearchAnswer(answerId, { answer:value, status:value.trim() ? "answered" : "pending" })}
+                          onChangeStatus={(answerId, value)=>updateResearchAnswer(answerId, { status:value })}
+                          onDelete={deleteResearchAnswer}
+                        />
+                        <ResearchAnswersPanel
+                          title={t("discovery.research_section_after_session")}
+                          answers={afterAnswers}
+                          loading={researchAnswersLoading}
+                          onChangeAnswer={(answerId, value)=>updateResearchAnswer(answerId, { answer:value, status:value.trim() ? "answered" : "pending" })}
+                          onChangeStatus={(answerId, value)=>updateResearchAnswer(answerId, { status:value })}
+                          onDelete={deleteResearchAnswer}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* ── DIVIDER ─────────────────────────────────────────── */}
@@ -1875,38 +2404,38 @@ export default function DiscoveryPage() {
 
                   {/* ── INSIGHTS ───────────────────────────────────────── */}
                   <div>
-                    <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2, marginBottom:8 }}>INSIGHTS</div>
-                    <DataList items={insightItems} emptyMessage="No insights synthesized yet." onEdit={startEditInsight} onDelete={deleteInsight} />
+                    <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2, marginBottom:8 }}>{t("discovery.tab_insights")}</div>
+                    <DataList items={insightItems} emptyMessage={t("discovery.learn_insights_empty")} onEdit={startEditInsight} onDelete={deleteInsight} />
                     <div style={{ marginTop:12 }}>
                       {/* Row 1: Insight full width */}
-                      <TextAreaField label="INSIGHT" value={insightForm.insight} onChange={v=>setInsightForm(p=>({ ...p, insight:v }))} minHeight={80} />
+                      <TextAreaField label={t("discovery.learn_insight_label")} value={insightForm.insight} onChange={v=>setInsightForm(p=>({ ...p, insight:v }))} minHeight={80} />
                       {/* Row 2: Impact + Confidence */}
                       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
-                        <Fld lbl="IMPACT">
+                        <Fld lbl={t("discovery.learn_impact_label")}>
                           <select className="mod-select" value={insightForm.impact} onChange={e=>setInsightForm(p=>({ ...p, impact:e.target.value }))}>
-                            <option value="low">LOW</option>
-                            <option value="medium">MEDIUM</option>
-                            <option value="high">HIGH</option>
+                            <option value="low">{t("discovery.learn_impact_low")}</option>
+                            <option value="medium">{t("discovery.learn_impact_medium")}</option>
+                            <option value="high">{t("discovery.learn_impact_high")}</option>
                           </select>
                         </Fld>
-                        <Fld lbl="CONFIDENCE">
+                        <Fld lbl={t("discovery.learn_confidence_label")}>
                           <select className="mod-select" value={insightForm.confidence} onChange={e=>setInsightForm(p=>({ ...p, confidence:e.target.value }))}>
-                            <option value="low">LOW</option>
-                            <option value="medium">MEDIUM</option>
-                            <option value="high">HIGH</option>
+                            <option value="low">{t("discovery.learn_confidence_low")}</option>
+                            <option value="medium">{t("discovery.learn_confidence_medium")}</option>
+                            <option value="high">{t("discovery.learn_confidence_high")}</option>
                           </select>
                         </Fld>
                       </div>
                       {/* Row 3: Affected Audience full width */}
-                      <TextAreaField label="AFFECTED AUDIENCE" value={insightForm.affected_audience} onChange={v=>setInsightForm(p=>({ ...p, affected_audience:v }))} minHeight={44} />
+                      <TextAreaField label={t("discovery.learn_affected_audience_label")} value={insightForm.affected_audience} onChange={v=>setInsightForm(p=>({ ...p, affected_audience:v }))} minHeight={44} />
                       {/* Row 4: Observed Frequency + Product Implication */}
                       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
-                        <TextAreaField label="OBSERVED FREQUENCY" value={insightForm.observed_frequency} onChange={v=>setInsightForm(p=>({ ...p, observed_frequency:v }))} minHeight={56} />
-                        <TextAreaField label="PRODUCT IMPLICATION" value={insightForm.product_implication} onChange={v=>setInsightForm(p=>({ ...p, product_implication:v }))} minHeight={56} />
+                        <TextAreaField label={t("discovery.learn_observed_frequency_label")} value={insightForm.observed_frequency} onChange={v=>setInsightForm(p=>({ ...p, observed_frequency:v }))} minHeight={56} />
+                        <TextAreaField label={t("discovery.learn_product_implication_label")} value={insightForm.product_implication} onChange={v=>setInsightForm(p=>({ ...p, product_implication:v }))} minHeight={56} />
                       </div>
                     </div>
                     <div style={{ display:"flex", justifyContent:"flex-end", marginTop:8 }}>
-                      <button className="btn-save" onClick={editingInsightId ? saveInsight : createInsight}>{editingInsightId ? "UPDATE INSIGHT" : "ADD INSIGHT"}</button>
+                      <button className="btn-save" onClick={editingInsightId ? saveInsight : createInsight}>{editingInsightId ? t("discovery.learn_update_insight") : t("discovery.learn_add_insight")}</button>
                     </div>
                   </div>
 
@@ -1918,7 +2447,7 @@ export default function DiscoveryPage() {
               <StageSection title={t("discovery.group_explore")} subtitle={t("discovery.group_explore_subtitle")}>
                 <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
                   <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>SOLUTION IDEAS</div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.solutions_eyebrow")}</div>
                     <DataList items={solutionItems} emptyMessage="No solution ideas registered yet." onEdit={startEditSolution} onDelete={deleteSolution} />
                   </div>
                   <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
@@ -1935,11 +2464,11 @@ export default function DiscoveryPage() {
                     <button className="btn-save" onClick={editingSolutionId ? saveSolution : createSolution}>{editingSolutionId ? "UPDATE SOLUTION IDEA" : "ADD SOLUTION IDEA"}</button>
                   </div>
                   <LinkedModuleCard
-                    title="VALUE PROPOSITION CANVAS"
+                    title={t("discovery.vpc_eyebrow")}
                     description={t("discovery.discover_vpc_hint")}
-                    countLabel="Related canvases"
+                    countLabel={t("discovery.vpc_linked")}
                     countValue={String(vpcCanvases.length)}
-                    actionLabel="OPEN VPC"
+                    actionLabel={t("discovery.vpc_btn_open")}
                     onClick={()=>navigate("/modules/vpc")}
                   />
                 </div>
@@ -1949,13 +2478,13 @@ export default function DiscoveryPage() {
             {activeDiscoverSection==="validate" && (
               <StageSection title={t("discovery.group_validate")} subtitle={t("discovery.group_validate_subtitle")}>
                 <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:12, marginBottom:12 }}>
-                  <MiniSummaryCard title="ASSUMPTIONS" value={String(assumptionItems.length)} />
-                  <MiniSummaryCard title="EXPERIMENTS" value={String(experimentItems.length)} />
-                  <MiniSummaryCard title="SUCCESS METRICS" value={String(metricItems.length)} />
+                  <MiniSummaryCard title={t("discovery.tab_assumptions")} value={String(assumptionItems.length)} />
+                  <MiniSummaryCard title={t("discovery.tab_experiments")} value={String(experimentItems.length)} />
+                  <MiniSummaryCard title={t("discovery.tab_metrics")} value={String(metricItems.length)} />
                 </div>
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
                   <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>ASSUMPTIONS</div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.tab_assumptions")}</div>
                     <DataList items={assumptionItems} emptyMessage="No assumptions defined yet." onEdit={startEditAssumption} onDelete={deleteAssumption} />
                     <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
                       <TextAreaField label="HYPOTHESIS" value={assumptionForm.hypothesis} onChange={v=>setAssumptionForm(p=>({ ...p, hypothesis:v }))} />
@@ -1970,7 +2499,7 @@ export default function DiscoveryPage() {
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>EXPERIMENTS</div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.tab_experiments")}</div>
                     <DataList items={experimentItems} emptyMessage="No experiments planned yet." onEdit={startEditExperiment} onDelete={deleteExperiment} />
                     <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
                       <Fld lbl="METHOD"><select className="mod-select" value={experimentForm.method} onChange={e=>setExperimentForm(p=>({ ...p, method:e.target.value }))}><option value="interview">INTERVIEW</option><option value="prototype">PROTOTYPE</option><option value="pilot">PILOT</option><option value="ab_test">A/B TEST</option><option value="data_analysis">DATA ANALYSIS</option></select></Fld>
@@ -1986,7 +2515,7 @@ export default function DiscoveryPage() {
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>SUCCESS METRICS</div>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.metrics_eyebrow")}</div>
                     <DataList items={metricItems} emptyMessage="No success metrics defined yet." onEdit={startEditMetric} onDelete={deleteMetric} />
                     <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
                       <TextAreaField label="METRIC" value={metricForm.metric} onChange={v=>setMetricForm(p=>({ ...p, metric:v }))} minHeight={44} />
@@ -2124,13 +2653,13 @@ export default function DiscoveryPage() {
             </div>
           </div>
           <div style={{ display:"flex", gap:8 }}>
-            <button className="btn-cancel" onClick={()=>navigate("/modules/discovery")}>{t("discovery.back_to_journey_button")}</button>
+            <button className="btn-cancel" onClick={()=>navigate("/modules/discovery")}>{t("discovery.back_button")}</button>
           </div>
         </div>
 
         <div style={{ display:"flex", gap:0, marginBottom:20, borderBottom:"1px solid rgba(0,212,255,0.12)" }}>
-          <button style={tabBtnStyle(mainTab==="opportunity")} onClick={()=>setMainTab("opportunity")}>◎ OPPORTUNITY</button>
-          <button style={tabBtnStyle(mainTab==="journey")} onClick={()=>setMainTab("journey")}>◈ JOURNEY</button>
+          <button style={tabBtnStyle(mainTab==="opportunity")} onClick={()=>setMainTab("opportunity")}>◎ {t("discovery.tab_opportunity")}</button>
+          <button style={tabBtnStyle(mainTab==="journey")} onClick={()=>setMainTab("journey")}>◈ {t("discovery.tab_journey")}</button>
         </div>
 
         {mainTab==="opportunity" && (
@@ -2221,32 +2750,19 @@ export default function DiscoveryPage() {
               </div>
             )}
 
-            {hintOpen ? (
-              <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:16, padding:"10px 14px", borderRadius:3, background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)" }}>
-                <span style={{ fontSize:14, color:"rgba(0,212,255,0.6)", flexShrink:0 }}>ℹ</span>
-                <span style={{ flex:1, fontSize:11, color:"#7899b0", lineHeight:1.6 }}>{t(`discovery.tab_hint_${viewStage}`,{defaultValue:""})}</span>
-                {!phaseSkips[viewStage] && (
-                  <button
-                    onClick={()=>{ setSkipModal({ phase:viewStage, mode:"skip" }); setSkipReason(""); }}
-                    title="Mark this phase as not required for this opportunity"
-                    style={{ background:"transparent", border:"1px solid rgba(120,153,176,0.4)", color:"#7899b0", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, padding:"4px 12px", cursor:"pointer", borderRadius:2, display:"flex", alignItems:"center", gap:5, flexShrink:0 }}
-                  >
-                    <span style={{ fontSize:11, lineHeight:1 }}>⊘</span> {t("discovery.phase_skip_btn_not_required")}
-                  </button>
-                )}
-                <button onClick={handleHintDismiss} style={{ background:"rgba(0,212,255,0.08)", border:"1px solid rgba(0,212,255,0.3)", borderRadius:2, color:"rgba(0,212,255,0.7)", fontFamily:"var(--font-mono,monospace)", fontSize:8, letterSpacing:2, padding:"3px 8px", cursor:"pointer", flexShrink:0 }}>{t("discovery.tab_hint_dismiss")}</button>
-              </div>
-            ) : !phaseSkips[viewStage] && (
-              <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:8 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:16, padding:"10px 14px", borderRadius:3, background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)" }}>
+              <span style={{ fontSize:14, color:"rgba(0,212,255,0.6)", flexShrink:0 }}>ℹ</span>
+              <span style={{ flex:1, fontSize:11, color:"#7899b0", lineHeight:1.6 }}>{t(`discovery.tab_hint_${viewStage}`,{defaultValue:""})}</span>
+              {!phaseSkips[viewStage] && (
                 <button
                   onClick={()=>{ setSkipModal({ phase:viewStage, mode:"skip" }); setSkipReason(""); }}
                   title="Mark this phase as not required for this opportunity"
-                    style={{ background:"transparent", border:"1px solid rgba(120,153,176,0.4)", color:"#7899b0", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, padding:"4px 12px", cursor:"pointer", borderRadius:2, display:"flex", alignItems:"center", gap:5 }}
-                  >
-                    <span style={{ fontSize:11, lineHeight:1 }}>⊘</span> {t("discovery.phase_skip_btn_not_required")}
+                  style={{ background:"transparent", border:"1px solid rgba(120,153,176,0.4)", color:"#7899b0", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, padding:"4px 12px", cursor:"pointer", borderRadius:2, display:"flex", alignItems:"center", gap:5, flexShrink:0 }}
+                >
+                  <span style={{ fontSize:11, lineHeight:1 }}>⊘</span> {t("discovery.phase_skip_btn_not_required")}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
             <div style={{ minHeight:300 }}>
               {renderStageContent()}
             </div>
