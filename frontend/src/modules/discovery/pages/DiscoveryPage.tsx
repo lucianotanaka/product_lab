@@ -1770,23 +1770,6 @@ export default function DiscoveryPage() {
     }catch{ setError(t("discovery.err_save")); }
   };
 
-  const startEditResearch = (item:DiscoveryItem)=>{
-    setEditingResearchId(item.id);
-    setActiveResearchId(item.id);
-    setShowResearchForm(true);
-    setResearchForm({
-      research_type: (item as unknown as { research_type?:string }).research_type || "interview",
-      template_id: (item as unknown as { template_id?:string }).template_id || "",
-      participants: (item as unknown as { participants?:string }).participants || "",
-      objective: (item as unknown as { objective?:string }).objective || "",
-      findings: (item as unknown as { findings?:string }).findings || item.description || "",
-      evidence: (item as unknown as { evidence?:string }).evidence || "",
-      summary: item.summary || "",
-      reliability: (item as unknown as { reliability?:string }).reliability || "medium",
-      session_status: item.status || "planned",
-    });
-  };
-
   const saveResearch = async()=>{
     const targetResearchId = editingResearchId || viewingResearchId;
     if(!targetResearchId) return;
@@ -1818,19 +1801,6 @@ export default function DiscoveryPage() {
       await reloadDiscoverData();
       if(selectedOpp) await loadStageCounts(selectedOpp.id);
     }catch{ setError(t("discovery.err_save")); }
-  };
-
-  const startEditInsight = (item:DiscoveryItem)=>{
-    setEditingInsightId(item.id);
-    setShowInsightForm(true);
-    setInsightForm({
-      insight: item.insight || item.title || "",
-      affected_audience: (item as unknown as { affected_audience?:string }).affected_audience || "",
-      impact: (item as unknown as { impact?:string }).impact || "medium",
-      observed_frequency: (item as unknown as { observed_frequency?:string }).observed_frequency || "",
-      confidence: (item as unknown as { confidence?:string }).confidence || "medium",
-      product_implication: (item as unknown as { product_implication?:string }).product_implication || item.description || "",
-    });
   };
 
   const saveInsight = async()=>{
@@ -3198,8 +3168,8 @@ export default function DiscoveryPage() {
                         ? t(`discovery.source_type_${o.source_type}`, { defaultValue:o.source_type.replace(/_/g," ").toUpperCase() })
                         : (o.origin ? t(`discovery.origin_${o.origin}`, { defaultValue:o.origin }) : "—")}
                     </td>
-                    <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(getDisplayedJourneyStage(o))}44`, color:statusColor(getDisplayedJourneyStage(o)), background:`${statusColor(getDisplayedJourneyStage(o))}0d` }}>{formatStageLabel(t, JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(o)])}</span></td>
-                    <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(o.lifecycle_status || "active")}44`, color:statusColor(o.lifecycle_status || "active"), background:`${statusColor(o.lifecycle_status || "active")}0d` }}>{(o.lifecycle_status || "active").replace(/_/g," ").toUpperCase()}</span></td>
+                    <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(getDisplayedJourneyStage(o) ?? "discover")}44`, color:statusColor(getDisplayedJourneyStage(o) ?? "discover"), background:`${statusColor(getDisplayedJourneyStage(o) ?? "discover")}0d` }}>{formatStageLabel(t, JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(o)])}</span></td>
+                    <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(o.lifecycle_status ?? "active")}44`, color:statusColor(o.lifecycle_status ?? "active"), background:`${statusColor(o.lifecycle_status ?? "active")}0d` }}>{(o.lifecycle_status ?? "active").replace(/_/g," ").toUpperCase()}</span></td>
                     <td style={{ textAlign:"center", color:isActive?"#e0eaff":"#7899b0", fontSize:12, fontWeight:700 }}>{o.priority}</td>
                     <td style={{ textAlign:"center", fontSize:9, color:"#7899b0", wordBreak:"break-word" }}>{o.latest_assessment?.recommendation ? o.latest_assessment.recommendation.replace(/_/g," ").toUpperCase() : t("discovery.readiness_not_assessed")}</td>
                   </tr>;
