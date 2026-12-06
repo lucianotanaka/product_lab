@@ -174,7 +174,7 @@ function ItemNavigator({
     </div>
   );
 }
-function normalizeTemplateSection(section?:string) {
+function normalizeTemplateSection(section?:string | null) {
   if (section === "before" || section === "after") return section;
   return "during";
 }
