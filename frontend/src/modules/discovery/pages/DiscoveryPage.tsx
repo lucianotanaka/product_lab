@@ -1104,6 +1104,8 @@ export default function DiscoveryPage() {
   const [editingResearchId, setEditingResearchId] = useState<string|null>(null);
   const [editingInsightId, setEditingInsightId] = useState<string|null>(null);
   const [editingSolutionId, setEditingSolutionId] = useState<string|null>(null);
+  const [viewingSolutionId, setViewingSolutionId] = useState<string|null>(null);
+  const [solutionNavIndex, setSolutionNavIndex] = useState(0);
   const [editingAssumptionId, setEditingAssumptionId] = useState<string|null>(null);
   const [editingExperimentId, setEditingExperimentId] = useState<string|null>(null);
   const [editingMetricId, setEditingMetricId] = useState<string|null>(null);
@@ -1137,6 +1139,8 @@ export default function DiscoveryPage() {
   const [showResearchInfo, setShowResearchInfo] = useState(false);
   const [showInsightForm, setShowInsightForm] = useState(false);
   const [showInsightInfo, setShowInsightInfo] = useState(false);
+  const [showSolutionForm, setShowSolutionForm] = useState(false);
+  const [showSolutionInfo, setShowSolutionInfo] = useState(false);
   const [viewingResearchId, setViewingResearchId] = useState<string|null>(null);
   const [viewingInsightId, setViewingInsightId] = useState<string|null>(null);
   const [researchNavIndex, setResearchNavIndex] = useState(0);
@@ -1165,10 +1169,14 @@ export default function DiscoveryPage() {
     setShowResearchInfo(false);
     setShowInsightForm(false);
     setShowInsightInfo(false);
+    setShowSolutionForm(false);
+    setShowSolutionInfo(false);
     setViewingResearchId(null);
     setViewingInsightId(null);
+    setViewingSolutionId(null);
     setResearchNavIndex(0);
     setInsightNavIndex(0);
+    setSolutionNavIndex(0);
   },[selectedOpp?.id]);
 
   const currentStage = getDisplayedJourneyStage(selectedOpp);
@@ -2159,9 +2167,30 @@ export default function DiscoveryPage() {
   const researchItemsForActiveInsight = insightActiveId
     ? researchItems.filter(item => item.id === ((activeInsightItem as unknown as { research_id?:string|null } | null)?.research_id || ""))
     : researchItems;
+  const solutionActiveId = viewingSolutionId || editingSolutionId;
+  const activeSolutionItem = solutionActiveId
+    ? solutionItems.find(item => item.id === solutionActiveId) ?? null
+    : null;
+  const activeSolutionIndex = solutionActiveId ? solutionItems.findIndex(item => item.id === solutionActiveId) : -1;
+  const safeSolutionNavIndex = solutionItems.length ? Math.min(solutionNavIndex, solutionItems.length - 1) : 0;
+  const solutionPaginationLabel = solutionItems.length ? `${safeSolutionNavIndex + 1}/${solutionItems.length}` : undefined;
+  const hasSolutionPrev = solutionActiveId && activeSolutionIndex >= 0 ? activeSolutionIndex > 0 : safeSolutionNavIndex > 0;
+  const hasSolutionNext = solutionActiveId && activeSolutionIndex >= 0 ? activeSolutionIndex < solutionItems.length - 1 : solutionItems.length > 0 && safeSolutionNavIndex < solutionItems.length - 1;
+  const loadedSolutionForm = activeSolutionItem ? {
+    idea: activeSolutionItem.idea || activeSolutionItem.title || "",
+    description: activeSolutionItem.description || "",
+    related_problem: (activeSolutionItem as unknown as { related_problem?:string }).related_problem || "",
+    expected_benefit: (activeSolutionItem as unknown as { expected_benefit?:string }).expected_benefit || "",
+    estimated_complexity: (activeSolutionItem as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
+    risks: (activeSolutionItem as unknown as { risks?:string }).risks || "",
+    dependencies: (activeSolutionItem as unknown as { dependencies?:string }).dependencies || "",
+    status: activeSolutionItem.status || "idea",
+  } : EMPTY_SOLUTION_FORM;
+  const solutionDirty = !!viewingSolutionId && JSON.stringify(solutionForm) !== JSON.stringify(loadedSolutionForm);
 
   const researchInfoText = t("discovery.learn_research_info_body");
   const insightInfoText = t("discovery.learn_insight_info_body");
+  const solutionInfoText = t("discovery.explore_solution_info_body");
 
   const renderStageContent = () => {
     if (!selectedOpp) return null;
@@ -2780,22 +2809,180 @@ export default function DiscoveryPage() {
               <StageSection title={t("discovery.group_explore")} subtitle={t("discovery.group_explore_subtitle")}>
                 <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
                   <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.solutions_eyebrow")}</div>
-                    <DataList items={solutionItems} emptyMessage="No solution ideas registered yet." onEdit={startEditSolution} onDelete={deleteSolution} />
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.solutions_eyebrow")}</div>
+                        <button
+                          type="button"
+                          onClick={()=>setShowSolutionInfo(v=>!v)}
+                          title={t("discovery.explore_solution_info_title", { defaultValue:"Solution ideas info" })}
+                          style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
+                        >i</button>
+                      </div>
+                      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                        {solutionItems.length > 1 && (
+                          <ItemNavigator
+                            currentIndex={solutionActiveId && activeSolutionIndex >= 0 ? activeSolutionIndex : safeSolutionNavIndex}
+                            total={solutionItems.length}
+                            canPrev={hasSolutionPrev}
+                            canNext={hasSolutionNext}
+                            prevLabel={t("backlog.btn_prev")}
+                            nextLabel={t("backlog.btn_next")}
+                            onPrev={()=>{
+                              if (solutionActiveId && activeSolutionIndex > 0) {
+                                const target = solutionItems[activeSolutionIndex - 1];
+                                if (!target) return;
+                                setViewingSolutionId(target.id);
+                                setEditingSolutionId(null);
+                                setSolutionNavIndex(activeSolutionIndex - 1);
+                                setSolutionForm({
+                                  idea: target.idea || target.title || "",
+                                  description: target.description || "",
+                                  related_problem: (target as unknown as { related_problem?:string }).related_problem || "",
+                                  expected_benefit: (target as unknown as { expected_benefit?:string }).expected_benefit || "",
+                                  estimated_complexity: (target as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
+                                  risks: (target as unknown as { risks?:string }).risks || "",
+                                  dependencies: (target as unknown as { dependencies?:string }).dependencies || "",
+                                  status: target.status || "idea",
+                                });
+                                return;
+                              }
+                              if (!hasSolutionPrev) return;
+                              setSolutionNavIndex(index => Math.max(0, index - 1));
+                            }}
+                            onNext={()=>{
+                              if (solutionActiveId && activeSolutionIndex >= 0 && activeSolutionIndex < solutionItems.length - 1) {
+                                const target = solutionItems[activeSolutionIndex + 1];
+                                if (!target) return;
+                                setViewingSolutionId(target.id);
+                                setEditingSolutionId(null);
+                                setSolutionNavIndex(activeSolutionIndex + 1);
+                                setSolutionForm({
+                                  idea: target.idea || target.title || "",
+                                  description: target.description || "",
+                                  related_problem: (target as unknown as { related_problem?:string }).related_problem || "",
+                                  expected_benefit: (target as unknown as { expected_benefit?:string }).expected_benefit || "",
+                                  estimated_complexity: (target as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
+                                  risks: (target as unknown as { risks?:string }).risks || "",
+                                  dependencies: (target as unknown as { dependencies?:string }).dependencies || "",
+                                  status: target.status || "idea",
+                                });
+                                return;
+                              }
+                              if (!hasSolutionNext) return;
+                              setSolutionNavIndex(index => Math.min(solutionItems.length - 1, index + 1));
+                            }}
+                          />
+                        )}
+                        {(editingSolutionId || viewingSolutionId || showSolutionForm) && (
+                          <button
+                            className="btn-icon"
+                            style={{ fontSize:8, padding:"3px 8px" }}
+                            onClick={()=>{
+                              setEditingSolutionId(null);
+                              setViewingSolutionId(null);
+                              setShowSolutionForm(false);
+                              setSolutionForm(EMPTY_SOLUTION_FORM);
+                            }}
+                          >
+                            {t("discovery.btn_close")}
+                          </button>
+                        )}
+                        {!viewingSolutionId && !editingSolutionId && !showSolutionForm && (
+                          <button
+                            className="btn-icon"
+                            style={{ fontSize:8, padding:"3px 8px" }}
+                            onClick={()=>{
+                              setEditingSolutionId(null);
+                              setViewingSolutionId(null);
+                              setSolutionForm(EMPTY_SOLUTION_FORM);
+                              setShowSolutionForm(true);
+                            }}
+                          >
+                            {t("discovery.understand_btn_add")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {showSolutionInfo && (
+                      <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
+                        <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{solutionInfoText}</pre>
+                        <div style={{ marginTop:8, textAlign:"right" }}>
+                          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowSolutionInfo(false)}>{t("discovery.btn_close")}</button>
+                        </div>
+                      </div>
+                    )}
+
+                    <DataList
+                      items={solutionItems.map(item => ({ ...item, status: undefined }))}
+                      emptyMessage={t("discovery.solutions_empty")}
+                      onView={(item)=>{
+                        if (editingSolutionId === item.id) return;
+                        const nextViewingId = viewingSolutionId === item.id ? null : item.id;
+                        setViewingSolutionId(nextViewingId);
+                        setEditingSolutionId(null);
+                        setShowSolutionForm(false);
+                        if (nextViewingId) {
+                          setSolutionForm({
+                            idea: item.idea || item.title || "",
+                            description: item.description || "",
+                            related_problem: (item as unknown as { related_problem?:string }).related_problem || "",
+                            expected_benefit: (item as unknown as { expected_benefit?:string }).expected_benefit || "",
+                            estimated_complexity: (item as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
+                            risks: (item as unknown as { risks?:string }).risks || "",
+                            dependencies: (item as unknown as { dependencies?:string }).dependencies || "",
+                            status: item.status || "idea",
+                          });
+                        } else {
+                          setSolutionForm(EMPTY_SOLUTION_FORM);
+                        }
+                      }}
+                      onDelete={deleteSolution}
+                      paginationLabel={solutionPaginationLabel}
+                      showOnlyActiveItem={!!solutionActiveId}
+                      maxVisibleItems={3}
+                    />
                   </div>
-                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-                    <TextAreaField label="IDEA" value={solutionForm.idea} onChange={v=>setSolutionForm(p=>({ ...p, idea:v }))} />
-                    <Fld lbl="ESTIMATED COMPLEXITY"><select className="mod-select" value={solutionForm.estimated_complexity} onChange={e=>setSolutionForm(p=>({ ...p, estimated_complexity:e.target.value }))}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></Fld>
-                    <TextAreaField label="DESCRIPTION" value={solutionForm.description} onChange={v=>setSolutionForm(p=>({ ...p, description:v }))} />
-                    <TextAreaField label="RELATED PROBLEM" value={solutionForm.related_problem} onChange={v=>setSolutionForm(p=>({ ...p, related_problem:v }))} />
-                    <TextAreaField label="EXPECTED BENEFIT" value={solutionForm.expected_benefit} onChange={v=>setSolutionForm(p=>({ ...p, expected_benefit:v }))} />
-                    <TextAreaField label="RISKS" value={solutionForm.risks} onChange={v=>setSolutionForm(p=>({ ...p, risks:v }))} />
-                    <TextAreaField label="DEPENDENCIES" value={solutionForm.dependencies} onChange={v=>setSolutionForm(p=>({ ...p, dependencies:v }))} />
-                    <Fld lbl="STATUS"><select className="mod-select" value={solutionForm.status} onChange={e=>setSolutionForm(p=>({ ...p, status:e.target.value }))}><option value="idea">IDEA</option><option value="under_evaluation">UNDER EVALUATION</option><option value="selected">SELECTED</option><option value="discarded">DISCARDED</option></select></Fld>
-                  </div>
-                  <div style={{ display:"flex", justifyContent:"flex-end" }}>
-                    <button className="btn-save" onClick={editingSolutionId ? saveSolution : createSolution}>{editingSolutionId ? "UPDATE SOLUTION IDEA" : "ADD SOLUTION IDEA"}</button>
-                  </div>
+                  {(showSolutionForm || editingSolutionId || (solutionItems.length === 0 && !viewingSolutionId) || (viewingSolutionId && activeSolutionItem)) && (
+                    <>
+                      <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+                        <div style={{ display:"grid", gridTemplateColumns:"minmax(0, 1fr) 220px 220px", gap:12, alignItems:"start" }}>
+                          <Fld lbl={t("discovery.solution_field_idea")}><input className="mod-input" value={solutionForm.idea} onChange={e=>setSolutionForm(p=>({ ...p, idea:e.target.value }))} /></Fld>
+                          <Fld lbl={t("discovery.solution_field_complexity")}><select className="mod-select" value={solutionForm.estimated_complexity} onChange={e=>setSolutionForm(p=>({ ...p, estimated_complexity:e.target.value }))}><option value="low">{t("discovery.complexity_low")}</option><option value="medium">{t("discovery.complexity_medium")}</option><option value="high">{t("discovery.complexity_high")}</option></select></Fld>
+                          <Fld lbl={t("discovery.solution_field_status")}><select className="mod-select" value={solutionForm.status} onChange={e=>setSolutionForm(p=>({ ...p, status:e.target.value }))}><option value="idea">{t("discovery.solution_status_idea")}</option><option value="under_evaluation">{t("discovery.solution_status_under_evaluation")}</option><option value="selected">{t("discovery.solution_status_selected")}</option><option value="discarded">{t("discovery.solution_status_discarded")}</option></select></Fld>
+                        </div>
+
+                        <TextAreaField label={t("discovery.solution_field_description")} value={solutionForm.description} onChange={v=>setSolutionForm(p=>({ ...p, description:v }))} minHeight={88} />
+
+                        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                          <TextAreaField label={t("discovery.solution_field_problem")} value={solutionForm.related_problem} onChange={v=>setSolutionForm(p=>({ ...p, related_problem:v }))} minHeight={72} />
+                          <TextAreaField label={t("discovery.solution_field_benefit")} value={solutionForm.expected_benefit} onChange={v=>setSolutionForm(p=>({ ...p, expected_benefit:v }))} minHeight={72} />
+                        </div>
+
+                        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                          <TextAreaField label={t("discovery.solution_field_risks")} value={solutionForm.risks} onChange={v=>setSolutionForm(p=>({ ...p, risks:v }))} minHeight={72} />
+                          <TextAreaField label={t("discovery.solution_field_dependencies")} value={solutionForm.dependencies} onChange={v=>setSolutionForm(p=>({ ...p, dependencies:v }))} minHeight={72} />
+                        </div>
+                      </div>
+                      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+                        <div style={{ fontSize:10, color:"#556677" }}>
+                          {t("discovery.explore_form_hint", { defaultValue:"Defina a ideia, conecte ao problema e registre sinais iniciais de viabilidade." })}
+                        </div>
+                        <button
+                          className="btn-save"
+                          onClick={solutionActiveId && !editingSolutionId ? saveSolution : (editingSolutionId ? saveSolution : createSolution)}
+                          disabled={solutionActiveId && !editingSolutionId ? !solutionDirty : false}
+                        >
+                          {solutionActiveId && !editingSolutionId
+                            ? t("discovery.btn_save")
+                            : (editingSolutionId
+                              ? t("discovery.solution_btn_update", { defaultValue:"ATUALIZAR IDEIA DE SOLUÇÃO" })
+                              : t("discovery.solution_btn_add", { defaultValue:"ADICIONAR IDEIA DE SOLUÇÃO" }))}
+                        </button>
+                      </div>
+                    </>
+                  )}
                   <LinkedModuleCard
                     title={t("discovery.vpc_eyebrow")}
                     description={t("discovery.discover_vpc_hint")}
@@ -2818,54 +3005,54 @@ export default function DiscoveryPage() {
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
                   <div>
                     <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.tab_assumptions")}</div>
-                    <DataList items={assumptionItems} emptyMessage="No assumptions defined yet." onEdit={startEditAssumption} onDelete={deleteAssumption} />
+                    <DataList items={assumptionItems} emptyMessage={t("discovery.assumptions_empty")} onEdit={startEditAssumption} onDelete={deleteAssumption} />
                     <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
-                      <TextAreaField label="HYPOTHESIS" value={assumptionForm.hypothesis} onChange={v=>setAssumptionForm(p=>({ ...p, hypothesis:v }))} />
-                      <Fld lbl="ASSUMPTION TYPE"><select className="mod-select" value={assumptionForm.assumption_type} onChange={e=>setAssumptionForm(p=>({ ...p, assumption_type:e.target.value }))}><option value="business">BUSINESS</option><option value="user">USER</option><option value="technical">TECHNICAL</option><option value="market">MARKET</option></select></Fld>
-                      <Fld lbl="IMPACT"><select className="mod-select" value={assumptionForm.impact} onChange={e=>setAssumptionForm(p=>({ ...p, impact:e.target.value }))}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></Fld>
-                      <Fld lbl="UNCERTAINTY"><select className="mod-select" value={assumptionForm.uncertainty_level} onChange={e=>setAssumptionForm(p=>({ ...p, uncertainty_level:e.target.value }))}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></Fld>
-                      <TextAreaField label="EXISTING EVIDENCE" value={assumptionForm.existing_evidence} onChange={v=>setAssumptionForm(p=>({ ...p, existing_evidence:v }))} />
-                      <TextAreaField label="VALIDATION METHOD" value={assumptionForm.validation_method} onChange={v=>setAssumptionForm(p=>({ ...p, validation_method:v }))} />
+                      <TextAreaField label={t("discovery.assumption_field_hypothesis")} value={assumptionForm.hypothesis} onChange={v=>setAssumptionForm(p=>({ ...p, hypothesis:v }))} />
+                      <Fld lbl={t("discovery.assumption_field_type")}><select className="mod-select" value={assumptionForm.assumption_type} onChange={e=>setAssumptionForm(p=>({ ...p, assumption_type:e.target.value }))}><option value="business">{t("discovery.assumption_type_desirability", { defaultValue:"NEGÓCIO" })}</option><option value="user">{t("discovery.assumption_type_value", { defaultValue:"USUÁRIO" })}</option><option value="technical">{t("discovery.assumption_type_technology", { defaultValue:"TÉCNICO" })}</option><option value="market">{t("discovery.assumption_type_process", { defaultValue:"MERCADO" })}</option></select></Fld>
+                      <Fld lbl={t("discovery.assumption_field_impact")}><select className="mod-select" value={assumptionForm.impact} onChange={e=>setAssumptionForm(p=>({ ...p, impact:e.target.value }))}><option value="low">{t("discovery.impact_low")}</option><option value="medium">{t("discovery.impact_medium")}</option><option value="high">{t("discovery.impact_high")}</option></select></Fld>
+                      <Fld lbl={t("discovery.assumption_field_uncertainty")}><select className="mod-select" value={assumptionForm.uncertainty_level} onChange={e=>setAssumptionForm(p=>({ ...p, uncertainty_level:e.target.value }))}><option value="low">{t("discovery.uncertainty_low")}</option><option value="medium">{t("discovery.uncertainty_medium")}</option><option value="high">{t("discovery.uncertainty_high")}</option></select></Fld>
+                      <TextAreaField label={t("discovery.assumption_field_evidence")} value={assumptionForm.existing_evidence} onChange={v=>setAssumptionForm(p=>({ ...p, existing_evidence:v }))} />
+                      <TextAreaField label={t("discovery.assumption_field_validation")} value={assumptionForm.validation_method} onChange={v=>setAssumptionForm(p=>({ ...p, validation_method:v }))} />
                     </div>
                     <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-                      <button className="btn-save" onClick={editingAssumptionId ? saveAssumption : createAssumption}>{editingAssumptionId ? "UPDATE ASSUMPTION" : "ADD ASSUMPTION"}</button>
+                      <button className="btn-save" onClick={editingAssumptionId ? saveAssumption : createAssumption}>{editingAssumptionId ? t("discovery.assumption_btn_update", { defaultValue:"ATUALIZAR HIPÓTESE" }) : t("discovery.assumption_btn_add", { defaultValue:"ADICIONAR HIPÓTESE" })}</button>
                     </div>
                   </div>
                   <div>
                     <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.tab_experiments")}</div>
-                    <DataList items={experimentItems} emptyMessage="No experiments planned yet." onEdit={startEditExperiment} onDelete={deleteExperiment} />
+                    <DataList items={experimentItems} emptyMessage={t("discovery.experiments_empty")} onEdit={startEditExperiment} onDelete={deleteExperiment} />
                     <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
-                      <Fld lbl="METHOD"><select className="mod-select" value={experimentForm.method} onChange={e=>setExperimentForm(p=>({ ...p, method:e.target.value }))}><option value="interview">INTERVIEW</option><option value="prototype">PROTOTYPE</option><option value="pilot">PILOT</option><option value="ab_test">A/B TEST</option><option value="data_analysis">DATA ANALYSIS</option></select></Fld>
-                      <TextAreaField label="PARTICIPANTS" value={experimentForm.participants} onChange={v=>setExperimentForm(p=>({ ...p, participants:v }))} minHeight={44} />
-                      <TextAreaField label="SUCCESS CRITERIA" value={experimentForm.success_criteria} onChange={v=>setExperimentForm(p=>({ ...p, success_criteria:v }))} />
-                      <TextAreaField label="RESULT" value={experimentForm.result} onChange={v=>setExperimentForm(p=>({ ...p, result:v }))} />
-                      <TextAreaField label="EVIDENCE" value={experimentForm.evidence} onChange={v=>setExperimentForm(p=>({ ...p, evidence:v }))} />
-                      <TextAreaField label="CONCLUSION" value={experimentForm.conclusion} onChange={v=>setExperimentForm(p=>({ ...p, conclusion:v }))} />
-                      <TextAreaField label="NEXT ACTION" value={experimentForm.next_action} onChange={v=>setExperimentForm(p=>({ ...p, next_action:v }))} />
+                      <Fld lbl={t("discovery.experiment_field_method")}><select className="mod-select" value={experimentForm.method} onChange={e=>setExperimentForm(p=>({ ...p, method:e.target.value }))}><option value="interview">{t("discovery.experiment_method_interview")}</option><option value="prototype">{t("discovery.experiment_method_prototype")}</option><option value="pilot">{t("discovery.experiment_method_pilot")}</option><option value="ab_test">{t("discovery.experiment_method_ab_test")}</option><option value="data_analysis">{t("discovery.experiment_method_data_analysis")}</option></select></Fld>
+                      <TextAreaField label={t("discovery.experiment_field_participants")} value={experimentForm.participants} onChange={v=>setExperimentForm(p=>({ ...p, participants:v }))} minHeight={44} />
+                      <TextAreaField label={t("discovery.experiment_field_criteria")} value={experimentForm.success_criteria} onChange={v=>setExperimentForm(p=>({ ...p, success_criteria:v }))} />
+                      <TextAreaField label={t("discovery.experiment_field_result")} value={experimentForm.result} onChange={v=>setExperimentForm(p=>({ ...p, result:v }))} />
+                      <TextAreaField label={t("discovery.experiment_field_evidence")} value={experimentForm.evidence} onChange={v=>setExperimentForm(p=>({ ...p, evidence:v }))} />
+                      <TextAreaField label={t("discovery.experiment_field_conclusion")} value={experimentForm.conclusion} onChange={v=>setExperimentForm(p=>({ ...p, conclusion:v }))} />
+                      <TextAreaField label={t("discovery.experiment_field_next")} value={experimentForm.next_action} onChange={v=>setExperimentForm(p=>({ ...p, next_action:v }))} />
                     </div>
                     <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-                      <button className="btn-save" onClick={editingExperimentId ? saveExperiment : createExperiment}>{editingExperimentId ? "UPDATE EXPERIMENT" : "ADD EXPERIMENT"}</button>
+                      <button className="btn-save" onClick={editingExperimentId ? saveExperiment : createExperiment}>{editingExperimentId ? t("discovery.experiment_btn_update", { defaultValue:"ATUALIZAR EXPERIMENTO" }) : t("discovery.experiment_btn_add", { defaultValue:"ADICIONAR EXPERIMENTO" })}</button>
                     </div>
                   </div>
                   <div>
                     <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.metrics_eyebrow")}</div>
-                    <DataList items={metricItems} emptyMessage="No success metrics defined yet." onEdit={startEditMetric} onDelete={deleteMetric} />
+                    <DataList items={metricItems} emptyMessage={t("discovery.metrics_empty")} onEdit={startEditMetric} onDelete={deleteMetric} />
                     <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
-                      <TextAreaField label="METRIC" value={metricForm.metric} onChange={v=>setMetricForm(p=>({ ...p, metric:v }))} minHeight={44} />
-                      <Fld lbl="METRIC TYPE"><select className="mod-select" value={metricForm.metric_type} onChange={e=>setMetricForm(p=>({ ...p, metric_type:e.target.value }))}><option value="outcome">OUTCOME</option><option value="output">OUTPUT</option><option value="guardrail">GUARDRAIL</option></select></Fld>
-                      <TextAreaField label="BASELINE" value={metricForm.baseline} onChange={v=>setMetricForm(p=>({ ...p, baseline:v }))} minHeight={44} />
-                      <TextAreaField label="TARGET" value={metricForm.target} onChange={v=>setMetricForm(p=>({ ...p, target:v }))} minHeight={44} />
-                      <TextAreaField label="DATA SOURCE" value={metricForm.data_source} onChange={v=>setMetricForm(p=>({ ...p, data_source:v }))} minHeight={44} />
-                      <TextAreaField label="MEASUREMENT FREQUENCY" value={metricForm.measurement_frequency} onChange={v=>setMetricForm(p=>({ ...p, measurement_frequency:v }))} minHeight={44} />
-                      <TextAreaField label="RESPONSIBLE" value={metricForm.responsible} onChange={v=>setMetricForm(p=>({ ...p, responsible:v }))} minHeight={44} />
+                      <TextAreaField label={t("discovery.metric_field_metric")} value={metricForm.metric} onChange={v=>setMetricForm(p=>({ ...p, metric:v }))} minHeight={44} />
+                      <Fld lbl={t("discovery.metric_field_type")}><select className="mod-select" value={metricForm.metric_type} onChange={e=>setMetricForm(p=>({ ...p, metric_type:e.target.value }))}><option value="outcome">{t("discovery.metric_type_business_result", { defaultValue:"RESULTADO" })}</option><option value="output">{t("discovery.metric_type_efficiency", { defaultValue:"OUTPUT" })}</option><option value="guardrail">{t("discovery.metric_type_quality", { defaultValue:"GUARDRAIL" })}</option></select></Fld>
+                      <TextAreaField label={t("discovery.metric_field_baseline")} value={metricForm.baseline} onChange={v=>setMetricForm(p=>({ ...p, baseline:v }))} minHeight={44} />
+                      <TextAreaField label={t("discovery.metric_field_target")} value={metricForm.target} onChange={v=>setMetricForm(p=>({ ...p, target:v }))} minHeight={44} />
+                      <TextAreaField label={t("discovery.metric_field_source")} value={metricForm.data_source} onChange={v=>setMetricForm(p=>({ ...p, data_source:v }))} minHeight={44} />
+                      <TextAreaField label={t("discovery.metric_field_frequency")} value={metricForm.measurement_frequency} onChange={v=>setMetricForm(p=>({ ...p, measurement_frequency:v }))} minHeight={44} />
+                      <TextAreaField label={t("discovery.metric_field_responsible")} value={metricForm.responsible} onChange={v=>setMetricForm(p=>({ ...p, responsible:v }))} minHeight={44} />
                     </div>
                     <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-                      <button className="btn-save" onClick={editingMetricId ? saveMetric : createMetric}>{editingMetricId ? "UPDATE METRIC" : "ADD METRIC"}</button>
+                      <button className="btn-save" onClick={editingMetricId ? saveMetric : createMetric}>{editingMetricId ? t("discovery.metric_btn_update", { defaultValue:"ATUALIZAR MÉTRICA" }) : t("discovery.metric_btn_add", { defaultValue:"ADICIONAR MÉTRICA" })}</button>
                     </div>
                   </div>
                 </div>
                 <div style={{ fontSize:11, color:"#7899b0", borderTop:"1px solid rgba(0,212,255,0.08)", paddingTop:10 }}>
-                  Discovery readiness: {completedDiscoverBlocks}/4 blocks started.
+                  {t("discovery.discovery_readiness_progress", { defaultValue:"Prontidão de discovery: {{count}}/4 blocos iniciados.", count: completedDiscoverBlocks })}
                 </div>
               </StageSection>
             )}
@@ -3273,8 +3460,8 @@ export default function DiscoveryPage() {
               </div>
             </div>
             <div className="mod-modal__footer">
-              <button className="btn-cancel" onClick={()=>setOppModal(null)}>{t("discovery.btn_cancel")}</button>
-              <button className="btn-save" onClick={saveNewOpp} disabled={saving}>{saving?t("discovery.btn_saving"):t("discovery.btn_save")}</button>
+          <button className="btn-cancel" onClick={()=>setOppModal(null)}>{t("discovery.btn_cancel")}</button>
+          <button className="btn-save" onClick={saveNewOpp} disabled={saving}>{saving?t("discovery.btn_saving"):t("discovery.btn_save")}</button>
             </div>
           </div>
         </div>
