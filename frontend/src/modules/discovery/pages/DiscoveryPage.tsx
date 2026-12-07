@@ -41,7 +41,7 @@ const EMPTY_PROBLEM_FORM = { observed_problem:"", who_is_affected:"", current_im
 const EMPTY_JTBD_FORM = { description:"", job_type:"functional", priority:3, frequency:"", context:"", expected_result:"", impacted_area_id:"" };
 const EMPTY_RESEARCH_FORM = { research_type:"interview", template_id:"", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
 const EMPTY_SESSION_QUESTION_FORM = { question:"", section:"during", sort_order:"0", hint:"", save_to_template:false, is_required:false };
-const EMPTY_INSIGHT_FORM = { insight:"", affected_audience:"", impact:"medium", observed_frequency:"", confidence:"medium", product_implication:"" };
+const EMPTY_INSIGHT_FORM = { insight:"", research_id:"", affected_audience:"", impact:"medium", observed_frequency:"", confidence:"medium", product_implication:"" };
 const EMPTY_SOLUTION_FORM = { idea:"", description:"", related_problem:"", expected_benefit:"", estimated_complexity:"medium", risks:"", dependencies:"", status:"idea" };
 const EMPTY_ASSUMPTION_FORM = { hypothesis:"", assumption_type:"business", impact:"medium", uncertainty_level:"high", existing_evidence:"", validation_method:"", status:"unvalidated" };
 const EMPTY_EXPERIMENT_FORM = { method:"interview", assumption_id:"", participants:"", success_criteria:"", result:"", evidence:"", conclusion:"", next_action:"", status:"planned" };
@@ -1134,7 +1134,9 @@ export default function DiscoveryPage() {
     return savedSection === "learn" || savedSection === "explore" || savedSection === "validate" ? savedSection : "understand";
   });
   const [showResearchForm, setShowResearchForm] = useState(false);
+  const [showResearchInfo, setShowResearchInfo] = useState(false);
   const [showInsightForm, setShowInsightForm] = useState(false);
+  const [showInsightInfo, setShowInsightInfo] = useState(false);
   const [viewingResearchId, setViewingResearchId] = useState<string|null>(null);
   const [viewingInsightId, setViewingInsightId] = useState<string|null>(null);
   const [researchNavIndex, setResearchNavIndex] = useState(0);
@@ -1160,7 +1162,9 @@ export default function DiscoveryPage() {
 
   useEffect(()=>{
     setShowResearchForm(false);
+    setShowResearchInfo(false);
     setShowInsightForm(false);
+    setShowInsightInfo(false);
     setViewingResearchId(null);
     setViewingInsightId(null);
     setResearchNavIndex(0);
@@ -1634,6 +1638,7 @@ export default function DiscoveryPage() {
     try{
       await apiPost(`/discovery/opportunities/${selectedOpp.id}/insights`, {
         insight: insightForm.insight,
+        research_id: insightForm.research_id || null,
         affected_audience: insightForm.affected_audience || null,
         impact: insightForm.impact,
         observed_frequency: insightForm.observed_frequency || null,
@@ -1809,6 +1814,7 @@ export default function DiscoveryPage() {
     try{
       await apiPatch(`/discovery/insights/${targetInsightId}`, {
         insight: insightForm.insight,
+        research_id: insightForm.research_id || null,
         affected_audience: insightForm.affected_audience || null,
         impact: insightForm.impact,
         observed_frequency: insightForm.observed_frequency || null,
@@ -2139,6 +2145,7 @@ export default function DiscoveryPage() {
   const hasInsightNext = insightActiveId && activeInsightIndex >= 0 ? activeInsightIndex < insightItems.length - 1 : insightItems.length > 0 && safeInsightNavIndex < insightItems.length - 1;
   const loadedInsightForm = activeInsightItem ? {
     insight: activeInsightItem.insight || activeInsightItem.title || "",
+    research_id: (activeInsightItem as unknown as { research_id?:string|null }).research_id || "",
     affected_audience: (activeInsightItem as unknown as { affected_audience?:string }).affected_audience || "",
     impact: (activeInsightItem as unknown as { impact?:string }).impact || "medium",
     observed_frequency: (activeInsightItem as unknown as { observed_frequency?:string }).observed_frequency || "",
@@ -2146,6 +2153,15 @@ export default function DiscoveryPage() {
     product_implication: (activeInsightItem as unknown as { product_implication?:string }).product_implication || activeInsightItem.description || "",
   } : EMPTY_INSIGHT_FORM;
   const insightDirty = !!viewingInsightId && JSON.stringify(insightForm) !== JSON.stringify(loadedInsightForm);
+  const insightItemsForActiveResearch = researchPreviewActiveId
+    ? insightItems.filter(item => (item as unknown as { research_id?:string|null }).research_id === researchPreviewActiveId)
+    : insightItems;
+  const researchItemsForActiveInsight = insightActiveId
+    ? researchItems.filter(item => item.id === ((activeInsightItem as unknown as { research_id?:string|null } | null)?.research_id || ""))
+    : researchItems;
+
+  const researchInfoText = t("discovery.learn_research_info_body");
+  const insightInfoText = t("discovery.learn_insight_info_body");
 
   const renderStageContent = () => {
     if (!selectedOpp) return null;
@@ -2164,10 +2180,7 @@ export default function DiscoveryPage() {
             <MiniSummaryCard
               title={t("discovery.group_understand")}
               value={problemStatement || jtbdItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")}
-              subtitle={t("discovery.understand_summary_subtitle", {
-                jtbdCount: jtbdItems.length,
-                affectedAreasCount: (problemStatement?.affected_areas ?? []).length,
-              })}
+              subtitle={`${(problemStatement?.affected_areas ?? []).length} affected areas · ${jtbdItems.length} JTBD`}
               active={activeDiscoverSection==="understand"}
               clickable
               onClick={()=>setActiveDiscoverSection("understand")}
@@ -2241,7 +2254,15 @@ export default function DiscoveryPage() {
                   {/* ── RESEARCH ───────────────────────────────────────── */}
                   <div style={{ marginBottom:0 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
-                      <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.tab_research")}</div>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.tab_research")}</div>
+                        <button
+                          type="button"
+                          onClick={()=>setShowResearchInfo(v=>!v)}
+                          title="Research info"
+                          style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
+                        >i</button>
+                      </div>
                       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                         {researchItems.length > 1 && (
                           <ItemNavigator
@@ -2337,9 +2358,18 @@ export default function DiscoveryPage() {
                         )}
                       </div>
                     </div>
+                    {showResearchInfo && (
+                      <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
+                        <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{researchInfoText}</pre>
+                        <div style={{ marginTop:8, textAlign:"right" }}>
+                          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowResearchInfo(false)}>{t("discovery.btn_close")}</button>
+                        </div>
+                      </div>
+                    )}
+
                     <DataList
-                      items={researchItems}
-                      emptyMessage={t("discovery.learn_research_empty")}
+                      items={researchItemsForActiveInsight}
+                      emptyMessage={insightActiveId ? "No research mapped to the active insight." : t("discovery.learn_research_empty")}
                       onView={(item)=>{
                         if (editingResearchId === item.id) return;
                         const nextViewingId = viewingResearchId === item.id ? null : item.id;
@@ -2561,7 +2591,15 @@ export default function DiscoveryPage() {
                   {/* ── INSIGHTS ───────────────────────────────────────── */}
                   <div>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
-                      <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.tab_insights")}</div>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.tab_insights")}</div>
+                        <button
+                          type="button"
+                          onClick={()=>setShowInsightInfo(v=>!v)}
+                          title="Insights info"
+                          style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
+                        >i</button>
+                      </div>
                       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                         {insightItems.length > 1 && (
                           <ItemNavigator
@@ -2579,14 +2617,15 @@ export default function DiscoveryPage() {
                                 setEditingInsightId(null);
                                 setShowInsightForm(false);
                                 setInsightNavIndex(activeInsightIndex - 1);
-                                setInsightForm({
-                                  insight: target.insight || target.title || "",
-                                  affected_audience: (target as unknown as { affected_audience?:string }).affected_audience || "",
-                                  impact: (target as unknown as { impact?:string }).impact || "medium",
-                                  observed_frequency: (target as unknown as { observed_frequency?:string }).observed_frequency || "",
-                                  confidence: (target as unknown as { confidence?:string }).confidence || "medium",
-                                  product_implication: (target as unknown as { product_implication?:string }).product_implication || target.description || "",
-                                });
+                          setInsightForm({
+                            insight: target.insight || target.title || "",
+                            research_id: (target as unknown as { research_id?:string|null }).research_id || "",
+                            affected_audience: (target as unknown as { affected_audience?:string }).affected_audience || "",
+                            impact: (target as unknown as { impact?:string }).impact || "medium",
+                            observed_frequency: (target as unknown as { observed_frequency?:string }).observed_frequency || "",
+                            confidence: (target as unknown as { confidence?:string }).confidence || "medium",
+                            product_implication: (target as unknown as { product_implication?:string }).product_implication || target.description || "",
+                          });
                                 return;
                               }
                               if (!hasInsightPrev) return;
@@ -2602,6 +2641,7 @@ export default function DiscoveryPage() {
                                 setInsightNavIndex(activeInsightIndex + 1);
                                 setInsightForm({
                                   insight: target.insight || target.title || "",
+                                  research_id: (target as unknown as { research_id?:string|null }).research_id || "",
                                   affected_audience: (target as unknown as { affected_audience?:string }).affected_audience || "",
                                   impact: (target as unknown as { impact?:string }).impact || "medium",
                                   observed_frequency: (target as unknown as { observed_frequency?:string }).observed_frequency || "",
@@ -2642,9 +2682,18 @@ export default function DiscoveryPage() {
                         </button>
                       </div>
                     </div>
+                    {showInsightInfo && (
+                      <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
+                        <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{insightInfoText}</pre>
+                        <div style={{ marginTop:8, textAlign:"right" }}>
+                          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowInsightInfo(false)}>{t("discovery.btn_close")}</button>
+                        </div>
+                      </div>
+                    )}
+
                     <DataList
-                      items={insightItems}
-                      emptyMessage={t("discovery.learn_insights_empty")}
+                      items={insightItemsForActiveResearch}
+                      emptyMessage={researchPreviewActiveId ? "No insights mapped to the active research." : t("discovery.learn_insights_empty")}
                       onView={(item)=>{
                         if (editingInsightId === item.id) return;
                         const nextViewingId = viewingInsightId === item.id ? null : item.id;
@@ -2654,6 +2703,7 @@ export default function DiscoveryPage() {
                         if (nextViewingId) {
                           setInsightForm({
                             insight: item.insight || item.title || "",
+                            research_id: (item as unknown as { research_id?:string|null }).research_id || "",
                             affected_audience: (item as unknown as { affected_audience?:string }).affected_audience || "",
                             impact: (item as unknown as { impact?:string }).impact || "medium",
                             observed_frequency: (item as unknown as { observed_frequency?:string }).observed_frequency || "",
@@ -2675,6 +2725,16 @@ export default function DiscoveryPage() {
                       <>
                         <div style={{ marginTop:12 }}>
                           <TextAreaField label={t("discovery.learn_insight_label")} value={insightForm.insight} onChange={v=>setInsightForm(p=>({ ...p, insight:v }))} minHeight={80} />
+                          <Fld lbl="LINKED RESEARCH">
+                            <select className="mod-select" value={insightForm.research_id} onChange={e=>setInsightForm(p=>({ ...p, research_id:e.target.value }))}>
+                              <option value="">— NO LINKED RESEARCH —</option>
+                              {researchItems.map((researchItem, index)=>(
+                                <option key={researchItem.id} value={researchItem.id}>
+                                  {(researchItem.title || researchItem.name || researchItem.summary || `${t("discovery.tab_research")} ${index + 1}`).toString().slice(0, 80)}
+                                </option>
+                              ))}
+                            </select>
+                          </Fld>
                           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
                             <Fld lbl={t("discovery.learn_impact_label")}>
                               <select className="mod-select" value={insightForm.impact} onChange={e=>setInsightForm(p=>({ ...p, impact:e.target.value }))}>

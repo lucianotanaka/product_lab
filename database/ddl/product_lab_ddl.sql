@@ -476,7 +476,17 @@ CREATE TYPE public.roadmapitemstatus AS ENUM (
 CREATE TYPE public.roadmapitemtype AS ENUM (
 	'epic',
 	'feature',
-	'milestone');
+	'milestone',
+	'strategic_initiative',
+	'business_initiative',
+	'technical_initiative',
+	'enabling_initiative',
+	'improvement_initiative',
+	'compliance_initiative',
+	'research_initiative',
+	'operational_initiative',
+	'user_story',
+	'task');
 
 -- DROP TYPE public.solution_complexity;
 
@@ -4337,6 +4347,15 @@ CREATE TABLE public.roadmap_items (
 	sponsor_stakeholder_id int4 NULL,
 	primary_company_area_id int4 NULL,
 	executive_owner_role varchar(150) NULL,
+	ado_work_item_id varchar(50) NULL,
+	ado_work_item_type varchar(100) NULL,
+	ado_state varchar(120) NULL,
+	ado_url varchar(500) NULL,
+	ado_created_date timestamp NULL,
+	ado_changed_date timestamp NULL,
+	integration_connection_id varchar(36) NULL,
+	last_synced_at timestamp NULL,
+	raw_payload jsonb NULL,
 	CONSTRAINT roadmap_items_attention_flag_not_null NOT NULL attention_flag,
 	CONSTRAINT roadmap_items_created_at_not_null NOT NULL created_at,
 	CONSTRAINT roadmap_items_executive_status_not_null NOT NULL executive_status,
@@ -4345,14 +4364,18 @@ CREATE TABLE public.roadmap_items (
 	CONSTRAINT roadmap_items_product_id_not_null NOT NULL product_id,
 	CONSTRAINT roadmap_items_title_not_null NOT NULL title,
 	CONSTRAINT roadmap_items_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT fk_roadmap_items_integration_connection FOREIGN KEY (integration_connection_id) REFERENCES public.integration_connections(id) ON DELETE SET NULL,
 	CONSTRAINT fk_roadmap_items_owner_stakeholder FOREIGN KEY (owner_member_id) REFERENCES public.stakeholders(stakeholder_id),
 	CONSTRAINT fk_roadmap_items_primary_company_area FOREIGN KEY (primary_company_area_id) REFERENCES public.company_business_areas(id),
 	CONSTRAINT fk_roadmap_items_sponsor_stakeholder FOREIGN KEY (sponsor_stakeholder_id) REFERENCES public.stakeholders(stakeholder_id)
 );
+CREATE INDEX idx_roadmap_items_ado_work_item_id ON public.roadmap_items USING btree (ado_work_item_id);
+CREATE INDEX idx_roadmap_items_integration_connection_id ON public.roadmap_items USING btree (integration_connection_id);
 CREATE INDEX ix_roadmap_items_owner_stakeholder_id ON public.roadmap_items USING btree (owner_member_id);
 CREATE INDEX ix_roadmap_items_primary_company_area_id ON public.roadmap_items USING btree (primary_company_area_id);
 CREATE INDEX ix_roadmap_items_product_id ON public.roadmap_items USING btree (product_id);
 CREATE INDEX ix_roadmap_items_sponsor_stakeholder_id ON public.roadmap_items USING btree (sponsor_stakeholder_id);
+CREATE UNIQUE INDEX uq_roadmap_items_conn_ado_work_item ON public.roadmap_items USING btree (integration_connection_id, ado_work_item_id) WHERE ((integration_connection_id IS NOT NULL) AND (ado_work_item_id IS NOT NULL));
 
 
 -- public.sections definition
