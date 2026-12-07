@@ -22,6 +22,7 @@ from app.models.discovery import (
     DiscoveryExperiment, ExperimentMethod, ExperimentStatus,
     DiscoverySuccessMetric, MetricType,
 )
+from app.models.risk import Risk, RiskLink, RiskLinkType, RiskStatus
 
 router = APIRouter()
 
@@ -858,6 +859,24 @@ class SolutionIdeaUpdate(BaseModel):
     dependencies: Optional[str] = None
     status: Optional[SolutionStatus] = None
 
+class SolutionIdeaRiskLinkPayload(BaseModel):
+    risk_id: str
+
+
+class SolutionIdeaRiskOut(BaseModel):
+    id: str
+    title: str
+    description: Optional[str] = None
+    probability: int
+    impact: int
+    risk_score: int
+    status: RiskStatus
+    mitigation_plan: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    class Config: from_attributes = True
+
+
 class SolutionIdeaOut(BaseModel):
     id: str; opportunity_id: str; idea: str
     description: Optional[str] = None; related_problem: Optional[str] = None
@@ -865,28 +884,119 @@ class SolutionIdeaOut(BaseModel):
     estimated_complexity: SolutionComplexity
     risks: Optional[str] = None; dependencies: Optional[str] = None
     status: SolutionStatus
+    linked_risks: list[SolutionIdeaRiskOut] = []
     created_at: datetime; updated_at: datetime
     class Config: from_attributes = True
+
+def _serialize_solution_idea_risk(item: Risk) -> SolutionIdeaRiskOut:
+    return SolutionIdeaRiskOut(
+        id=str(item.id),
+        title=item.title,
+        description=item.description,
+        probability=item.probability or 1,
+        impact=item.impact or 1,
+        risk_score=item.risk_score or ((item.probability or 1) * (item.impact or 1)),
+        status=item.status if item.status is not None else RiskStatus.identified,
+        mitigation_plan=item.mitigation_plan,
+        created_at=item.created_at,
+        updated_at=item.updated_at,
+    )
+
+
+def _list_solution_idea_risks(solution_idea_id: str, db: Session) -> list[SolutionIdeaRiskOut]:
+    rows = (
+        db.query(Risk)
+        .join(RiskLink, RiskLink.risk_id == Risk.id)
+        .filter(
+            RiskLink.entity_type == RiskLinkType.solution_idea.value,
+            RiskLink.entity_id == solution_idea_id,
+        )
+        .order_by(Risk.updated_at.desc(), Risk.created_at.desc())
+        .all()
+    )
+    return [_serialize_solution_idea_risk(row) for row in rows]
+
+
+def _serialize_solution_idea(item: DiscoverySolutionIdea, db: Session) -> SolutionIdeaOut:
+    return SolutionIdeaOut(
+        id=item.id,
+        opportunity_id=item.opportunity_id,
+        idea=item.idea,
+        description=item.description,
+        related_problem=item.related_problem,
+        expected_benefit=item.expected_benefit,
+        estimated_complexity=item.estimated_complexity,
+        risks=item.risks,
+        dependencies=item.dependencies,
+        status=item.status,
+        linked_risks=_list_solution_idea_risks(item.id, db),
+        created_at=item.created_at,
+        updated_at=item.updated_at,
+    )
+
 
 @router.get("/opportunities/{opp_id}/solution-ideas", response_model=list[SolutionIdeaOut])
 def list_solution_ideas(opp_id: str, db: Session = Depends(get_db)):
     _get_or_404(Opportunity, opp_id, db)
     rows = db.query(DiscoverySolutionIdea).filter(DiscoverySolutionIdea.opportunity_id == opp_id).all()
-    return [SolutionIdeaOut.model_validate(r) for r in rows]
+    return [_serialize_solution_idea(r, db) for r in rows]
 
 @router.post("/opportunities/{opp_id}/solution-ideas", response_model=SolutionIdeaOut, status_code=status.HTTP_201_CREATED)
 def create_solution_idea(opp_id: str, body: SolutionIdeaCreate, db: Session = Depends(get_db)):
     _get_or_404(Opportunity, opp_id, db)
     data = body.model_dump(); data["opportunity_id"] = opp_id
-    return BaseRepository(DiscoverySolutionIdea, db).create(data)
+    obj = BaseRepository(DiscoverySolutionIdea, db).create(data)
+    return _serialize_solution_idea(obj, db)
 
 @router.patch("/solution-ideas/{id}", response_model=SolutionIdeaOut)
 def update_solution_idea(id: str, body: SolutionIdeaUpdate, db: Session = Depends(get_db)):
     repo = BaseRepository(DiscoverySolutionIdea, db)
-    return repo.update(_get_or_404(DiscoverySolutionIdea, id, db), body.model_dump(exclude_unset=True))
+    obj = repo.update(_get_or_404(DiscoverySolutionIdea, id, db), body.model_dump(exclude_unset=True))
+    return _serialize_solution_idea(obj, db)
+
+@router.get("/solution-ideas/{id}/risks", response_model=list[SolutionIdeaRiskOut])
+def list_solution_idea_risks(id: str, db: Session = Depends(get_db)):
+    _get_or_404(DiscoverySolutionIdea, id, db)
+    return _list_solution_idea_risks(id, db)
+
+@router.post("/solution-ideas/{id}/risks", response_model=list[SolutionIdeaRiskOut], status_code=status.HTTP_201_CREATED)
+def link_risk_to_solution_idea(id: str, body: SolutionIdeaRiskLinkPayload, db: Session = Depends(get_db)):
+    solution_idea = _get_or_404(DiscoverySolutionIdea, id, db)
+    risk = _get_or_404(Risk, body.risk_id, db)
+
+    existing = db.query(RiskLink).filter(
+        RiskLink.risk_id == risk.id,
+        RiskLink.entity_type == RiskLinkType.solution_idea.value,
+        RiskLink.entity_id == solution_idea.id,
+    ).first()
+    if not existing:
+        db.add(RiskLink(
+            risk_id=risk.id,
+            entity_type=RiskLinkType.solution_idea.value,
+            entity_id=solution_idea.id,
+        ))
+        db.commit()
+
+    return _list_solution_idea_risks(id, db)
+
+@router.delete("/solution-ideas/{id}/risks/{risk_id}", status_code=status.HTTP_204_NO_CONTENT)
+def unlink_risk_from_solution_idea(id: str, risk_id: str, db: Session = Depends(get_db)):
+    _get_or_404(DiscoverySolutionIdea, id, db)
+    _get_or_404(Risk, risk_id, db)
+    db.query(RiskLink).filter(
+        RiskLink.risk_id == risk_id,
+        RiskLink.entity_type == RiskLinkType.solution_idea.value,
+        RiskLink.entity_id == id,
+    ).delete()
+    db.commit()
 
 @router.delete("/solution-ideas/{id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_solution_idea(id: str, db: Session = Depends(get_db)):
+    db.query(RiskLink).filter(
+        RiskLink.entity_type == RiskLinkType.solution_idea.value,
+        RiskLink.entity_id == id,
+    ).delete()
+    db.commit()
     BaseRepository(DiscoverySolutionIdea, db).delete(_get_or_404(DiscoverySolutionIdea, id, db))
 
 

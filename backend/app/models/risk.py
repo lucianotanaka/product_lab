@@ -20,6 +20,7 @@ class RiskLinkType(str, Enum):
     roadmap = "roadmap"
     backlog = "backlog"
     decision = "decision"
+    solution_idea = "solution_idea"
 
 
 class Risk(Base):

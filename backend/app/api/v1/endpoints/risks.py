@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.backlog import BacklogItem
+from app.models.discovery import DiscoverySolutionIdea
 from app.models.risk import Risk, RiskLink, RiskLinkType, RiskStatus
 from app.models.roadmap import RoadmapItem
 from app.repositories.base import BaseRepository
@@ -122,6 +123,12 @@ def _validate_link(payload: RiskLinkPayload, db: Session) -> Optional[str]:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Backlog item not found: {entity_id}")
         return item.title
 
+    if payload.entity_type == RiskLinkType.solution_idea:
+        item = db.get(DiscoverySolutionIdea, entity_id)
+        if not item:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Solution idea not found: {entity_id}")
+        return item.idea
+
     if payload.entity_type == RiskLinkType.decision:
         return None
 
@@ -171,6 +178,9 @@ def _serialize_links(risk_id: str, db: Session) -> List[RiskLinkOut]:
                 label = item.title if item else None
             except ValueError:
                 label = None
+        elif entity_type == RiskLinkType.solution_idea:
+            item = db.get(DiscoverySolutionIdea, row.entity_id)
+            label = item.idea if item else None
 
         result.append(RiskLinkOut(entity_type=entity_type, entity_id=row.entity_id, label=label))
     return result
@@ -216,6 +226,7 @@ def list_risks(
     opportunity_id: Optional[str] = None,
     roadmap_item_id: Optional[str] = None,
     backlog_item_id: Optional[int] = None,
+    solution_idea_id: Optional[str] = None,
     risk_status: Optional[RiskStatus] = None,  # renamed to avoid shadowing `fastapi.status`
     db: Session = Depends(get_db),
 ):
@@ -244,7 +255,7 @@ def list_risks(
         else:
             raise
 
-    if roadmap_item_id or backlog_item_id is not None:
+    if roadmap_item_id or backlog_item_id is not None or solution_idea_id:
         filtered_items = []
         for item in items:
             links = _serialize_links(item.id, db)
@@ -252,6 +263,9 @@ def list_risks(
                 filtered_items.append(item)
                 continue
             if backlog_item_id is not None and any(link.entity_type == RiskLinkType.backlog and link.entity_id == str(backlog_item_id) for link in links):
+                filtered_items.append(item)
+                continue
+            if solution_idea_id and any(link.entity_type == RiskLinkType.solution_idea and link.entity_id == solution_idea_id for link in links):
                 filtered_items.append(item)
         items = filtered_items
         total = len(filtered_items)

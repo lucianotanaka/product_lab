@@ -27,7 +27,19 @@ interface OppStakeholder { stakeholder_id:number; full_name:string; position_tit
 interface BusinessCase { id:string; opportunity_id:string; product_id:number; title:string; executive_summary?:string; problem_statement?:string; current_scenario?:string; proposed_solution?:string; expected_benefits?:string; strategic_alignment?:string; financial_impact?:string; estimated_cost?:string; estimated_effort?:string; risks_summary?:string; dependencies_summary?:string; assumptions?:string; constraints?:string; go_no_go_recommendation?:string; status:string; }
 interface ProblemAffectedArea { id:string; problem_statement_id:string; area_id:number; area_name?:string; impact_type:string; description?:string; created_at?:string; }
 interface DiscoveryProblemStatement { id:string; observed_problem?:string; who_is_affected?:string; current_impact?:string; available_evidence?:string; consequence_of_inaction?:string; affected_areas?:ProblemAffectedArea[]; }
-interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; created_at?:string; }
+interface LinkedRiskItem {
+  id:string;
+  title:string;
+  description?:string;
+  probability:number;
+  impact:number;
+  risk_score:number;
+  status:string;
+  mitigation_plan?:string;
+  created_at?:string;
+  updated_at?:string;
+}
+interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; created_at?:string; linked_risks?:LinkedRiskItem[]; }
 interface ResearchTemplateSummary { id:string; research_type:string; name:string; description?:string|null; objective?:string|null; when_to_use?:string|null; expected_outputs?:string|null; opening_script?:string|null; reference?:string|null; version?:string; is_active?:boolean; sort_order?:number; }
 interface ResearchAnswerOut { id:string; research_id:string; question_id?:string|null; custom_question?:string|null; answer?:string|null; status:string; section?:string|null; question_text?:string|null; hint?:string|null; question_type?:string|null; sort_order?:number|null; }
 interface VpcCanvasSummary { id:string; name:string; description?:string; opportunity_id?:string|null; created_at?:string; }
@@ -42,7 +54,7 @@ const EMPTY_JTBD_FORM = { description:"", job_type:"functional", priority:3, fre
 const EMPTY_RESEARCH_FORM = { research_type:"interview", template_id:"", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
 const EMPTY_SESSION_QUESTION_FORM = { question:"", section:"during", sort_order:"0", hint:"", save_to_template:false, is_required:false };
 const EMPTY_INSIGHT_FORM = { insight:"", research_id:"", affected_audience:"", impact:"medium", observed_frequency:"", confidence:"medium", product_implication:"" };
-const EMPTY_SOLUTION_FORM = { idea:"", description:"", related_problem:"", expected_benefit:"", estimated_complexity:"medium", risks:"", dependencies:"", status:"idea" };
+const EMPTY_SOLUTION_FORM = { idea:"", description:"", related_problem:"", expected_benefit:"", estimated_complexity:"medium", dependencies:"", status:"idea" };
 const EMPTY_ASSUMPTION_FORM = { hypothesis:"", assumption_type:"business", impact:"medium", uncertainty_level:"high", existing_evidence:"", validation_method:"", status:"unvalidated" };
 const EMPTY_EXPERIMENT_FORM = { method:"interview", assumption_id:"", participants:"", success_criteria:"", result:"", evidence:"", conclusion:"", next_action:"", status:"planned" };
 const EMPTY_METRIC_FORM = { metric:"", metric_type:"outcome", baseline:"", target:"", data_source:"", measurement_frequency:"", responsible:"" };
@@ -1141,6 +1153,11 @@ export default function DiscoveryPage() {
   const [showInsightInfo, setShowInsightInfo] = useState(false);
   const [showSolutionForm, setShowSolutionForm] = useState(false);
   const [showSolutionInfo, setShowSolutionInfo] = useState(false);
+  const [showVpcInfo, setShowVpcInfo] = useState(false);
+  const [solutionRiskOptions, setSolutionRiskOptions] = useState<LinkedRiskItem[]>([]);
+  const [solutionRiskOptionsLoading, setSolutionRiskOptionsLoading] = useState(false);
+  const [selectedRiskToLink, setSelectedRiskToLink] = useState("");
+  const [solutionRiskLinking, setSolutionRiskLinking] = useState(false);
   const [viewingResearchId, setViewingResearchId] = useState<string|null>(null);
   const [viewingInsightId, setViewingInsightId] = useState<string|null>(null);
   const [researchNavIndex, setResearchNavIndex] = useState(0);
@@ -1171,6 +1188,8 @@ export default function DiscoveryPage() {
     setShowInsightInfo(false);
     setShowSolutionForm(false);
     setShowSolutionInfo(false);
+    setSolutionRiskOptions([]);
+    setSelectedRiskToLink("");
     setViewingResearchId(null);
     setViewingInsightId(null);
     setViewingSolutionId(null);
@@ -1670,7 +1689,6 @@ export default function DiscoveryPage() {
         related_problem: solutionForm.related_problem || null,
         expected_benefit: solutionForm.expected_benefit || null,
         estimated_complexity: solutionForm.estimated_complexity,
-        risks: solutionForm.risks || null,
         dependencies: solutionForm.dependencies || null,
         status: solutionForm.status,
       });
@@ -1852,20 +1870,6 @@ export default function DiscoveryPage() {
     }catch{ setError(t("discovery.err_save")); }
   };
 
-  const startEditSolution = (item:DiscoveryItem)=>{
-    setEditingSolutionId(item.id);
-    setSolutionForm({
-      idea: item.idea || item.title || "",
-      description: item.description || "",
-      related_problem: (item as unknown as { related_problem?:string }).related_problem || "",
-      expected_benefit: (item as unknown as { expected_benefit?:string }).expected_benefit || "",
-      estimated_complexity: (item as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
-      risks: (item as unknown as { risks?:string }).risks || "",
-      dependencies: (item as unknown as { dependencies?:string }).dependencies || "",
-      status: item.status || "idea",
-    });
-  };
-
   const saveSolution = async()=>{
     if(!editingSolutionId || !solutionForm.idea.trim()) return;
     try{
@@ -1875,7 +1879,6 @@ export default function DiscoveryPage() {
         related_problem: solutionForm.related_problem || null,
         expected_benefit: solutionForm.expected_benefit || null,
         estimated_complexity: solutionForm.estimated_complexity,
-        risks: solutionForm.risks || null,
         dependencies: solutionForm.dependencies || null,
         status: solutionForm.status,
       });
@@ -2182,15 +2185,77 @@ export default function DiscoveryPage() {
     related_problem: (activeSolutionItem as unknown as { related_problem?:string }).related_problem || "",
     expected_benefit: (activeSolutionItem as unknown as { expected_benefit?:string }).expected_benefit || "",
     estimated_complexity: (activeSolutionItem as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
-    risks: (activeSolutionItem as unknown as { risks?:string }).risks || "",
     dependencies: (activeSolutionItem as unknown as { dependencies?:string }).dependencies || "",
     status: activeSolutionItem.status || "idea",
   } : EMPTY_SOLUTION_FORM;
   const solutionDirty = !!viewingSolutionId && JSON.stringify(solutionForm) !== JSON.stringify(loadedSolutionForm);
+  const activeSolutionLinkedRisks = activeSolutionItem?.linked_risks ?? [];
 
   const researchInfoText = t("discovery.learn_research_info_body");
   const insightInfoText = t("discovery.learn_insight_info_body");
   const solutionInfoText = t("discovery.explore_solution_info_body");
+  const vpcInfoText = t("discovery.explore_vpc_info_body");
+
+  const loadSolutionRiskOptions = useCallback(async ()=>{
+    if(!selectedOpp || !productId || !solutionActiveId){
+      setSolutionRiskOptions([]);
+      return;
+    }
+    setSolutionRiskOptionsLoading(true);
+    try{
+      const result = await apiGet<{ items: LinkedRiskItem[] } | LinkedRiskItem[]>(`/risks?page=1&size=200&product_id=${productId}`);
+      const rows = Array.isArray(result) ? result : (result.items ?? []);
+      const linkedIds = new Set(activeSolutionLinkedRisks.map(r => r.id));
+      setSolutionRiskOptions(rows.filter(r => !linkedIds.has(r.id)));
+    }catch{
+      setSolutionRiskOptions([]);
+    }finally{
+      setSolutionRiskOptionsLoading(false);
+    }
+  },[productId, selectedOpp, solutionActiveId]);
+
+  useEffect(()=>{
+    if(!solutionActiveId) return;
+    void loadSolutionRiskOptions();
+  },[solutionActiveId, loadSolutionRiskOptions]);
+
+  const linkRiskToSolution = async (riskId:string)=>{
+    if(!solutionActiveId) return;
+    setSolutionRiskLinking(true);
+    try{
+      const linkedRisks = await apiPost<LinkedRiskItem[]>(`/discovery/solution-ideas/${solutionActiveId}/risks`, { risk_id:riskId });
+      setSolutionItems(current =>
+        current.map(item =>
+          item.id === solutionActiveId
+            ? { ...item, linked_risks: linkedRisks }
+            : item
+        )
+      );
+      setSelectedRiskToLink("");
+      await loadSolutionRiskOptions();
+    }catch{
+      setError(t("discovery.err_save"));
+    }finally{
+      setSolutionRiskLinking(false);
+    }
+  };
+
+  const unlinkRiskFromSolution = async (riskId:string)=>{
+    if(!solutionActiveId) return;
+    try{
+      await apiDelete(`/discovery/solution-ideas/${solutionActiveId}/risks/${riskId}`);
+      setSolutionItems(current =>
+        current.map(item =>
+          item.id === solutionActiveId
+            ? { ...item, linked_risks: (item.linked_risks ?? []).filter(risk => risk.id !== riskId) }
+            : item
+        )
+      );
+      await loadSolutionRiskOptions();
+    }catch{
+      setError(t("discovery.err_save"));
+    }
+  };
 
   const renderStageContent = () => {
     if (!selectedOpp) return null;
@@ -2841,7 +2906,6 @@ export default function DiscoveryPage() {
                                   related_problem: (target as unknown as { related_problem?:string }).related_problem || "",
                                   expected_benefit: (target as unknown as { expected_benefit?:string }).expected_benefit || "",
                                   estimated_complexity: (target as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
-                                  risks: (target as unknown as { risks?:string }).risks || "",
                                   dependencies: (target as unknown as { dependencies?:string }).dependencies || "",
                                   status: target.status || "idea",
                                 });
@@ -2863,7 +2927,6 @@ export default function DiscoveryPage() {
                                   related_problem: (target as unknown as { related_problem?:string }).related_problem || "",
                                   expected_benefit: (target as unknown as { expected_benefit?:string }).expected_benefit || "",
                                   estimated_complexity: (target as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
-                                  risks: (target as unknown as { risks?:string }).risks || "",
                                   dependencies: (target as unknown as { dependencies?:string }).dependencies || "",
                                   status: target.status || "idea",
                                 });
@@ -2930,7 +2993,6 @@ export default function DiscoveryPage() {
                             related_problem: (item as unknown as { related_problem?:string }).related_problem || "",
                             expected_benefit: (item as unknown as { expected_benefit?:string }).expected_benefit || "",
                             estimated_complexity: (item as unknown as { estimated_complexity?:string }).estimated_complexity || "medium",
-                            risks: (item as unknown as { risks?:string }).risks || "",
                             dependencies: (item as unknown as { dependencies?:string }).dependencies || "",
                             status: item.status || "idea",
                           });
@@ -2953,21 +3015,96 @@ export default function DiscoveryPage() {
                           <Fld lbl={t("discovery.solution_field_status")}><select className="mod-select" value={solutionForm.status} onChange={e=>setSolutionForm(p=>({ ...p, status:e.target.value }))}><option value="idea">{t("discovery.solution_status_idea")}</option><option value="under_evaluation">{t("discovery.solution_status_under_evaluation")}</option><option value="selected">{t("discovery.solution_status_selected")}</option><option value="discarded">{t("discovery.solution_status_discarded")}</option></select></Fld>
                         </div>
 
-                        <TextAreaField label={t("discovery.solution_field_description")} value={solutionForm.description} onChange={v=>setSolutionForm(p=>({ ...p, description:v }))} minHeight={88} />
+                        <div style={{ display:"grid", gridTemplateColumns:"1.6fr 1fr", gap:12, alignItems:"start" }}>
+                          <TextAreaField label={t("discovery.solution_field_description")} value={solutionForm.description} onChange={v=>setSolutionForm(p=>({ ...p, description:v }))} minHeight={88} />
+                          <TextAreaField label={t("discovery.solution_field_dependencies")} value={solutionForm.dependencies} onChange={v=>setSolutionForm(p=>({ ...p, dependencies:v }))} minHeight={88} />
+                        </div>
 
                         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
                           <TextAreaField label={t("discovery.solution_field_problem")} value={solutionForm.related_problem} onChange={v=>setSolutionForm(p=>({ ...p, related_problem:v }))} minHeight={72} />
                           <TextAreaField label={t("discovery.solution_field_benefit")} value={solutionForm.expected_benefit} onChange={v=>setSolutionForm(p=>({ ...p, expected_benefit:v }))} minHeight={72} />
                         </div>
 
-                        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-                          <TextAreaField label={t("discovery.solution_field_risks")} value={solutionForm.risks} onChange={v=>setSolutionForm(p=>({ ...p, risks:v }))} minHeight={72} />
-                          <TextAreaField label={t("discovery.solution_field_dependencies")} value={solutionForm.dependencies} onChange={v=>setSolutionForm(p=>({ ...p, dependencies:v }))} minHeight={72} />
-                        </div>
+                        {solutionActiveId && (
+                          <div style={{ border:"1px solid rgba(0,212,255,0.12)", background:"rgba(0,212,255,0.03)", padding:12, borderRadius:3 }}>
+                            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginBottom:10, flexWrap:"wrap" }}>
+                              <div style={{ fontSize:10, color:"#00d4ff", letterSpacing:1 }}>{t("discovery.solution_linked_risks_title", { defaultValue:"LINKED RISK MATRIX ITEMS" })}</div>
+                              <div style={{ fontSize:10, color:"#7899b0" }}>{t("discovery.solution_linked_risks_count", { count: activeSolutionLinkedRisks.length, defaultValue:`${activeSolutionLinkedRisks.length} linked risks` })}</div>
+                            </div>
+
+                            <div style={{ display:"grid", gridTemplateColumns:"1fr auto auto", gap:8, alignItems:"center", marginBottom:10 }}>
+                              <select
+                                className="mod-select"
+                                value={selectedRiskToLink}
+                                onChange={e=>setSelectedRiskToLink(e.target.value)}
+                                disabled={solutionRiskOptionsLoading || solutionRiskLinking || solutionRiskOptions.length === 0}
+                              >
+                                <option value="">
+                                  {solutionRiskOptionsLoading
+                                    ? t("discovery.solution_risk_loading")
+                                    : t("discovery.solution_risk_select_placeholder")}
+                                </option>
+                                {solutionRiskOptions.map(risk=>(
+                                  <option key={risk.id} value={risk.id}>
+                                    {risk.title} · {t("discovery.solution_risk_score_label")}: {risk.risk_score}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                className="btn-icon"
+                                type="button"
+                                disabled={!selectedRiskToLink || solutionRiskLinking}
+                                onClick={()=>linkRiskToSolution(selectedRiskToLink)}
+                                style={{ fontSize:9, padding:"6px 10px", whiteSpace:"nowrap" }}
+                              >
+                                {t("discovery.solution_risk_link_action")}
+                              </button>
+                              <button
+                                className="btn-icon"
+                                type="button"
+                                onClick={()=>navigate("/modules/risks")}
+                                style={{ fontSize:9, padding:"6px 10px", whiteSpace:"nowrap" }}
+                              >
+                                {t("discovery.solution_open_risk_matrix")}
+                              </button>
+                            </div>
+
+                            {!solutionRiskOptionsLoading && solutionRiskOptions.length === 0 && (
+                              <div style={{ fontSize:10, color:"#556677", marginBottom:10 }}>
+                                {t("discovery.solution_risk_no_options")}
+                              </div>
+                            )}
+
+                            {activeSolutionLinkedRisks.length === 0 ? (
+                              <div style={{ fontSize:10, color:"#556677" }}>
+                                {t("discovery.solution_linked_risks_empty")}
+                              </div>
+                            ) : (
+                              <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                                {activeSolutionLinkedRisks.map(risk=>(
+                                  <div key={risk.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:10, border:"1px solid rgba(0,212,255,0.08)", padding:"8px 10px", borderRadius:3 }}>
+                                    <div>
+                                      <div style={{ fontSize:11, color:"#c8dce8", fontWeight:700 }}>{risk.title}</div>
+                                      <div style={{ fontSize:10, color:"#7899b0", marginTop:2 }}>
+                                        {t("discovery.solution_risk_score_label")}: {risk.risk_score} · {String(risk.status || "").toUpperCase()}
+                                      </div>
+                                      {risk.mitigation_plan && (
+                                        <div style={{ fontSize:10, color:"#7899b0", marginTop:4 }}>{risk.mitigation_plan}</div>
+                                      )}
+                                    </div>
+                                    <button className="btn-icon" type="button" onClick={()=>unlinkRiskFromSolution(risk.id)} style={{ color:"#ff7788", borderColor:"rgba(255,119,136,0.35)" }}>
+                                      {t("discovery.solution_risk_unlink_action")}
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
                         <div style={{ fontSize:10, color:"#556677" }}>
-                          {t("discovery.explore_form_hint", { defaultValue:"Defina a ideia, conecte ao problema e registre sinais iniciais de viabilidade." })}
+                          {t("discovery.explore_form_hint")}
                         </div>
                         <button
                           className="btn-save"
@@ -2983,14 +3120,36 @@ export default function DiscoveryPage() {
                       </div>
                     </>
                   )}
-                  <LinkedModuleCard
-                    title={t("discovery.vpc_eyebrow")}
-                    description={t("discovery.discover_vpc_hint")}
-                    countLabel={t("discovery.vpc_linked")}
-                    countValue={String(vpcCanvases.length)}
-                    actionLabel={t("discovery.vpc_btn_open")}
-                    onClick={()=>navigate("/modules/vpc")}
-                  />
+                  <div style={{ border:"1px solid rgba(0,212,255,0.12)", background:"rgba(0,212,255,0.02)", padding:"12px 14px", borderRadius:3 }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.vpc_eyebrow")}</div>
+                        <button
+                          type="button"
+                          onClick={()=>setShowVpcInfo(v=>!v)}
+                          title={t("discovery.explore_vpc_info_title", { defaultValue:"VPC info" })}
+                          style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
+                        >i</button>
+                      </div>
+                    </div>
+
+                    {showVpcInfo && (
+                      <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
+                        <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{vpcInfoText}</pre>
+                        <div style={{ marginTop:8, textAlign:"right" }}>
+                          <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowVpcInfo(false)}>{t("discovery.btn_close")}</button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ display:"flex", justifyContent:"space-between", gap:16, alignItems:"flex-start" }}>
+                      <div style={{ flex:1 }}>
+                        <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.5, marginBottom:8 }}>{t("discovery.discover_vpc_hint")}</div>
+                        <div style={{ fontSize:10, color:"#c8dce8" }}>{t("discovery.vpc_linked")}: <strong>{String(vpcCanvases.length)}</strong></div>
+                      </div>
+                      <button className="btn-icon" style={{ fontSize:9, padding:"6px 10px", whiteSpace:"nowrap" }} onClick={()=>navigate("/modules/vpc")}>{t("discovery.vpc_btn_open")}</button>
+                    </div>
+                  </div>
                 </div>
               </StageSection>
             )}
