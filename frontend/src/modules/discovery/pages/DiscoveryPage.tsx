@@ -24,7 +24,7 @@ interface ProjectCharter { id:string; business_case_id?:string|null; opportunity
 interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; source_type?:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; received_at?:string; original_context?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_stakeholder_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
 interface BizArea { id:number; area_name:string; area_type:string; }
 interface OppStakeholder { stakeholder_id:number; full_name:string; position_title?:string; }
-interface BusinessCase { id:string; opportunity_id:string; product_id:number; title:string; executive_summary?:string; problem_statement?:string; current_scenario?:string; proposed_solution?:string; expected_benefits?:string; strategic_alignment?:string; financial_impact?:string; estimated_cost?:string; estimated_effort?:string; risks_summary?:string; dependencies_summary?:string; assumptions?:string; constraints?:string; go_no_go_recommendation?:string; status:string; }
+interface BusinessCase { id:string; opportunity_id:string; product_id:number; title:string; executive_summary?:string; problem_statement?:string; current_scenario?:string; proposed_solution?:string; expected_benefits?:string; strategic_alignment?:string; financial_impact?:string; estimated_cost?:string; estimated_effort?:string; risks_summary?:string; dependencies_summary?:string; assumptions?:string; constraints?:string; go_no_go_recommendation?:string; success_metrics?:string; baseline?:string; target_outcome?:string; alternatives_considered?:string; recommended_option?:string; why_this_option?:string; consequence_of_inaction?:string; cost_of_delay?:string; key_stakeholders?:string; critical_dependencies?:string; dependency_readiness?:string; risk_mitigation_plan?:string; contingency_plan?:string; implementation_horizon?:string; time_to_value?:string; decision_rationale?:string; evidence_strength?:string; confidence_level?:string; owner_name?:string; sponsor_name?:string; status:string; }
 interface ProblemAffectedArea { id:string; problem_statement_id:string; area_id:number; area_name?:string; impact_type:string; description?:string; created_at?:string; }
 interface DiscoveryProblemStatement { id:string; observed_problem?:string; who_is_affected?:string; current_impact?:string; available_evidence?:string; consequence_of_inaction?:string; affected_areas?:ProblemAffectedArea[]; }
 interface LinkedRiskItem {
@@ -46,7 +46,7 @@ interface VpcCanvasSummary { id:string; name:string; description?:string; opport
 interface PhaseSkipOut { id:string; phase:string; skipped_at:string; skipped_by?:string|null; reason?:string|null; }
 
 const ORIGIN_KEYS = ["intake","customer_feedback","internal_analysis","market_research","stakeholder_request","support_tickets","competitive_analysis","data_analysis","team_suggestion","regulatory_compliance","user_interview","nps_survey","other"] as const;
-const EMPTY_BUSINESS_CASE = { title:"", executive_summary:"", problem_statement:"", current_scenario:"", proposed_solution:"", expected_benefits:"", strategic_alignment:"", financial_impact:"", estimated_cost:"", estimated_effort:"", risks_summary:"", dependencies_summary:"", assumptions:"", constraints:"", go_no_go_recommendation:"", status:"draft" };
+const EMPTY_BUSINESS_CASE = { title:"", executive_summary:"", problem_statement:"", current_scenario:"", proposed_solution:"", expected_benefits:"", strategic_alignment:"", financial_impact:"", estimated_cost:"", estimated_effort:"", risks_summary:"", dependencies_summary:"", assumptions:"", constraints:"", go_no_go_recommendation:"", success_metrics:"", baseline:"", target_outcome:"", alternatives_considered:"", recommended_option:"", why_this_option:"", consequence_of_inaction:"", cost_of_delay:"", key_stakeholders:"", critical_dependencies:"", dependency_readiness:"", risk_mitigation_plan:"", contingency_plan:"", implementation_horizon:"", time_to_value:"", decision_rationale:"", evidence_strength:"", confidence_level:"", owner_name:"", sponsor_name:"", status:"draft" };
 const EMPTY_PROJECT_CHARTER = { business_case_id:"", roadmap_item_id:"", project_name:"", project_purpose:"", business_objective:"", objectives:"", scope_in:"", scope_out:"", success_criteria:"", high_level_requirements:"", major_deliverables:"", high_level_timeline:"", budget_summary:"", risks_summary:"", assumptions_constraints:"", sponsor_name:"", project_manager_name:"", status:"draft" };
 const EMPTY_DECISION = { title:"", context:"", decision:"", consequences:"", status:"proposed", tags:"", business_case_id:"", decided_by:"", decision_date:"" };
 const EMPTY_PROBLEM_FORM = { observed_problem:"", who_is_affected:"", current_impact:"", available_evidence:"", consequence_of_inaction:"" };
@@ -915,6 +915,56 @@ function hasMeaningfulText(value?: string | null) {
   return !!value?.trim();
 }
 
+function buildBusinessCasePrefill(params:{
+  selectedOpp: Opp | null;
+  problemStatement: DiscoveryProblemStatement | null;
+  insightItems: DiscoveryItem[];
+  solutionItems: DiscoveryItem[];
+  assumptionItems: DiscoveryItem[];
+}) {
+  const { selectedOpp, problemStatement, insightItems, solutionItems, assumptionItems } = params;
+
+  const insightLines = insightItems
+    .map(item => item.insight || item.title || "")
+    .filter(hasMeaningfulText);
+
+  const solutionIdeaLines = solutionItems
+    .map(item => item.idea || item.title || "")
+    .filter(hasMeaningfulText);
+
+  const solutionBenefitLines = solutionItems
+    .map(item => (item as unknown as { expected_benefit?: string }).expected_benefit || "")
+    .filter(hasMeaningfulText);
+
+  const assumptionLines = assumptionItems
+    .map(item => item.hypothesis || item.title || "")
+    .filter(hasMeaningfulText);
+
+  const linkedRiskLines = solutionItems
+    .flatMap(item => (item.linked_risks ?? []).map(risk => risk.title || ""))
+    .filter(hasMeaningfulText);
+
+  const uniqueLinkedRiskLines = Array.from(new Set(linkedRiskLines));
+
+  const strategicAlignmentParts = [
+    selectedOpp?.origin ? `Origin: ${selectedOpp.origin}` : "",
+    selectedOpp?.latest_assessment?.recommendation ? `Readiness: ${selectedOpp.latest_assessment.recommendation}` : "",
+    ...insightLines.map(line => `Insight: ${line}`),
+  ].filter(hasMeaningfulText);
+
+  return {
+    title: selectedOpp?.title ?? "",
+    problem_statement: problemStatement?.observed_problem ?? "",
+    current_scenario: problemStatement?.current_impact ?? "",
+    proposed_solution: solutionIdeaLines.join("\n"),
+    expected_benefits: solutionBenefitLines.join("\n"),
+    strategic_alignment: strategicAlignmentParts.join("\n"),
+    assumptions: assumptionLines.join("\n"),
+    constraints: problemStatement?.consequence_of_inaction ?? "",
+    risks_summary: uniqueLinkedRiskLines.join("\n"),
+  };
+}
+
 function getUnderstandStatus(
   problemStatement: DiscoveryProblemStatement | null,
   jtbdItems: DiscoveryItem[],
@@ -1214,6 +1264,7 @@ export default function DiscoveryPage() {
   const navigate = useNavigate();
   const { id: routeOppId } = useParams();
   const discoveryDetailTabStorageKey = routeOppId ? `pl_discovery_detail_tab:${routeOppId}` : "pl_discovery_detail_tab";
+  const discoveryJourneyStageStorageKey = routeOppId ? `pl_discovery_journey_stage:${routeOppId}` : "pl_discovery_journey_stage";
   const discoveryDiscoverSectionStorageKey = routeOppId ? `pl_discovery_discover_section:${routeOppId}` : "pl_discovery_discover_section";
   const { user }=useAuth();
   const dark=user?.user_theme!=="light";
@@ -1222,7 +1273,10 @@ export default function DiscoveryPage() {
   const [bizAreas, setBizAreas]=useState<BizArea[]>([]);
   const [oppStakeholders, setOppStakeholders]=useState<OppStakeholder[]>([]);
   const [selectedOpp, setSelectedOpp]=useState<Opp|null>(null);
-  const [viewStage, setViewStage]=useState<ViewStage>("discover");
+  const [viewStage, setViewStage]=useState<ViewStage>(() => {
+    const savedStage = localStorage.getItem(discoveryJourneyStageStorageKey);
+    return savedStage === "evaluate" || savedStage === "decide" || savedStage === "promotion_gate" ? savedStage : "discover";
+  });
   const [sources, setSources] = useState<OppSource[]>([]);
   const [assessments, setAssessments] = useState<OppAssessment[]>([]);
   const [problemStatement, setProblemStatement] = useState<DiscoveryProblemStatement|null>(null);
@@ -1298,6 +1352,8 @@ export default function DiscoveryPage() {
   });
   const [showResearchForm, setShowResearchForm] = useState(false);
   const [showResearchInfo, setShowResearchInfo] = useState(false);
+  const [showBusinessCaseInfo, setShowBusinessCaseInfo] = useState(false);
+  const [businessCaseTab, setBusinessCaseTab] = useState<"overview"|"value"|"delivery"|"risk_governance"|"decision">("overview");
   const [showMetricInfo, setShowMetricInfo] = useState(false);
   const [showMetricForm, setShowMetricForm] = useState(false);
   const [viewingMetricId, setViewingMetricId] = useState<string|null>(null);
@@ -1324,6 +1380,11 @@ export default function DiscoveryPage() {
   },[discoveryDetailTabStorageKey]);
 
   useEffect(()=>{
+    const savedStage = localStorage.getItem(discoveryJourneyStageStorageKey);
+    setViewStage(savedStage === "evaluate" || savedStage === "decide" || savedStage === "promotion_gate" ? savedStage : "discover");
+  },[discoveryJourneyStageStorageKey]);
+
+  useEffect(()=>{
     const savedSection = localStorage.getItem(discoveryDiscoverSectionStorageKey);
     setActiveDiscoverSection(savedSection === "learn" || savedSection === "explore" || savedSection === "experiment" || savedSection === "validate" ? savedSection : "understand");
   },[discoveryDiscoverSectionStorageKey]);
@@ -1333,12 +1394,18 @@ export default function DiscoveryPage() {
   },[discoveryDetailTabStorageKey, mainTab]);
 
   useEffect(()=>{
+    localStorage.setItem(discoveryJourneyStageStorageKey, viewStage);
+  },[discoveryJourneyStageStorageKey, viewStage]);
+
+  useEffect(()=>{
     localStorage.setItem(discoveryDiscoverSectionStorageKey, activeDiscoverSection);
   },[discoveryDiscoverSectionStorageKey, activeDiscoverSection]);
 
   useEffect(()=>{
     setShowResearchForm(false);
     setShowResearchInfo(false);
+    setShowBusinessCaseInfo(false);
+    setBusinessCaseTab("overview");
     setShowMetricInfo(false);
     setShowInsightForm(false);
     setShowInsightInfo(false);
@@ -1543,8 +1610,31 @@ export default function DiscoveryPage() {
         assumptions: bc.assumptions ?? "",
         constraints: bc.constraints ?? "",
         go_no_go_recommendation: bc.go_no_go_recommendation ?? "",
+        success_metrics: bc.success_metrics ?? "",
+        baseline: bc.baseline ?? "",
+        target_outcome: bc.target_outcome ?? "",
+        alternatives_considered: bc.alternatives_considered ?? "",
+        recommended_option: bc.recommended_option ?? "",
+        why_this_option: bc.why_this_option ?? "",
+        consequence_of_inaction: bc.consequence_of_inaction ?? "",
+        cost_of_delay: bc.cost_of_delay ?? "",
+        key_stakeholders: bc.key_stakeholders ?? "",
+        critical_dependencies: bc.critical_dependencies ?? "",
+        dependency_readiness: bc.dependency_readiness ?? "",
+        risk_mitigation_plan: bc.risk_mitigation_plan ?? "",
+        contingency_plan: bc.contingency_plan ?? "",
+        implementation_horizon: bc.implementation_horizon ?? "",
+        time_to_value: bc.time_to_value ?? "",
+        decision_rationale: bc.decision_rationale ?? "",
+        evidence_strength: bc.evidence_strength ?? "",
+        confidence_level: bc.confidence_level ?? "",
+        owner_name: bc.owner_name ?? "",
+        sponsor_name: bc.sponsor_name ?? "",
         status: bc.status ?? "draft",
-      } : EMPTY_BUSINESS_CASE);
+      } : {
+        ...EMPTY_BUSINESS_CASE,
+        title: selectedOpp.title ?? "",
+      });
       setProjectCharter(charter);
       setProjectCharterForm(charter ? {
         business_case_id: charter.business_case_id ?? "",
@@ -1581,10 +1671,38 @@ export default function DiscoveryPage() {
   useEffect(()=>{ reloadJourneyBusinessData(); },[reloadJourneyBusinessData]);
 
   useEffect(()=>{
-    if (selectedOpp) {
-      setViewStage(JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(selectedOpp)]);
+    if (!selectedOpp) return;
+    const savedStage = localStorage.getItem(discoveryJourneyStageStorageKey);
+    if (savedStage === "discover" || savedStage === "evaluate" || savedStage === "decide" || savedStage === "promotion_gate") {
+      setViewStage(savedStage);
+      return;
     }
-  },[selectedOpp?.id]);
+    setViewStage(JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(selectedOpp)]);
+  },[selectedOpp?.id, discoveryJourneyStageStorageKey]);
+
+  useEffect(()=>{
+    if (!selectedOpp) return;
+    const prefill = buildBusinessCasePrefill({
+      selectedOpp,
+      problemStatement,
+      insightItems,
+      solutionItems,
+      assumptionItems,
+    });
+
+    setBusinessCaseForm(current => ({
+      ...current,
+      title: (current.title || "").trim() ? current.title : prefill.title,
+      problem_statement: (current.problem_statement || "").trim() ? current.problem_statement : prefill.problem_statement,
+      current_scenario: (current.current_scenario || "").trim() ? current.current_scenario : prefill.current_scenario,
+      proposed_solution: (current.proposed_solution || "").trim() ? current.proposed_solution : prefill.proposed_solution,
+      expected_benefits: (current.expected_benefits || "").trim() ? current.expected_benefits : prefill.expected_benefits,
+      strategic_alignment: (current.strategic_alignment || "").trim() ? current.strategic_alignment : prefill.strategic_alignment,
+      assumptions: (current.assumptions || "").trim() ? current.assumptions : prefill.assumptions,
+      constraints: (current.constraints || "").trim() ? current.constraints : prefill.constraints,
+      risks_summary: (current.risks_summary || "").trim() ? current.risks_summary : prefill.risks_summary,
+    }));
+  },[selectedOpp, problemStatement, insightItems, solutionItems, assumptionItems]);
 
   useEffect(()=>{
     if(!routeOppId || opps.length===0) return;
@@ -1638,9 +1756,20 @@ export default function DiscoveryPage() {
       const completeCount = discoverParts.filter(x=>x==="complete").length;
       const partialCount = discoverParts.filter(x=>x==="partial").length;
       const discoverStatus:TabStatus = completeCount>0 ? (partialCount>0 || completeCount<discoverParts.length ? "partial" : "complete") : partialCount>0 ? "partial" : "empty";
+      const businessCaseValue =
+        businessCase.status === "fulfilled" ? businessCase.value : null;
+      const evaluateStatus: TabStatus =
+        businessCaseValue
+          ? (businessCaseValue.status === "approved"
+              ? "complete"
+              : businessCaseValue.status === "rejected"
+                ? "partial"
+                : "partial")
+          : "empty";
+
       setTabHasContent({
         discover: discoverStatus,
-        evaluate: businessCase.status==="fulfilled"&&businessCase.value ? "complete" : "empty",
+        evaluate: evaluateStatus,
         decide: decisions.status==="fulfilled"&&decisions.value.length>0 ? "complete" : "empty",
         promotion_gate: projectCharter.status==="fulfilled"&&projectCharter.value ? "partial" : "empty",
       });
@@ -2481,6 +2610,7 @@ export default function DiscoveryPage() {
   const metricDirty = !!viewingMetricId && JSON.stringify(metricForm) !== JSON.stringify(loadedMetricForm);
 
   const researchInfoText = t("discovery.learn_research_info_body");
+  const businessCaseInfoText = t("discovery.business_case_info_body", { defaultValue:"Business Case\n\nObjetivo\nConsolidar o racional da oportunidade com evidências, benefícios esperados, custos, riscos e viabilidade para apoiar uma decisão de investimento.\n\nPara que serve\nUse Business Case para estruturar a justificativa executiva da oportunidade e facilitar a avaliação antes da decisão formal.\n\nQuando preencher\nPreencha esta seção quando a oportunidade já tiver evidências suficientes de discovery e precisar ser analisada sob a ótica de valor, esforço, riscos e recomendação.\n\nComo preencher\n1. Resuma o contexto e o problema.\n2. Descreva o cenário atual e a solução proposta.\n3. Registre benefícios esperados, alinhamento estratégico e impacto financeiro.\n4. Documente custos, esforço, riscos, dependências, premissas e restrições.\n5. Finalize com uma recomendação go / no-go para apoiar a tomada de decisão." });
   const metricInfoText = t("discovery.validate_metrics_info_body");
   const understandProblemObservedInfoText = t("discovery.understand_problem_observed_info_body");
   const understandProblemWhoInfoText = t("discovery.understand_problem_who_info_body");
@@ -3890,30 +4020,215 @@ export default function DiscoveryPage() {
     }
 
     if (viewStage === "evaluate") {
+      const getTabProgress = (values:Array<string | undefined>) => {
+        const total = values.length;
+        const filled = values.filter(value => !!value?.trim()).length;
+        const pending = total - filled;
+        return { total, filled, pending, complete: pending === 0 };
+      };
+
+      const overviewProgress = getTabProgress([
+        businessCaseForm.executive_summary,
+        businessCaseForm.problem_statement,
+        businessCaseForm.current_scenario,
+        businessCaseForm.proposed_solution,
+      ]);
+      const valueProgress = getTabProgress([
+        businessCaseForm.expected_benefits,
+        businessCaseForm.strategic_alignment,
+        businessCaseForm.financial_impact,
+        businessCaseForm.success_metrics,
+        businessCaseForm.baseline,
+        businessCaseForm.target_outcome,
+        businessCaseForm.consequence_of_inaction,
+        businessCaseForm.cost_of_delay,
+      ]);
+      const deliveryProgress = getTabProgress([
+        businessCaseForm.estimated_cost,
+        businessCaseForm.estimated_effort,
+        businessCaseForm.implementation_horizon,
+        businessCaseForm.time_to_value,
+        businessCaseForm.dependencies_summary,
+        businessCaseForm.critical_dependencies,
+        businessCaseForm.dependency_readiness,
+      ]);
+      const riskGovernanceProgress = getTabProgress([
+        businessCaseForm.risks_summary,
+        businessCaseForm.risk_mitigation_plan,
+        businessCaseForm.contingency_plan,
+        businessCaseForm.assumptions,
+        businessCaseForm.constraints,
+        businessCaseForm.key_stakeholders,
+        businessCaseForm.owner_name,
+        businessCaseForm.sponsor_name,
+      ]);
+      const decisionProgress = getTabProgress([
+        businessCaseForm.go_no_go_recommendation,
+        businessCaseForm.recommended_option,
+        businessCaseForm.alternatives_considered,
+        businessCaseForm.why_this_option,
+        businessCaseForm.decision_rationale,
+        businessCaseForm.evidence_strength,
+        businessCaseForm.confidence_level,
+      ]);
+
+      const businessCaseTabButtonStyle = (active:boolean):React.CSSProperties => ({
+        fontSize:9,
+        padding:"7px 12px",
+        cursor:"pointer",
+        letterSpacing:1,
+        fontFamily:"var(--font-mono,monospace)",
+        borderRadius:2,
+        border:`1px solid ${active ? "#2d7aad" : "rgba(0,212,255,0.2)"}`,
+        background:active ? "#1a4a6b" : "transparent",
+        color:active ? "#e0f0ff" : "#7899b0",
+        fontWeight:active ? 700 : 400,
+        transition:"all 0.15s",
+      });
+
+      const businessCaseTabMetaStyle = (active:boolean, complete:boolean):React.CSSProperties => ({
+        fontSize:8,
+        letterSpacing:0.6,
+        color: complete ? (active ? "#9ff7cf" : "#6fbe97") : (active ? "#9fb7c7" : "#5f7685"),
+        textTransform:"none",
+      });
+
       return (
         <StageSection title={t("discovery.evaluate_title")} subtitle={t("discovery.evaluate_subtitle")}>
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-            <TextAreaField label="TITLE" value={businessCaseForm.title} onChange={v=>setBusinessCaseForm(p=>({ ...p, title:v }))} minHeight={44} />
-            <Fld lbl="STATUS"><select className="mod-select" value={businessCaseForm.status} onChange={e=>setBusinessCaseForm(p=>({ ...p, status:e.target.value }))}><option value="draft">DRAFT</option><option value="under_review">UNDER REVIEW</option><option value="approved">APPROVED</option><option value="rejected">REJECTED</option></select></Fld>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.business_case_eyebrow")}</div>
+              <button
+                type="button"
+                onClick={()=>setShowBusinessCaseInfo(v=>!v)}
+                title={t("discovery.business_case_info_title", { defaultValue:"Informações sobre business case" })}
+                style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
+              >i</button>
+            </div>
           </div>
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-            <TextAreaField label="EXECUTIVE SUMMARY" value={businessCaseForm.executive_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, executive_summary:v }))} />
-            <TextAreaField label="PROBLEM STATEMENT" value={businessCaseForm.problem_statement} onChange={v=>setBusinessCaseForm(p=>({ ...p, problem_statement:v }))} />
-            <TextAreaField label="CURRENT SCENARIO" value={businessCaseForm.current_scenario} onChange={v=>setBusinessCaseForm(p=>({ ...p, current_scenario:v }))} />
-            <TextAreaField label="PROPOSED SOLUTION" value={businessCaseForm.proposed_solution} onChange={v=>setBusinessCaseForm(p=>({ ...p, proposed_solution:v }))} />
-            <TextAreaField label="EXPECTED BENEFITS" value={businessCaseForm.expected_benefits} onChange={v=>setBusinessCaseForm(p=>({ ...p, expected_benefits:v }))} />
-            <TextAreaField label="STRATEGIC ALIGNMENT" value={businessCaseForm.strategic_alignment} onChange={v=>setBusinessCaseForm(p=>({ ...p, strategic_alignment:v }))} />
-            <TextAreaField label="FINANCIAL IMPACT" value={businessCaseForm.financial_impact} onChange={v=>setBusinessCaseForm(p=>({ ...p, financial_impact:v }))} />
-            <TextAreaField label="ESTIMATED COST" value={businessCaseForm.estimated_cost} onChange={v=>setBusinessCaseForm(p=>({ ...p, estimated_cost:v }))} />
-            <TextAreaField label="ESTIMATED EFFORT" value={businessCaseForm.estimated_effort} onChange={v=>setBusinessCaseForm(p=>({ ...p, estimated_effort:v }))} />
-            <TextAreaField label="RISKS SUMMARY" value={businessCaseForm.risks_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, risks_summary:v }))} />
-            <TextAreaField label="DEPENDENCIES SUMMARY" value={businessCaseForm.dependencies_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, dependencies_summary:v }))} />
-            <TextAreaField label="ASSUMPTIONS" value={businessCaseForm.assumptions} onChange={v=>setBusinessCaseForm(p=>({ ...p, assumptions:v }))} />
-            <TextAreaField label="CONSTRAINTS" value={businessCaseForm.constraints} onChange={v=>setBusinessCaseForm(p=>({ ...p, constraints:v }))} />
-            <TextAreaField label="GO / NO-GO RECOMMENDATION" value={businessCaseForm.go_no_go_recommendation} onChange={v=>setBusinessCaseForm(p=>({ ...p, go_no_go_recommendation:v }))} />
+          {showBusinessCaseInfo && (
+            <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
+              <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{businessCaseInfoText}</pre>
+              <div style={{ marginTop:8, textAlign:"right" }}>
+                <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowBusinessCaseInfo(false)}>{t("discovery.btn_close")}</button>
+              </div>
+            </div>
+          )}
+
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 280px", gap:12, marginBottom:12 }}>
+            <Fld lbl={t("discovery.business_case_field_title")} info={t("discovery.business_case_help_title_field", { defaultValue:"Name the business case clearly so stakeholders can quickly recognize the opportunity under evaluation." })}>
+              <input
+                className="mod-input"
+                value={businessCaseForm.title}
+                onChange={e=>setBusinessCaseForm(p=>({ ...p, title:e.target.value }))}
+              />
+            </Fld>
+            <Fld lbl={t("discovery.business_case_field_status")} info={t("discovery.business_case_help_status_field", { defaultValue:"Indicate the current review stage of the business case, such as draft, under review, approved or rejected." })}>
+              <select className="mod-select" value={businessCaseForm.status} onChange={e=>setBusinessCaseForm(p=>({ ...p, status:e.target.value }))}>
+                <option value="draft">{t("discovery.business_case_status_draft")}</option>
+                <option value="under_review">{t("discovery.business_case_status_in_review")}</option>
+                <option value="approved">{t("discovery.business_case_status_approved")}</option>
+                <option value="rejected">{t("discovery.business_case_status_rejected")}</option>
+              </select>
+            </Fld>
           </div>
+
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12 }}>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="overview")} onClick={()=>setBusinessCaseTab("overview")}>
+              <span>{t("discovery.business_case_tab_overview", { defaultValue:"OVERVIEW" })}</span>{" "}
+              <span style={businessCaseTabMetaStyle(businessCaseTab==="overview", overviewProgress.complete)}>
+                ({overviewProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: overviewProgress.filled, total: overviewProgress.total, defaultValue: `${overviewProgress.filled}/${overviewProgress.total} filled` })})
+              </span>
+            </button>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="value")} onClick={()=>setBusinessCaseTab("value")}>
+              <span>{t("discovery.business_case_tab_value", { defaultValue:"VALUE" })}</span>{" "}
+              <span style={businessCaseTabMetaStyle(businessCaseTab==="value", valueProgress.complete)}>
+                ({valueProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: valueProgress.filled, total: valueProgress.total, defaultValue: `${valueProgress.filled}/${valueProgress.total} filled` })})
+              </span>
+            </button>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="delivery")} onClick={()=>setBusinessCaseTab("delivery")}>
+              <span>{t("discovery.business_case_tab_delivery", { defaultValue:"DELIVERY" })}</span>{" "}
+              <span style={businessCaseTabMetaStyle(businessCaseTab==="delivery", deliveryProgress.complete)}>
+                ({deliveryProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: deliveryProgress.filled, total: deliveryProgress.total, defaultValue: `${deliveryProgress.filled}/${deliveryProgress.total} filled` })})
+              </span>
+            </button>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="risk_governance")} onClick={()=>setBusinessCaseTab("risk_governance")}>
+              <span>{t("discovery.business_case_tab_risk_governance", { defaultValue:"RISK & GOVERNANCE" })}</span>{" "}
+              <span style={businessCaseTabMetaStyle(businessCaseTab==="risk_governance", riskGovernanceProgress.complete)}>
+                ({riskGovernanceProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: riskGovernanceProgress.filled, total: riskGovernanceProgress.total, defaultValue: `${riskGovernanceProgress.filled}/${riskGovernanceProgress.total} filled` })})
+              </span>
+            </button>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="decision")} onClick={()=>setBusinessCaseTab("decision")}>
+              <span>{t("discovery.business_case_tab_decision", { defaultValue:"DECISION" })}</span>{" "}
+              <span style={businessCaseTabMetaStyle(businessCaseTab==="decision", decisionProgress.complete)}>
+                ({decisionProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: decisionProgress.filled, total: decisionProgress.total, defaultValue: `${decisionProgress.filled}/${decisionProgress.total} filled` })})
+              </span>
+            </button>
+          </div>
+
+          <div style={{ maxHeight:"calc(100vh - 360px)", overflowY:"auto", paddingRight:8 }}>
+            {businessCaseTab==="overview" && (
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <TextAreaField label={t("discovery.business_case_field_executive_summary")} info={t("discovery.business_case_help_executive_summary", { defaultValue:"Summarize the opportunity, the rationale and the recommendation in a concise executive view." })} value={businessCaseForm.executive_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, executive_summary:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_problem_statement")} info={t("discovery.business_case_help_problem_statement", { defaultValue:"Describe the business problem that justifies the investment decision." })} value={businessCaseForm.problem_statement} onChange={v=>setBusinessCaseForm(p=>({ ...p, problem_statement:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_current_scenario")} info={t("discovery.business_case_help_current_scenario", { defaultValue:"Explain the current situation, including how the process or context works today." })} value={businessCaseForm.current_scenario} onChange={v=>setBusinessCaseForm(p=>({ ...p, current_scenario:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_proposed_solution")} info={t("discovery.business_case_help_proposed_solution", { defaultValue:"Describe the proposed solution direction at a level sufficient for evaluation." })} value={businessCaseForm.proposed_solution} onChange={v=>setBusinessCaseForm(p=>({ ...p, proposed_solution:v }))} />
+              </div>
+            )}
+
+            {businessCaseTab==="value" && (
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <TextAreaField label={t("discovery.business_case_field_expected_benefits")} info={t("discovery.business_case_help_expected_benefits", { defaultValue:"Register the expected benefits for users, operations or the business if the opportunity is implemented." })} value={businessCaseForm.expected_benefits} onChange={v=>setBusinessCaseForm(p=>({ ...p, expected_benefits:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_strategic_alignment")} info={t("discovery.business_case_help_strategic_alignment", { defaultValue:"Explain how this opportunity supports product, business or organizational strategy." })} value={businessCaseForm.strategic_alignment} onChange={v=>setBusinessCaseForm(p=>({ ...p, strategic_alignment:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_financial_impact")} info={t("discovery.business_case_help_financial_impact", { defaultValue:"Describe the expected financial effect, such as savings, revenue impact or avoided losses." })} value={businessCaseForm.financial_impact} onChange={v=>setBusinessCaseForm(p=>({ ...p, financial_impact:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_success_metrics")} info={t("discovery.business_case_help_success_metrics", { defaultValue:"List the outcomes or indicators that will demonstrate whether the initiative generated value." })} value={businessCaseForm.success_metrics} onChange={v=>setBusinessCaseForm(p=>({ ...p, success_metrics:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_baseline")} info={t("discovery.business_case_help_baseline", { defaultValue:"Record the current baseline so improvement can be measured against the present state." })} value={businessCaseForm.baseline} onChange={v=>setBusinessCaseForm(p=>({ ...p, baseline:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_target_outcome")} info={t("discovery.business_case_help_target_outcome", { defaultValue:"Define the target outcome expected after implementation or validation." })} value={businessCaseForm.target_outcome} onChange={v=>setBusinessCaseForm(p=>({ ...p, target_outcome:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_consequence_of_inaction")} info={t("discovery.business_case_help_consequence_of_inaction", { defaultValue:"Explain what is likely to happen if the organization chooses not to act." })} value={businessCaseForm.consequence_of_inaction} onChange={v=>setBusinessCaseForm(p=>({ ...p, consequence_of_inaction:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_cost_of_delay")} info={t("discovery.business_case_help_cost_of_delay", { defaultValue:"Describe the impact of postponing the decision or delaying implementation." })} value={businessCaseForm.cost_of_delay} onChange={v=>setBusinessCaseForm(p=>({ ...p, cost_of_delay:v }))} />
+              </div>
+            )}
+
+            {businessCaseTab==="delivery" && (
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <TextAreaField label={t("discovery.business_case_field_estimated_cost")} info={t("discovery.business_case_help_estimated_cost", { defaultValue:"Estimate the financial cost required to deliver the initiative at the expected scope." })} value={businessCaseForm.estimated_cost} onChange={v=>setBusinessCaseForm(p=>({ ...p, estimated_cost:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_estimated_effort")} info={t("discovery.business_case_help_estimated_effort", { defaultValue:"Estimate the level of effort, capacity or time needed to execute the initiative." })} value={businessCaseForm.estimated_effort} onChange={v=>setBusinessCaseForm(p=>({ ...p, estimated_effort:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_dependencies_summary")} info={t("discovery.business_case_help_dependencies_summary", { defaultValue:"Register the most important dependencies that influence delivery or viability." })} value={businessCaseForm.dependencies_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, dependencies_summary:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_critical_dependencies")} info={t("discovery.business_case_help_critical_dependencies", { defaultValue:"Detail the dependencies that are critical for the initiative to move forward." })} value={businessCaseForm.critical_dependencies} onChange={v=>setBusinessCaseForm(p=>({ ...p, critical_dependencies:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_dependency_readiness")} info={t("discovery.business_case_help_dependency_readiness", { defaultValue:"Assess whether the required dependencies are available, aligned and ready." })} value={businessCaseForm.dependency_readiness} onChange={v=>setBusinessCaseForm(p=>({ ...p, dependency_readiness:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_implementation_horizon")} info={t("discovery.business_case_help_implementation_horizon", { defaultValue:"Indicate the expected implementation horizon, such as short, medium or long term." })} value={businessCaseForm.implementation_horizon} onChange={v=>setBusinessCaseForm(p=>({ ...p, implementation_horizon:v }))} minHeight={44} />
+                <TextAreaField label={t("discovery.business_case_field_time_to_value")} info={t("discovery.business_case_help_time_to_value", { defaultValue:"Estimate how long it should take until meaningful value starts being realized." })} value={businessCaseForm.time_to_value} onChange={v=>setBusinessCaseForm(p=>({ ...p, time_to_value:v }))} minHeight={44} />
+              </div>
+            )}
+
+            {businessCaseTab==="risk_governance" && (
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <TextAreaField label={t("discovery.business_case_field_risks_summary")} info={t("discovery.business_case_help_risks_summary", { defaultValue:"Summarize the main risks that could affect success, cost, timing or adoption." })} value={businessCaseForm.risks_summary} onChange={v=>setBusinessCaseForm(p=>({ ...p, risks_summary:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_risk_mitigation_plan")} info={t("discovery.business_case_help_risk_mitigation_plan", { defaultValue:"Describe how the main identified risks can be reduced or managed." })} value={businessCaseForm.risk_mitigation_plan} onChange={v=>setBusinessCaseForm(p=>({ ...p, risk_mitigation_plan:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_contingency_plan")} info={t("discovery.business_case_help_contingency_plan", { defaultValue:"Explain what fallback or response plan should be used if key risks materialize." })} value={businessCaseForm.contingency_plan} onChange={v=>setBusinessCaseForm(p=>({ ...p, contingency_plan:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_assumptions")} info={t("discovery.business_case_help_assumptions", { defaultValue:"List the assumptions considered true for this analysis to remain valid." })} value={businessCaseForm.assumptions} onChange={v=>setBusinessCaseForm(p=>({ ...p, assumptions:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_constraints")} info={t("discovery.business_case_help_constraints", { defaultValue:"Describe the restrictions, limitations or boundaries that shape the recommendation." })} value={businessCaseForm.constraints} onChange={v=>setBusinessCaseForm(p=>({ ...p, constraints:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_key_stakeholders")} info={t("discovery.business_case_help_key_stakeholders", { defaultValue:"Identify the key stakeholders affected by, sponsoring or influencing the decision." })} value={businessCaseForm.key_stakeholders} onChange={v=>setBusinessCaseForm(p=>({ ...p, key_stakeholders:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_owner_name")} info={t("discovery.business_case_help_owner_name", { defaultValue:"Record who owns the business case and is accountable for moving it forward." })} value={businessCaseForm.owner_name} onChange={v=>setBusinessCaseForm(p=>({ ...p, owner_name:v }))} minHeight={44} />
+                <TextAreaField label={t("discovery.business_case_field_sponsor_name")} info={t("discovery.business_case_help_sponsor_name", { defaultValue:"Record the sponsor who supports or authorizes the initiative from a business perspective." })} value={businessCaseForm.sponsor_name} onChange={v=>setBusinessCaseForm(p=>({ ...p, sponsor_name:v }))} minHeight={44} />
+              </div>
+            )}
+
+            {businessCaseTab==="decision" && (
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <TextAreaField label={t("discovery.business_case_field_go_no_go_recommendation")} info={t("discovery.business_case_help_go_no_go_recommendation", { defaultValue:"State whether the recommendation is to proceed, not proceed or revisit before deciding." })} value={businessCaseForm.go_no_go_recommendation} onChange={v=>setBusinessCaseForm(p=>({ ...p, go_no_go_recommendation:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_recommended_option")} info={t("discovery.business_case_help_recommended_option", { defaultValue:"Identify the option that should be recommended among the evaluated alternatives." })} value={businessCaseForm.recommended_option} onChange={v=>setBusinessCaseForm(p=>({ ...p, recommended_option:v }))} minHeight={44} />
+                <TextAreaField label={t("discovery.business_case_field_alternatives_considered")} info={t("discovery.business_case_help_alternatives_considered", { defaultValue:"List the main alternatives considered before arriving at the recommendation." })} value={businessCaseForm.alternatives_considered} onChange={v=>setBusinessCaseForm(p=>({ ...p, alternatives_considered:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_why_this_option")} info={t("discovery.business_case_help_why_this_option", { defaultValue:"Explain why the recommended option is stronger than the other available alternatives." })} value={businessCaseForm.why_this_option} onChange={v=>setBusinessCaseForm(p=>({ ...p, why_this_option:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_decision_rationale")} info={t("discovery.business_case_help_decision_rationale", { defaultValue:"Summarize the reasoning that supports the final recommendation and decision path." })} value={businessCaseForm.decision_rationale} onChange={v=>setBusinessCaseForm(p=>({ ...p, decision_rationale:v }))} />
+                <TextAreaField label={t("discovery.business_case_field_evidence_strength")} info={t("discovery.business_case_help_evidence_strength", { defaultValue:"Assess how strong and reliable the supporting evidence is for this recommendation." })} value={businessCaseForm.evidence_strength} onChange={v=>setBusinessCaseForm(p=>({ ...p, evidence_strength:v }))} minHeight={44} />
+                <TextAreaField label={t("discovery.business_case_field_confidence_level")} info={t("discovery.business_case_help_confidence_level", { defaultValue:"Indicate the confidence level in the analysis and recommendation given the available evidence." })} value={businessCaseForm.confidence_level} onChange={v=>setBusinessCaseForm(p=>({ ...p, confidence_level:v }))} minHeight={44} />
+              </div>
+            )}
+          </div>
+
           <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-            <button className="btn-save" onClick={saveBusinessCase}>{businessCase ? "UPDATE BUSINESS CASE" : "CREATE BUSINESS CASE"}</button>
+            <button className="btn-save" onClick={saveBusinessCase}>{t("discovery.business_case_btn_save")}</button>
           </div>
         </StageSection>
       );
