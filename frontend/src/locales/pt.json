@@ -1186,6 +1186,8 @@
     "business_case_help_decision_rationale": "Resuma o raciocínio que sustenta a recomendação final e o caminho de decisão.",
     "business_case_help_evidence_strength": "Avalie quão fortes e confiáveis são as evidências que sustentam esta recomendação.",
     "business_case_help_confidence_level": "Indique o nível de confiança na análise e na recomendação dada a evidência disponível.",
+    "business_case_info_title": "Informações sobre business case",
+    "business_case_info_body": "Business Case\n\nObjetivo\nConsolidar o racional da oportunidade com evidências, benefícios esperados, custos, riscos e viabilidade para apoiar uma decisão de investimento.\n\nPara que serve\nUse Business Case para estruturar a justificativa executiva da oportunidade e facilitar a avaliação antes da decisão formal.\n\nQuando preencher\nPreencha esta seção quando a oportunidade já tiver evidências suficientes de discovery e precisar ser analisada sob a ótica de valor, esforço, riscos e recomendação.\n\nComo preencher\n1. Resuma o contexto e o problema.\n2. Descreva o cenário atual e a solução proposta.\n3. Registre benefícios esperados, alinhamento estratégico e impacto financeiro.\n4. Documente custos, esforço, riscos, dependências, premissas e restrições.\n5. Finalize com uma recomendação go / no-go para apoiar a tomada de decisão.",
     "project_charter_eyebrow": "PROJECT CHARTER",
     "project_charter_field_project_name": "NOME DO PROJETO",
     "project_charter_field_project_purpose": "PROPÓSITO DO PROJETO",
