@@ -287,7 +287,7 @@ def _get_latest_assessment(opp_id: str, db: Session) -> Optional[OpportunityAsse
 
 
 def _get_phase_skips(opp_id: str, db: Session) -> Dict[str, Optional[PhaseSkipOut]]:
-    phases = ["discover", "evaluate", "decide", "promotion_gate"]
+    phases = ["discover", "understand", "learn", "explore", "experiment", "validate", "evaluate", "decide", "promotion_gate"]
     rows = (
         db.query(OppPhaseSkip)
         .filter(OppPhaseSkip.opportunity_id == opp_id, OppPhaseSkip.reverted_at.is_(None))
@@ -496,7 +496,7 @@ def delete_opportunity_decision(decision_id: str, db: Session = Depends(get_db))
 
 # ── Phase Skips ───────────────────────────────────────────────────────────────
 
-VALID_PHASES = {"discover", "evaluate", "decide", "promotion_gate"}
+VALID_PHASES = {"discover", "understand", "learn", "explore", "experiment", "validate", "evaluate", "decide", "promotion_gate"}
 
 class PhaseSkipCreate(BaseModel):
     phase: str

@@ -498,6 +498,8 @@ def run_migrations():
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS responsible VARCHAR(300)"))
         conn.execute(text("ALTER TABLE decisions ADD COLUMN IF NOT EXISTS decision_date TIMESTAMP"))
         conn.execute(text("ALTER TABLE vpc_canvas ADD COLUMN IF NOT EXISTS opportunity_id VARCHAR(36)"))
+        conn.execute(text("ALTER TABLE discovery_success_metrics ADD COLUMN IF NOT EXISTS status VARCHAR(30) NOT NULL DEFAULT 'draft'"))
+        conn.execute(text("UPDATE discovery_success_metrics SET status = 'draft' WHERE status IS NULL OR status = ''"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_risks_opportunity ON risks(opportunity_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_decisions_opportunity_ref ON decisions(opportunity_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_vpc_canvas_opportunity ON vpc_canvas(opportunity_id)"))

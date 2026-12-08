@@ -20,7 +20,7 @@ from app.models.discovery import (
     DiscoveryAssumption, AssumptionType, AssumptionStatus, UncertaintyLevel,
     DiscoverySolutionIdea, SolutionComplexity, SolutionStatus,
     DiscoveryExperiment, ExperimentMethod, ExperimentStatus,
-    DiscoverySuccessMetric, MetricType,
+    DiscoverySuccessMetric, MetricType, SuccessMetricStatus,
 )
 from app.models.risk import Risk, RiskLink, RiskLinkType, RiskStatus
 
@@ -1064,6 +1064,7 @@ def delete_experiment(id: str, db: Session = Depends(get_db)):
 class SuccessMetricCreate(BaseModel):
     metric: str
     metric_type: MetricType
+    status: SuccessMetricStatus = SuccessMetricStatus.draft
     baseline: Optional[str] = None
     target: Optional[str] = None
     data_source: Optional[str] = None
@@ -1073,6 +1074,7 @@ class SuccessMetricCreate(BaseModel):
 class SuccessMetricUpdate(BaseModel):
     metric: Optional[str] = None
     metric_type: Optional[MetricType] = None
+    status: Optional[SuccessMetricStatus] = None
     baseline: Optional[str] = None
     target: Optional[str] = None
     data_source: Optional[str] = None
@@ -1081,6 +1083,7 @@ class SuccessMetricUpdate(BaseModel):
 
 class SuccessMetricOut(BaseModel):
     id: str; opportunity_id: str; metric: str; metric_type: MetricType
+    status: SuccessMetricStatus
     baseline: Optional[str] = None; target: Optional[str] = None
     data_source: Optional[str] = None; measurement_frequency: Optional[str] = None
     responsible: Optional[str] = None

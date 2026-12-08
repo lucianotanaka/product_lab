@@ -164,6 +164,13 @@ class MetricType(str, Enum):
     data_reliability = "data_reliability"
 
 
+class SuccessMetricStatus(str, Enum):
+    draft      = "draft"
+    active     = "active"
+    achieved   = "achieved"
+    deprecated = "deprecated"
+
+
 class ResearchStatus(str, Enum):
     planned     = "planned"
     in_progress = "in_progress"
@@ -454,6 +461,7 @@ class DiscoverySuccessMetric(Base):
     opportunity_id        = Column(String(36), nullable=False, index=True)
     metric                = Column(String(300), nullable=False)
     metric_type           = Column(SAE(MetricType), nullable=False)
+    status                = Column(SAE(SuccessMetricStatus), default=SuccessMetricStatus.draft, nullable=False)
     baseline              = Column(String(200))
     target                = Column(String(200))
     data_source           = Column(String(200))
