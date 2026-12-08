@@ -201,6 +201,7 @@ function DataList({
   showOnlyActiveItem = false,
   paginationLabel,
   maxVisibleItems,
+  hideStatusBadge = false,
 }:{
   items:DiscoveryItem[];
   emptyMessage:string;
@@ -212,6 +213,7 @@ function DataList({
   showOnlyActiveItem?:boolean;
   paginationLabel?:string;
   maxVisibleItems?:number;
+  hideStatusBadge?:boolean;
 }) {
   if (!items.length) return <EmptyState message={emptyMessage} />;
 
@@ -249,7 +251,7 @@ function DataList({
                 )}
               </div>
               <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-                {item.status && <span style={{ fontSize:8, letterSpacing:1, padding:"2px 6px", border:"1px solid rgba(0,212,255,0.2)", color:"#7899b0" }}>{item.status.toUpperCase()}</span>}
+                {item.status && !hideStatusBadge && <span style={{ fontSize:8, letterSpacing:1, padding:"2px 6px", border:"1px solid rgba(0,212,255,0.2)", color:"#7899b0" }}>{item.status.toUpperCase()}</span>}
                 {onEdit && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px" }} onClick={(e)=>{ e.stopPropagation(); onEdit(item); }}>{activeLabel?.includes("ACTIVE") ? "EDITING" : "EDIT"}</button>}
                 {onDelete && <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px", color:"#ff7788", borderColor:"rgba(255,119,136,0.35)" }} onClick={(e)=>{ e.stopPropagation(); onDelete(item); }}>DEL</button>}
               </div>
@@ -826,7 +828,7 @@ function StakeholdersMultiSelect({
 
 type JourneyStage = "discover" | "evaluate" | "decide";
 type ViewStage = "discover" | "evaluate" | "decide" | "promotion_gate";
-type DiscoverSection = "understand" | "learn" | "explore" | "validate";
+type DiscoverSection = "understand" | "learn" | "explore" | "experiment" | "validate";
 type TabStatus = "empty" | "partial" | "complete";
 
 const JOURNEY_STAGES: ViewStage[] = ["discover","evaluate","decide"];
@@ -1119,7 +1121,13 @@ export default function DiscoveryPage() {
   const [viewingSolutionId, setViewingSolutionId] = useState<string|null>(null);
   const [solutionNavIndex, setSolutionNavIndex] = useState(0);
   const [editingAssumptionId, setEditingAssumptionId] = useState<string|null>(null);
+  const [viewingAssumptionId, setViewingAssumptionId] = useState<string|null>(null);
+  const [showAssumptionForm, setShowAssumptionForm] = useState(false);
+  const [assumptionNavIndex, setAssumptionNavIndex] = useState(0);
   const [editingExperimentId, setEditingExperimentId] = useState<string|null>(null);
+  const [viewingExperimentId, setViewingExperimentId] = useState<string|null>(null);
+  const [showExperimentForm, setShowExperimentForm] = useState(false);
+  const [experimentNavIndex, setExperimentNavIndex] = useState(0);
   const [editingMetricId, setEditingMetricId] = useState<string|null>(null);
   const [editingDecisionId, setEditingDecisionId] = useState<string|null>(null);
   const [editingAffectedAreaId, setEditingAffectedAreaId] = useState<string|null>(null);
@@ -1143,9 +1151,9 @@ export default function DiscoveryPage() {
     const savedTab = localStorage.getItem(discoveryDetailTabStorageKey);
     return savedTab === "journey" ? "journey" : "opportunity";
   });
-  const [activeDiscoverSection, setActiveDiscoverSection] = useState<DiscoverSection>(()=>{
+  const [activeDiscoverSection, setActiveDiscoverSection] = useState<DiscoverSection>(()=> {
     const savedSection = localStorage.getItem(discoveryDiscoverSectionStorageKey);
-    return savedSection === "learn" || savedSection === "explore" || savedSection === "validate" ? savedSection : "understand";
+    return savedSection === "learn" || savedSection === "explore" || savedSection === "experiment" || savedSection === "validate" ? savedSection : "understand";
   });
   const [showResearchForm, setShowResearchForm] = useState(false);
   const [showResearchInfo, setShowResearchInfo] = useState(false);
@@ -1170,7 +1178,7 @@ export default function DiscoveryPage() {
 
   useEffect(()=>{
     const savedSection = localStorage.getItem(discoveryDiscoverSectionStorageKey);
-    setActiveDiscoverSection(savedSection === "learn" || savedSection === "explore" || savedSection === "validate" ? savedSection : "understand");
+    setActiveDiscoverSection(savedSection === "learn" || savedSection === "explore" || savedSection === "experiment" || savedSection === "validate" ? savedSection : "understand");
   },[discoveryDiscoverSectionStorageKey]);
 
   useEffect(()=>{
@@ -1713,6 +1721,7 @@ export default function DiscoveryPage() {
         status: assumptionForm.status,
       });
       setAssumptionForm(EMPTY_ASSUMPTION_FORM);
+      setShowAssumptionForm(false);
       await reloadDiscoverData();
       await loadStageCounts(selectedOpp.id);
     }catch{
@@ -1735,6 +1744,7 @@ export default function DiscoveryPage() {
         status: experimentForm.status,
       });
       setExperimentForm(EMPTY_EXPERIMENT_FORM);
+      setShowExperimentForm(false);
       await reloadDiscoverData();
       await loadStageCounts(selectedOpp.id);
     }catch{
@@ -1896,23 +1906,11 @@ export default function DiscoveryPage() {
     }catch{ setError(t("discovery.err_save")); }
   };
 
-  const startEditAssumption = (item:DiscoveryItem)=>{
-    setEditingAssumptionId(item.id);
-    setAssumptionForm({
-      hypothesis: item.hypothesis || item.title || "",
-      assumption_type: (item as unknown as { assumption_type?:string }).assumption_type || "business",
-      impact: (item as unknown as { impact?:string }).impact || "medium",
-      uncertainty_level: (item as unknown as { uncertainty_level?:string }).uncertainty_level || "high",
-      existing_evidence: (item as unknown as { existing_evidence?:string }).existing_evidence || "",
-      validation_method: (item as unknown as { validation_method?:string }).validation_method || "",
-      status: item.status || "unvalidated",
-    });
-  };
-
   const saveAssumption = async()=>{
-    if(!editingAssumptionId || !assumptionForm.hypothesis.trim()) return;
+    const targetAssumptionId = editingAssumptionId || viewingAssumptionId;
+    if(!targetAssumptionId || !assumptionForm.hypothesis.trim()) return;
     try{
-      await apiPatch(`/discovery/assumptions/${editingAssumptionId}`, {
+      await apiPatch(`/discovery/assumptions/${targetAssumptionId}`, {
         hypothesis: assumptionForm.hypothesis,
         assumption_type: assumptionForm.assumption_type,
         impact: assumptionForm.impact,
@@ -1922,7 +1920,6 @@ export default function DiscoveryPage() {
         status: assumptionForm.status,
       });
       setEditingAssumptionId(null);
-      setAssumptionForm(EMPTY_ASSUMPTION_FORM);
       await reloadDiscoverData();
     }catch{ setError(t("discovery.err_save")); }
   };
@@ -1935,25 +1932,11 @@ export default function DiscoveryPage() {
     }catch{ setError(t("discovery.err_save")); }
   };
 
-  const startEditExperiment = (item:DiscoveryItem)=>{
-    setEditingExperimentId(item.id);
-    setExperimentForm({
-      method: (item as unknown as { method?:string }).method || "interview",
-      assumption_id: (item as unknown as { assumption_id?:string }).assumption_id || "",
-      participants: (item as unknown as { participants?:string }).participants || "",
-      success_criteria: (item as unknown as { success_criteria?:string }).success_criteria || "",
-      result: (item as unknown as { result?:string }).result || "",
-      evidence: (item as unknown as { evidence?:string }).evidence || "",
-      conclusion: (item as unknown as { conclusion?:string }).conclusion || "",
-      next_action: (item as unknown as { next_action?:string }).next_action || "",
-      status: item.status || "planned",
-    });
-  };
-
   const saveExperiment = async()=>{
-    if(!editingExperimentId) return;
+    const targetExperimentId = editingExperimentId || viewingExperimentId;
+    if(!targetExperimentId) return;
     try{
-      await apiPatch(`/discovery/experiments/${editingExperimentId}`, {
+      await apiPatch(`/discovery/experiments/${targetExperimentId}`, {
         method: experimentForm.method,
         assumption_id: experimentForm.assumption_id || null,
         participants: experimentForm.participants || null,
@@ -1965,7 +1948,6 @@ export default function DiscoveryPage() {
         status: experimentForm.status,
       });
       setEditingExperimentId(null);
-      setExperimentForm(EMPTY_EXPERIMENT_FORM);
       await reloadDiscoverData();
     }catch{ setError(t("discovery.err_save")); }
   };
@@ -2170,6 +2152,49 @@ export default function DiscoveryPage() {
   const researchItemsForActiveInsight = insightActiveId
     ? researchItems.filter(item => item.id === ((activeInsightItem as unknown as { research_id?:string|null } | null)?.research_id || ""))
     : researchItems;
+  const assumptionActiveId = viewingAssumptionId || editingAssumptionId;
+  const activeAssumptionItem = assumptionActiveId
+    ? assumptionItems.find(item => item.id === assumptionActiveId) ?? null
+    : null;
+  const filteredExperimentItems = assumptionActiveId
+    ? experimentItems.filter(item => ((item as unknown as { assumption_id?:string|null }).assumption_id || "") === assumptionActiveId)
+    : experimentItems;
+  const experimentActiveId = viewingExperimentId || editingExperimentId;
+  const activeExperimentItem = experimentActiveId
+    ? filteredExperimentItems.find(item => item.id === experimentActiveId) ?? null
+    : null;
+  const activeExperimentIndex = experimentActiveId ? filteredExperimentItems.findIndex(item => item.id === experimentActiveId) : -1;
+  const safeExperimentNavIndex = filteredExperimentItems.length ? Math.min(experimentNavIndex, filteredExperimentItems.length - 1) : 0;
+  const experimentPaginationLabel = filteredExperimentItems.length ? `${safeExperimentNavIndex + 1}/${filteredExperimentItems.length}` : undefined;
+  const hasExperimentPrev = experimentActiveId && activeExperimentIndex >= 0 ? activeExperimentIndex > 0 : safeExperimentNavIndex > 0;
+  const hasExperimentNext = experimentActiveId && activeExperimentIndex >= 0 ? activeExperimentIndex < filteredExperimentItems.length - 1 : filteredExperimentItems.length > 0 && safeExperimentNavIndex < filteredExperimentItems.length - 1;
+  const activeAssumptionIndex = assumptionActiveId ? assumptionItems.findIndex(item => item.id === assumptionActiveId) : -1;
+  const safeAssumptionNavIndex = assumptionItems.length ? Math.min(assumptionNavIndex, assumptionItems.length - 1) : 0;
+  const assumptionPaginationLabel = assumptionItems.length ? `${safeAssumptionNavIndex + 1}/${assumptionItems.length}` : undefined;
+  const hasAssumptionPrev = assumptionActiveId && activeAssumptionIndex >= 0 ? activeAssumptionIndex > 0 : safeAssumptionNavIndex > 0;
+  const hasAssumptionNext = assumptionActiveId && activeAssumptionIndex >= 0 ? activeAssumptionIndex < assumptionItems.length - 1 : assumptionItems.length > 0 && safeAssumptionNavIndex < assumptionItems.length - 1;
+  const loadedAssumptionForm = activeAssumptionItem ? {
+    hypothesis: activeAssumptionItem.hypothesis || activeAssumptionItem.title || "",
+    assumption_type: (activeAssumptionItem as unknown as { assumption_type?:string }).assumption_type || "business",
+    impact: (activeAssumptionItem as unknown as { impact?:string }).impact || "medium",
+    uncertainty_level: (activeAssumptionItem as unknown as { uncertainty_level?:string }).uncertainty_level || "high",
+    existing_evidence: (activeAssumptionItem as unknown as { existing_evidence?:string }).existing_evidence || "",
+    validation_method: (activeAssumptionItem as unknown as { validation_method?:string }).validation_method || "",
+    status: activeAssumptionItem.status || "unvalidated",
+  } : EMPTY_ASSUMPTION_FORM;
+  const assumptionDirty = !!viewingAssumptionId && JSON.stringify(assumptionForm) !== JSON.stringify(loadedAssumptionForm);
+  const loadedExperimentForm = activeExperimentItem ? {
+    method: (activeExperimentItem as unknown as { method?:string }).method || "interview",
+    assumption_id: (activeExperimentItem as unknown as { assumption_id?:string }).assumption_id || "",
+    participants: (activeExperimentItem as unknown as { participants?:string }).participants || "",
+    success_criteria: (activeExperimentItem as unknown as { success_criteria?:string }).success_criteria || "",
+    result: (activeExperimentItem as unknown as { result?:string }).result || "",
+    evidence: (activeExperimentItem as unknown as { evidence?:string }).evidence || "",
+    conclusion: (activeExperimentItem as unknown as { conclusion?:string }).conclusion || "",
+    next_action: (activeExperimentItem as unknown as { next_action?:string }).next_action || "",
+    status: activeExperimentItem.status || "planned",
+  } : EMPTY_EXPERIMENT_FORM;
+  const experimentDirty = !!viewingExperimentId && JSON.stringify(experimentForm) !== JSON.stringify(loadedExperimentForm);
   const solutionActiveId = viewingSolutionId || editingSolutionId;
   const activeSolutionItem = solutionActiveId
     ? solutionItems.find(item => item.id === solutionActiveId) ?? null
@@ -2270,7 +2295,7 @@ export default function DiscoveryPage() {
 
       return (
         <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(4, minmax(0,1fr))", gap:10 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(5, minmax(0,1fr))", gap:10 }}>
             <MiniSummaryCard
               title={t("discovery.group_understand")}
               value={problemStatement || jtbdItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")}
@@ -2281,7 +2306,8 @@ export default function DiscoveryPage() {
             />
             <MiniSummaryCard title={t("discovery.group_learn")} value={researchItems.length > 0 || insightItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${researchItems.length} research · ${insightItems.length} insights`} active={activeDiscoverSection==="learn"} clickable onClick={()=>setActiveDiscoverSection("learn")} />
             <MiniSummaryCard title={t("discovery.group_explore")} value={solutionItems.length > 0 || vpcCanvases.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${solutionItems.length} solution ideas · ${vpcCanvases.length} VPC`} active={activeDiscoverSection==="explore"} clickable onClick={()=>setActiveDiscoverSection("explore")} />
-            <MiniSummaryCard title={t("discovery.group_validate")} value={assumptionItems.length > 0 || experimentItems.length > 0 || metricItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${assumptionItems.length} assumptions · ${experimentItems.length} experiments · ${metricItems.length} metrics`} active={activeDiscoverSection==="validate"} clickable onClick={()=>setActiveDiscoverSection("validate")} />
+            <MiniSummaryCard title={t("discovery.group_experiment")} value={assumptionItems.length > 0 || experimentItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${assumptionItems.length} assumptions · ${experimentItems.length} experiments`} active={activeDiscoverSection==="experiment"} clickable onClick={()=>setActiveDiscoverSection("experiment")} />
+            <MiniSummaryCard title={t("discovery.group_validate")} value={metricItems.length > 0 ? t("discovery.understand_status_in_progress") : t("discovery.understand_status_empty")} subtitle={`${metricItems.length} metrics`} active={activeDiscoverSection==="validate"} clickable onClick={()=>setActiveDiscoverSection("validate")} />
           </div>
 
           <div style={{ maxHeight:"calc(100vh - 280px)", overflowY:"auto", paddingRight:8 }}>
@@ -2353,7 +2379,7 @@ export default function DiscoveryPage() {
                         <button
                           type="button"
                           onClick={()=>setShowResearchInfo(v=>!v)}
-                          title="Research info"
+                          title={t("discovery.learn_research_info_title")}
                           style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
                         >i</button>
                       </div>
@@ -2690,7 +2716,7 @@ export default function DiscoveryPage() {
                         <button
                           type="button"
                           onClick={()=>setShowInsightInfo(v=>!v)}
-                          title="Insights info"
+                          title={t("discovery.learn_insight_info_title")}
                           style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
                         >i</button>
                       </div>
@@ -2819,9 +2845,9 @@ export default function DiscoveryPage() {
                       <>
                         <div style={{ marginTop:12 }}>
                           <TextAreaField label={t("discovery.learn_insight_label")} value={insightForm.insight} onChange={v=>setInsightForm(p=>({ ...p, insight:v }))} minHeight={80} />
-                          <Fld lbl="LINKED RESEARCH">
+                          <Fld lbl={t("discovery.learn_linked_research_label")}>
                             <select className="mod-select" value={insightForm.research_id} onChange={e=>setInsightForm(p=>({ ...p, research_id:e.target.value }))}>
-                              <option value="">— NO LINKED RESEARCH —</option>
+                              <option value="">{t("discovery.learn_linked_research_none")}</option>
                               {researchItems.map((researchItem, index)=>(
                                 <option key={researchItem.id} value={researchItem.id}>
                                   {(researchItem.title || researchItem.name || researchItem.summary || `${t("discovery.tab_research")} ${index + 1}`).toString().slice(0, 80)}
@@ -3020,7 +3046,7 @@ export default function DiscoveryPage() {
                           <TextAreaField label={t("discovery.solution_field_dependencies")} value={solutionForm.dependencies} onChange={v=>setSolutionForm(p=>({ ...p, dependencies:v }))} minHeight={88} />
                         </div>
 
-                        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <div style={{ display:"grid", gridTemplateColumns:"minmax(0, 1.08fr) minmax(0, 0.92fr)", gap:12 }}>
                           <TextAreaField label={t("discovery.solution_field_problem")} value={solutionForm.related_problem} onChange={v=>setSolutionForm(p=>({ ...p, related_problem:v }))} minHeight={72} />
                           <TextAreaField label={t("discovery.solution_field_benefit")} value={solutionForm.expected_benefit} onChange={v=>setSolutionForm(p=>({ ...p, expected_benefit:v }))} minHeight={72} />
                         </div>
@@ -3154,60 +3180,343 @@ export default function DiscoveryPage() {
               </StageSection>
             )}
 
+            {activeDiscoverSection==="experiment" && (
+              <StageSection title={t("discovery.group_experiment")} subtitle={t("discovery.group_experiment_subtitle")}>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12 }}>
+                  <div>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
+                      <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1 }}>{t("discovery.tab_assumptions")}</div>
+                      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                        {assumptionItems.length > 1 && (
+                          <ItemNavigator
+                            currentIndex={assumptionActiveId && activeAssumptionIndex >= 0 ? activeAssumptionIndex : safeAssumptionNavIndex}
+                            total={assumptionItems.length}
+                            canPrev={hasAssumptionPrev}
+                            canNext={hasAssumptionNext}
+                            prevLabel={t("backlog.btn_prev")}
+                            nextLabel={t("backlog.btn_next")}
+                            onPrev={()=>{
+                              if (assumptionActiveId && activeAssumptionIndex > 0) {
+                                const target = assumptionItems[activeAssumptionIndex - 1];
+                                if (!target) return;
+                                setViewingAssumptionId(target.id);
+                                setEditingAssumptionId(null);
+                                setAssumptionNavIndex(activeAssumptionIndex - 1);
+                                setAssumptionForm({
+                                  hypothesis: target.hypothesis || target.title || "",
+                                  assumption_type: (target as unknown as { assumption_type?:string }).assumption_type || "business",
+                                  impact: (target as unknown as { impact?:string }).impact || "medium",
+                                  uncertainty_level: (target as unknown as { uncertainty_level?:string }).uncertainty_level || "high",
+                                  existing_evidence: (target as unknown as { existing_evidence?:string }).existing_evidence || "",
+                                  validation_method: (target as unknown as { validation_method?:string }).validation_method || "",
+                                  status: target.status || "unvalidated",
+                                });
+                                return;
+                              }
+                              if (!hasAssumptionPrev) return;
+                              setAssumptionNavIndex(index => Math.max(0, index - 1));
+                            }}
+                            onNext={()=>{
+                              if (assumptionActiveId && activeAssumptionIndex >= 0 && activeAssumptionIndex < assumptionItems.length - 1) {
+                                const target = assumptionItems[activeAssumptionIndex + 1];
+                                if (!target) return;
+                                setViewingAssumptionId(target.id);
+                                setEditingAssumptionId(null);
+                                setAssumptionNavIndex(activeAssumptionIndex + 1);
+                                setAssumptionForm({
+                                  hypothesis: target.hypothesis || target.title || "",
+                                  assumption_type: (target as unknown as { assumption_type?:string }).assumption_type || "business",
+                                  impact: (target as unknown as { impact?:string }).impact || "medium",
+                                  uncertainty_level: (target as unknown as { uncertainty_level?:string }).uncertainty_level || "high",
+                                  existing_evidence: (target as unknown as { existing_evidence?:string }).existing_evidence || "",
+                                  validation_method: (target as unknown as { validation_method?:string }).validation_method || "",
+                                  status: target.status || "unvalidated",
+                                });
+                                return;
+                              }
+                              if (!hasAssumptionNext) return;
+                              setAssumptionNavIndex(index => Math.min(assumptionItems.length - 1, index + 1));
+                            }}
+                          />
+                        )}
+                        {(editingAssumptionId || viewingAssumptionId || showAssumptionForm) && (
+                          <button
+                            className="btn-icon"
+                            style={{ fontSize:8, padding:"3px 8px" }}
+                            onClick={()=>{
+                              setEditingAssumptionId(null);
+                              setViewingAssumptionId(null);
+                              setAssumptionForm(EMPTY_ASSUMPTION_FORM);
+                              setShowAssumptionForm(false);
+                            }}
+                          >
+                            {t("discovery.btn_close")}
+                          </button>
+                        )}
+                        {!viewingAssumptionId && !editingAssumptionId && !showAssumptionForm && (
+                          <button
+                            className="btn-icon"
+                            style={{ fontSize:8, padding:"3px 8px" }}
+                            onClick={()=>{
+                              setEditingAssumptionId(null);
+                              setViewingAssumptionId(null);
+                              setAssumptionForm(EMPTY_ASSUMPTION_FORM);
+                              setShowAssumptionForm(true);
+                            }}
+                          >
+                            {t("discovery.btn_new_assumption")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <DataList
+                      items={assumptionItems}
+                      emptyMessage={t("discovery.assumptions_empty")}
+                      onDelete={deleteAssumption}
+                      onView={(item)=>{
+                        if (editingAssumptionId === item.id) return;
+                        const nextViewingId = viewingAssumptionId === item.id ? null : item.id;
+                        const nextIndex = assumptionItems.findIndex(assumption => assumption.id === item.id);
+                        if (nextIndex >= 0) setAssumptionNavIndex(nextIndex);
+                        setViewingAssumptionId(nextViewingId);
+                        setEditingAssumptionId(null);
+                        if (nextViewingId) {
+                          setAssumptionForm({
+                            hypothesis: item.hypothesis || item.title || "",
+                            assumption_type: (item as unknown as { assumption_type?:string }).assumption_type || "business",
+                            impact: (item as unknown as { impact?:string }).impact || "medium",
+                            uncertainty_level: (item as unknown as { uncertainty_level?:string }).uncertainty_level || "high",
+                            existing_evidence: (item as unknown as { existing_evidence?:string }).existing_evidence || "",
+                            validation_method: (item as unknown as { validation_method?:string }).validation_method || "",
+                            status: item.status || "unvalidated",
+                          });
+                        } else {
+                          setAssumptionForm(EMPTY_ASSUMPTION_FORM);
+                        }
+                      }}
+                      activeItemId={assumptionActiveId}
+                      activeLabel={editingAssumptionId
+                        ? t("discovery.assumption_active_item_label", { defaultValue:"ACTIVE ASSUMPTION" })
+                        : t("discovery.assumption_viewing_item_label", { defaultValue:"VIEWING ASSUMPTION" })
+                      }
+                      paginationLabel={assumptionPaginationLabel}
+                      showOnlyActiveItem={!!assumptionActiveId}
+                      maxVisibleItems={3}
+                      hideStatusBadge
+                    />
+                  </div>
+                  <div>
+                    {(showAssumptionForm || assumptionActiveId || assumptionItems.length === 0) && (
+                      <>
+                        <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12 }}>
+                          <TextAreaField label={t("discovery.assumption_field_hypothesis")} value={assumptionForm.hypothesis} onChange={v=>setAssumptionForm(p=>({ ...p, hypothesis:v }))} />
+                          <Fld lbl={t("discovery.assumption_field_type")}><select className="mod-select" value={assumptionForm.assumption_type} onChange={e=>setAssumptionForm(p=>({ ...p, assumption_type:e.target.value }))}><option value="business">{t("discovery.assumption_type_desirability", { defaultValue:"NEGÓCIO" })}</option><option value="user">{t("discovery.assumption_type_value", { defaultValue:"USUÁRIO" })}</option><option value="technical">{t("discovery.assumption_type_technology", { defaultValue:"TÉCNICO" })}</option><option value="market">{t("discovery.assumption_type_process", { defaultValue:"MERCADO" })}</option></select></Fld>
+                          <Fld lbl={t("discovery.assumption_field_impact")}><select className="mod-select" value={assumptionForm.impact} onChange={e=>setAssumptionForm(p=>({ ...p, impact:e.target.value }))}><option value="low">{t("discovery.impact_low")}</option><option value="medium">{t("discovery.impact_medium")}</option><option value="high">{t("discovery.impact_high")}</option></select></Fld>
+                          <Fld lbl={t("discovery.assumption_field_uncertainty")}><select className="mod-select" value={assumptionForm.uncertainty_level} onChange={e=>setAssumptionForm(p=>({ ...p, uncertainty_level:e.target.value }))}><option value="low">{t("discovery.uncertainty_low")}</option><option value="medium">{t("discovery.uncertainty_medium")}</option><option value="high">{t("discovery.uncertainty_high")}</option></select></Fld>
+                          <TextAreaField label={t("discovery.assumption_field_evidence")} value={assumptionForm.existing_evidence} onChange={v=>setAssumptionForm(p=>({ ...p, existing_evidence:v }))} />
+                          <TextAreaField label={t("discovery.assumption_field_validation")} value={assumptionForm.validation_method} onChange={v=>setAssumptionForm(p=>({ ...p, validation_method:v }))} />
+                        </div>
+                        <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+                          <button
+                            className="btn-save"
+                            onClick={viewingAssumptionId && !editingAssumptionId ? saveAssumption : (editingAssumptionId ? saveAssumption : createAssumption)}
+                            disabled={viewingAssumptionId && !editingAssumptionId ? !assumptionDirty : false}
+                          >
+                            {viewingAssumptionId && !editingAssumptionId
+                              ? t("discovery.btn_save")
+                              : (editingAssumptionId
+                                ? t("discovery.assumption_btn_update", { defaultValue:"ATUALIZAR HIPÓTESE" })
+                                : t("discovery.assumption_btn_add", { defaultValue:"ADICIONAR HIPÓTESE" }))}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
+                      <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1 }}>{t("discovery.tab_experiments")}</div>
+                      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                        {filteredExperimentItems.length > 1 && (
+                          <ItemNavigator
+                            currentIndex={experimentActiveId && activeExperimentIndex >= 0 ? activeExperimentIndex : safeExperimentNavIndex}
+                            total={filteredExperimentItems.length}
+                            canPrev={hasExperimentPrev}
+                            canNext={hasExperimentNext}
+                            prevLabel={t("backlog.btn_prev")}
+                            nextLabel={t("backlog.btn_next")}
+                            onPrev={()=>{
+                              if (experimentActiveId && activeExperimentIndex > 0) {
+                                const target = filteredExperimentItems[activeExperimentIndex - 1];
+                                if (!target) return;
+                                setViewingExperimentId(target.id);
+                                setEditingExperimentId(null);
+                                setExperimentNavIndex(activeExperimentIndex - 1);
+                                setExperimentForm({
+                                  method: (target as unknown as { method?:string }).method || "interview",
+                                  assumption_id: (target as unknown as { assumption_id?:string }).assumption_id || "",
+                                  participants: (target as unknown as { participants?:string }).participants || "",
+                                  success_criteria: (target as unknown as { success_criteria?:string }).success_criteria || "",
+                                  result: (target as unknown as { result?:string }).result || "",
+                                  evidence: (target as unknown as { evidence?:string }).evidence || "",
+                                  conclusion: (target as unknown as { conclusion?:string }).conclusion || "",
+                                  next_action: (target as unknown as { next_action?:string }).next_action || "",
+                                  status: target.status || "planned",
+                                });
+                                return;
+                              }
+                              if (!hasExperimentPrev) return;
+                              setExperimentNavIndex(index => Math.max(0, index - 1));
+                            }}
+                            onNext={()=>{
+                              if (experimentActiveId && activeExperimentIndex >= 0 && activeExperimentIndex < filteredExperimentItems.length - 1) {
+                                const target = filteredExperimentItems[activeExperimentIndex + 1];
+                                if (!target) return;
+                                setViewingExperimentId(target.id);
+                                setEditingExperimentId(null);
+                                setExperimentNavIndex(activeExperimentIndex + 1);
+                                setExperimentForm({
+                                  method: (target as unknown as { method?:string }).method || "interview",
+                                  assumption_id: (target as unknown as { assumption_id?:string }).assumption_id || "",
+                                  participants: (target as unknown as { participants?:string }).participants || "",
+                                  success_criteria: (target as unknown as { success_criteria?:string }).success_criteria || "",
+                                  result: (target as unknown as { result?:string }).result || "",
+                                  evidence: (target as unknown as { evidence?:string }).evidence || "",
+                                  conclusion: (target as unknown as { conclusion?:string }).conclusion || "",
+                                  next_action: (target as unknown as { next_action?:string }).next_action || "",
+                                  status: target.status || "planned",
+                                });
+                                return;
+                              }
+                              if (!hasExperimentNext) return;
+                              setExperimentNavIndex(index => Math.min(filteredExperimentItems.length - 1, index + 1));
+                            }}
+                          />
+                        )}
+                        {(editingExperimentId || viewingExperimentId || showExperimentForm) && (
+                          <button
+                            className="btn-icon"
+                            style={{ fontSize:8, padding:"3px 8px" }}
+                            onClick={()=>{
+                              setEditingExperimentId(null);
+                              setViewingExperimentId(null);
+                              setExperimentForm(EMPTY_EXPERIMENT_FORM);
+                              setShowExperimentForm(false);
+                            }}
+                          >
+                            {t("discovery.btn_close")}
+                          </button>
+                        )}
+                        {!viewingExperimentId && !editingExperimentId && !showExperimentForm && (
+                          <button
+                            className="btn-icon"
+                            style={{ fontSize:8, padding:"3px 8px" }}
+                            onClick={()=>{
+                              setEditingExperimentId(null);
+                              setViewingExperimentId(null);
+                              setExperimentForm(EMPTY_EXPERIMENT_FORM);
+                              setShowExperimentForm(true);
+                            }}
+                          >
+                            {t("discovery.btn_new_experiment")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <DataList
+                      items={filteredExperimentItems.map(item => ({
+                        ...item,
+                        summary: (item as unknown as { method?:string }).method || item.summary || "",
+                      }))}
+                      emptyMessage={assumptionActiveId ? "No experiments mapped to the active assumption." : t("discovery.experiments_empty")}
+                      onDelete={deleteExperiment}
+                      onView={(item)=>{
+                        if (editingExperimentId === item.id) return;
+                        const nextViewingId = viewingExperimentId === item.id ? null : item.id;
+                        const nextIndex = filteredExperimentItems.findIndex(experiment => experiment.id === item.id);
+                        if (nextIndex >= 0) setExperimentNavIndex(nextIndex);
+                        setViewingExperimentId(nextViewingId);
+                        setEditingExperimentId(null);
+                        if (nextViewingId) {
+                          setExperimentForm({
+                            method: (item as unknown as { method?:string }).method || "interview",
+                            assumption_id: (item as unknown as { assumption_id?:string }).assumption_id || "",
+                            participants: (item as unknown as { participants?:string }).participants || "",
+                            success_criteria: (item as unknown as { success_criteria?:string }).success_criteria || "",
+                            result: (item as unknown as { result?:string }).result || "",
+                            evidence: (item as unknown as { evidence?:string }).evidence || "",
+                            conclusion: (item as unknown as { conclusion?:string }).conclusion || "",
+                            next_action: (item as unknown as { next_action?:string }).next_action || "",
+                            status: item.status || "planned",
+                          });
+                        } else {
+                          setExperimentForm(EMPTY_EXPERIMENT_FORM);
+                        }
+                      }}
+                      activeItemId={experimentActiveId}
+                      activeLabel={editingExperimentId
+                        ? t("discovery.experiment_active_item_label", { defaultValue:"ACTIVE EXPERIMENT" })
+                        : t("discovery.experiment_viewing_item_label", { defaultValue:"VIEWING EXPERIMENT" })
+                      }
+                      paginationLabel={experimentPaginationLabel}
+                      showOnlyActiveItem={!!experimentActiveId}
+                      maxVisibleItems={3}
+                    />
+                    {(showExperimentForm || experimentActiveId || filteredExperimentItems.length === 0) && (
+                      <>
+                        <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
+                          <Fld lbl={t("discovery.experiment_field_method")}><select className="mod-select" value={experimentForm.method} onChange={e=>setExperimentForm(p=>({ ...p, method:e.target.value }))}><option value="interview">{t("discovery.experiment_method_interview")}</option><option value="prototype">{t("discovery.experiment_method_prototype")}</option><option value="pilot">{t("discovery.experiment_method_pilot")}</option><option value="ab_test">{t("discovery.experiment_method_ab_test")}</option><option value="data_analysis">{t("discovery.experiment_method_data_analysis")}</option></select></Fld>
+                          <TextAreaField label={t("discovery.experiment_field_participants")} value={experimentForm.participants} onChange={v=>setExperimentForm(p=>({ ...p, participants:v }))} minHeight={44} />
+                          <TextAreaField label={t("discovery.experiment_field_criteria")} value={experimentForm.success_criteria} onChange={v=>setExperimentForm(p=>({ ...p, success_criteria:v }))} />
+                          <TextAreaField label={t("discovery.experiment_field_result")} value={experimentForm.result} onChange={v=>setExperimentForm(p=>({ ...p, result:v }))} />
+                          <TextAreaField label={t("discovery.experiment_field_evidence")} value={experimentForm.evidence} onChange={v=>setExperimentForm(p=>({ ...p, evidence:v }))} />
+                          <TextAreaField label={t("discovery.experiment_field_conclusion")} value={experimentForm.conclusion} onChange={v=>setExperimentForm(p=>({ ...p, conclusion:v }))} />
+                          <TextAreaField label={t("discovery.experiment_field_next")} value={experimentForm.next_action} onChange={v=>setExperimentForm(p=>({ ...p, next_action:v }))} />
+                        </div>
+                        <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+                          <button
+                            className="btn-save"
+                            onClick={viewingExperimentId && !editingExperimentId ? saveExperiment : (editingExperimentId ? saveExperiment : createExperiment)}
+                            disabled={viewingExperimentId && !editingExperimentId ? !experimentDirty : false}
+                          >
+                            {viewingExperimentId && !editingExperimentId
+                              ? t("discovery.btn_save")
+                              : (editingExperimentId
+                                ? t("discovery.experiment_btn_update", { defaultValue:"ATUALIZAR EXPERIMENTO" })
+                                : t("discovery.experiment_btn_add", { defaultValue:"ADICIONAR EXPERIMENTO" }))}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </StageSection>
+            )}
+
             {activeDiscoverSection==="validate" && (
               <StageSection title={t("discovery.group_validate")} subtitle={t("discovery.group_validate_subtitle")}>
-                <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:12, marginBottom:12 }}>
-                  <MiniSummaryCard title={t("discovery.tab_assumptions")} value={String(assumptionItems.length)} />
-                  <MiniSummaryCard title={t("discovery.tab_experiments")} value={String(experimentItems.length)} />
+                <div style={{ display:"grid", gridTemplateColumns:"minmax(0, 260px) 1fr", gap:12, marginBottom:12 }}>
                   <MiniSummaryCard title={t("discovery.tab_metrics")} value={String(metricItems.length)} />
+                  <div style={{ border:"1px solid rgba(0,212,255,0.12)", background:"rgba(0,212,255,0.02)", padding:"10px 12px", borderRadius:3 }}>
+                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:4 }}>{t("discovery.validate_scope_label", { defaultValue:"VALIDATION SCOPE" })}</div>
+                    <div style={{ fontSize:11, color:"#c8dce8", lineHeight:1.5 }}>
+                      {t("discovery.validate_scope_description", { defaultValue:"Success metrics measure whether the opportunity or proposed solution generated real value. Assumptions and experiments now live in the Experimentation block." })}
+                    </div>
+                  </div>
                 </div>
-                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
-                  <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.tab_assumptions")}</div>
-                    <DataList items={assumptionItems} emptyMessage={t("discovery.assumptions_empty")} onEdit={startEditAssumption} onDelete={deleteAssumption} />
-                    <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
-                      <TextAreaField label={t("discovery.assumption_field_hypothesis")} value={assumptionForm.hypothesis} onChange={v=>setAssumptionForm(p=>({ ...p, hypothesis:v }))} />
-                      <Fld lbl={t("discovery.assumption_field_type")}><select className="mod-select" value={assumptionForm.assumption_type} onChange={e=>setAssumptionForm(p=>({ ...p, assumption_type:e.target.value }))}><option value="business">{t("discovery.assumption_type_desirability", { defaultValue:"NEGÓCIO" })}</option><option value="user">{t("discovery.assumption_type_value", { defaultValue:"USUÁRIO" })}</option><option value="technical">{t("discovery.assumption_type_technology", { defaultValue:"TÉCNICO" })}</option><option value="market">{t("discovery.assumption_type_process", { defaultValue:"MERCADO" })}</option></select></Fld>
-                      <Fld lbl={t("discovery.assumption_field_impact")}><select className="mod-select" value={assumptionForm.impact} onChange={e=>setAssumptionForm(p=>({ ...p, impact:e.target.value }))}><option value="low">{t("discovery.impact_low")}</option><option value="medium">{t("discovery.impact_medium")}</option><option value="high">{t("discovery.impact_high")}</option></select></Fld>
-                      <Fld lbl={t("discovery.assumption_field_uncertainty")}><select className="mod-select" value={assumptionForm.uncertainty_level} onChange={e=>setAssumptionForm(p=>({ ...p, uncertainty_level:e.target.value }))}><option value="low">{t("discovery.uncertainty_low")}</option><option value="medium">{t("discovery.uncertainty_medium")}</option><option value="high">{t("discovery.uncertainty_high")}</option></select></Fld>
-                      <TextAreaField label={t("discovery.assumption_field_evidence")} value={assumptionForm.existing_evidence} onChange={v=>setAssumptionForm(p=>({ ...p, existing_evidence:v }))} />
-                      <TextAreaField label={t("discovery.assumption_field_validation")} value={assumptionForm.validation_method} onChange={v=>setAssumptionForm(p=>({ ...p, validation_method:v }))} />
-                    </div>
-                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-                      <button className="btn-save" onClick={editingAssumptionId ? saveAssumption : createAssumption}>{editingAssumptionId ? t("discovery.assumption_btn_update", { defaultValue:"ATUALIZAR HIPÓTESE" }) : t("discovery.assumption_btn_add", { defaultValue:"ADICIONAR HIPÓTESE" })}</button>
-                    </div>
+                <div>
+                  <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.metrics_eyebrow")}</div>
+                  <DataList items={metricItems} emptyMessage={t("discovery.metrics_empty")} onEdit={startEditMetric} onDelete={deleteMetric} />
+                  <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
+                    <TextAreaField label={t("discovery.metric_field_metric")} value={metricForm.metric} onChange={v=>setMetricForm(p=>({ ...p, metric:v }))} minHeight={44} />
+                    <Fld lbl={t("discovery.metric_field_type")}><select className="mod-select" value={metricForm.metric_type} onChange={e=>setMetricForm(p=>({ ...p, metric_type:e.target.value }))}><option value="outcome">{t("discovery.metric_type_business_result", { defaultValue:"RESULTADO" })}</option><option value="output">{t("discovery.metric_type_efficiency", { defaultValue:"OUTPUT" })}</option><option value="guardrail">{t("discovery.metric_type_quality", { defaultValue:"GUARDRAIL" })}</option></select></Fld>
+                    <TextAreaField label={t("discovery.metric_field_baseline")} value={metricForm.baseline} onChange={v=>setMetricForm(p=>({ ...p, baseline:v }))} minHeight={44} />
+                    <TextAreaField label={t("discovery.metric_field_target")} value={metricForm.target} onChange={v=>setMetricForm(p=>({ ...p, target:v }))} minHeight={44} />
+                    <TextAreaField label={t("discovery.metric_field_source")} value={metricForm.data_source} onChange={v=>setMetricForm(p=>({ ...p, data_source:v }))} minHeight={44} />
+                    <TextAreaField label={t("discovery.metric_field_frequency")} value={metricForm.measurement_frequency} onChange={v=>setMetricForm(p=>({ ...p, measurement_frequency:v }))} minHeight={44} />
+                    <TextAreaField label={t("discovery.metric_field_responsible")} value={metricForm.responsible} onChange={v=>setMetricForm(p=>({ ...p, responsible:v }))} minHeight={44} />
                   </div>
-                  <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.tab_experiments")}</div>
-                    <DataList items={experimentItems} emptyMessage={t("discovery.experiments_empty")} onEdit={startEditExperiment} onDelete={deleteExperiment} />
-                    <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
-                      <Fld lbl={t("discovery.experiment_field_method")}><select className="mod-select" value={experimentForm.method} onChange={e=>setExperimentForm(p=>({ ...p, method:e.target.value }))}><option value="interview">{t("discovery.experiment_method_interview")}</option><option value="prototype">{t("discovery.experiment_method_prototype")}</option><option value="pilot">{t("discovery.experiment_method_pilot")}</option><option value="ab_test">{t("discovery.experiment_method_ab_test")}</option><option value="data_analysis">{t("discovery.experiment_method_data_analysis")}</option></select></Fld>
-                      <TextAreaField label={t("discovery.experiment_field_participants")} value={experimentForm.participants} onChange={v=>setExperimentForm(p=>({ ...p, participants:v }))} minHeight={44} />
-                      <TextAreaField label={t("discovery.experiment_field_criteria")} value={experimentForm.success_criteria} onChange={v=>setExperimentForm(p=>({ ...p, success_criteria:v }))} />
-                      <TextAreaField label={t("discovery.experiment_field_result")} value={experimentForm.result} onChange={v=>setExperimentForm(p=>({ ...p, result:v }))} />
-                      <TextAreaField label={t("discovery.experiment_field_evidence")} value={experimentForm.evidence} onChange={v=>setExperimentForm(p=>({ ...p, evidence:v }))} />
-                      <TextAreaField label={t("discovery.experiment_field_conclusion")} value={experimentForm.conclusion} onChange={v=>setExperimentForm(p=>({ ...p, conclusion:v }))} />
-                      <TextAreaField label={t("discovery.experiment_field_next")} value={experimentForm.next_action} onChange={v=>setExperimentForm(p=>({ ...p, next_action:v }))} />
-                    </div>
-                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-                      <button className="btn-save" onClick={editingExperimentId ? saveExperiment : createExperiment}>{editingExperimentId ? t("discovery.experiment_btn_update", { defaultValue:"ATUALIZAR EXPERIMENTO" }) : t("discovery.experiment_btn_add", { defaultValue:"ADICIONAR EXPERIMENTO" })}</button>
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize:9, color:"#7899b0", letterSpacing:1, marginBottom:6 }}>{t("discovery.metrics_eyebrow")}</div>
-                    <DataList items={metricItems} emptyMessage={t("discovery.metrics_empty")} onEdit={startEditMetric} onDelete={deleteMetric} />
-                    <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12, marginTop:12 }}>
-                      <TextAreaField label={t("discovery.metric_field_metric")} value={metricForm.metric} onChange={v=>setMetricForm(p=>({ ...p, metric:v }))} minHeight={44} />
-                      <Fld lbl={t("discovery.metric_field_type")}><select className="mod-select" value={metricForm.metric_type} onChange={e=>setMetricForm(p=>({ ...p, metric_type:e.target.value }))}><option value="outcome">{t("discovery.metric_type_business_result", { defaultValue:"RESULTADO" })}</option><option value="output">{t("discovery.metric_type_efficiency", { defaultValue:"OUTPUT" })}</option><option value="guardrail">{t("discovery.metric_type_quality", { defaultValue:"GUARDRAIL" })}</option></select></Fld>
-                      <TextAreaField label={t("discovery.metric_field_baseline")} value={metricForm.baseline} onChange={v=>setMetricForm(p=>({ ...p, baseline:v }))} minHeight={44} />
-                      <TextAreaField label={t("discovery.metric_field_target")} value={metricForm.target} onChange={v=>setMetricForm(p=>({ ...p, target:v }))} minHeight={44} />
-                      <TextAreaField label={t("discovery.metric_field_source")} value={metricForm.data_source} onChange={v=>setMetricForm(p=>({ ...p, data_source:v }))} minHeight={44} />
-                      <TextAreaField label={t("discovery.metric_field_frequency")} value={metricForm.measurement_frequency} onChange={v=>setMetricForm(p=>({ ...p, measurement_frequency:v }))} minHeight={44} />
-                      <TextAreaField label={t("discovery.metric_field_responsible")} value={metricForm.responsible} onChange={v=>setMetricForm(p=>({ ...p, responsible:v }))} minHeight={44} />
-                    </div>
-                    <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-                      <button className="btn-save" onClick={editingMetricId ? saveMetric : createMetric}>{editingMetricId ? t("discovery.metric_btn_update", { defaultValue:"ATUALIZAR MÉTRICA" }) : t("discovery.metric_btn_add", { defaultValue:"ADICIONAR MÉTRICA" })}</button>
-                    </div>
+                  <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+                    <button className="btn-save" onClick={editingMetricId ? saveMetric : createMetric}>{editingMetricId ? t("discovery.metric_btn_update", { defaultValue:"ATUALIZAR MÉTRICA" }) : t("discovery.metric_btn_add", { defaultValue:"ADICIONAR MÉTRICA" })}</button>
                   </div>
                 </div>
                 <div style={{ fontSize:11, color:"#7899b0", borderTop:"1px solid rgba(0,212,255,0.08)", paddingTop:10 }}>

@@ -760,6 +760,8 @@
     "insight_field_frequency": "FRECUENCIA OBSERVADA",
     "insight_field_confidence": "CONFIANZA",
     "insight_field_implication": "IMPLICACIÓN PARA EL PRODUCTO",
+    "learn_linked_research_label": "RESEARCH VINCULADO",
+    "learn_linked_research_none": "— SIN RESEARCH VINCULADO —",
     "insight_field_research": "INVESTIGACIÓN RELACIONADA",
     "impact_high": "ALTO",
     "impact_medium": "MEDIO",
