@@ -1006,6 +1006,43 @@ def run_migrations():
         # intakes
         conn.execute(text("ALTER TABLE intakes ADD COLUMN IF NOT EXISTS responsible_member_id INTEGER REFERENCES team_members(member_id) ON DELETE SET NULL"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_intakes_responsible_member ON intakes(responsible_member_id)"))
+        conn.execute(text("""
+            DO $$
+            DECLARE
+                ref_table text;
+            BEGIN
+                SELECT ccu.table_name
+                  INTO ref_table
+                  FROM information_schema.table_constraints tc
+                  JOIN information_schema.key_column_usage kcu
+                    ON tc.constraint_name = kcu.constraint_name
+                   AND tc.table_schema = kcu.table_schema
+                  JOIN information_schema.constraint_column_usage ccu
+                    ON ccu.constraint_name = tc.constraint_name
+                   AND ccu.table_schema = tc.table_schema
+                 WHERE tc.table_schema = 'public'
+                   AND tc.table_name = 'intakes'
+                   AND tc.constraint_name = 'fk_intakes_opportunity'
+                   AND tc.constraint_type = 'FOREIGN KEY'
+                 LIMIT 1;
+
+                IF ref_table IS DISTINCT FROM 'opportunities' THEN
+                    IF EXISTS (
+                        SELECT 1
+                          FROM information_schema.table_constraints
+                         WHERE table_schema = 'public'
+                           AND table_name = 'intakes'
+                           AND constraint_name = 'fk_intakes_opportunity'
+                    ) THEN
+                        ALTER TABLE intakes DROP CONSTRAINT fk_intakes_opportunity;
+                    END IF;
+
+                    ALTER TABLE intakes
+                        ADD CONSTRAINT fk_intakes_opportunity
+                        FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL;
+                END IF;
+            END $$;
+        """))
 
         # meetings
         conn.execute(text("ALTER TABLE meetings ADD COLUMN IF NOT EXISTS primary_entity_type VARCHAR(40)"))
