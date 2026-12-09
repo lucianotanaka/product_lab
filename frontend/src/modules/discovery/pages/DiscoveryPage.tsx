@@ -1354,6 +1354,8 @@ export default function DiscoveryPage() {
   const [showResearchInfo, setShowResearchInfo] = useState(false);
   const [showBusinessCaseInfo, setShowBusinessCaseInfo] = useState(false);
   const [businessCaseTab, setBusinessCaseTab] = useState<"overview"|"value"|"delivery"|"risk_governance"|"decision">("overview");
+  const [savedBusinessCaseSnapshot, setSavedBusinessCaseSnapshot] = useState<string>(JSON.stringify(EMPTY_BUSINESS_CASE));
+  const [exportingBusinessCasePdf, setExportingBusinessCasePdf] = useState(false);
   const [showMetricInfo, setShowMetricInfo] = useState(false);
   const [showMetricForm, setShowMetricForm] = useState(false);
   const [viewingMetricId, setViewingMetricId] = useState<string|null>(null);
@@ -1594,7 +1596,7 @@ export default function DiscoveryPage() {
         apiGet<OppDecision[]>(`/opportunities/opportunities/${selectedOpp.id}/decisions`).catch(()=>[]),
       ]);
       setBusinessCase(bc);
-      setBusinessCaseForm(bc ? {
+      const nextBusinessCaseForm = bc ? {
         title: bc.title ?? "",
         executive_summary: bc.executive_summary ?? "",
         problem_statement: bc.problem_statement ?? "",
@@ -1634,7 +1636,9 @@ export default function DiscoveryPage() {
       } : {
         ...EMPTY_BUSINESS_CASE,
         title: selectedOpp.title ?? "",
-      });
+      };
+      setBusinessCaseForm(nextBusinessCaseForm);
+      setSavedBusinessCaseSnapshot(JSON.stringify(nextBusinessCaseForm));
       setProjectCharter(charter);
       setProjectCharterForm(charter ? {
         business_case_id: charter.business_case_id ?? "",
@@ -1661,6 +1665,7 @@ export default function DiscoveryPage() {
     }catch{
       setBusinessCase(null);
       setBusinessCaseForm(EMPTY_BUSINESS_CASE);
+      setSavedBusinessCaseSnapshot(JSON.stringify(EMPTY_BUSINESS_CASE));
       setProjectCharter(null);
       setProjectCharterForm(EMPTY_PROJECT_CHARTER);
       setDecisions([]);
@@ -2364,6 +2369,7 @@ export default function DiscoveryPage() {
     if(!selectedOpp || !businessCaseForm.title.trim()) return;
     try{
       await apiPut(`/discovery/opportunities/${selectedOpp.id}/business-case`, businessCaseForm);
+      setSavedBusinessCaseSnapshot(JSON.stringify(businessCaseForm));
       await reloadJourneyBusinessData();
       await loadStageCounts(selectedOpp.id);
     }catch{
@@ -2608,6 +2614,143 @@ export default function DiscoveryPage() {
     responsible: (activeMetricItem as unknown as { responsible?:string }).responsible || "",
   } : EMPTY_METRIC_FORM;
   const metricDirty = !!viewingMetricId && JSON.stringify(metricForm) !== JSON.stringify(loadedMetricForm);
+  const businessCaseDirty = JSON.stringify(businessCaseForm) !== savedBusinessCaseSnapshot;
+
+  const exportBusinessCasePdf = useCallback(async ()=>{
+    if (!businessCaseForm.title.trim()) return;
+    setExportingBusinessCasePdf(true);
+    try {
+      const printableSections = [
+        { title: t("discovery.business_case_tab_overview", { defaultValue:"OVERVIEW" }), fields: [
+          [t("discovery.business_case_field_executive_summary"), businessCaseForm.executive_summary],
+          [t("discovery.business_case_field_problem_statement"), businessCaseForm.problem_statement],
+          [t("discovery.business_case_field_current_scenario"), businessCaseForm.current_scenario],
+          [t("discovery.business_case_field_proposed_solution"), businessCaseForm.proposed_solution],
+        ]},
+        { title: t("discovery.business_case_tab_value", { defaultValue:"VALUE" }), fields: [
+          [t("discovery.business_case_field_expected_benefits"), businessCaseForm.expected_benefits],
+          [t("discovery.business_case_field_strategic_alignment"), businessCaseForm.strategic_alignment],
+          [t("discovery.business_case_field_financial_impact"), businessCaseForm.financial_impact],
+          [t("discovery.business_case_field_success_metrics"), businessCaseForm.success_metrics],
+          [t("discovery.business_case_field_baseline"), businessCaseForm.baseline],
+          [t("discovery.business_case_field_target_outcome"), businessCaseForm.target_outcome],
+          [t("discovery.business_case_field_consequence_of_inaction"), businessCaseForm.consequence_of_inaction],
+          [t("discovery.business_case_field_cost_of_delay"), businessCaseForm.cost_of_delay],
+        ]},
+        { title: t("discovery.business_case_tab_delivery", { defaultValue:"DELIVERY" }), fields: [
+          [t("discovery.business_case_field_estimated_cost"), businessCaseForm.estimated_cost],
+          [t("discovery.business_case_field_estimated_effort"), businessCaseForm.estimated_effort],
+          [t("discovery.business_case_field_dependencies_summary"), businessCaseForm.dependencies_summary],
+          [t("discovery.business_case_field_critical_dependencies"), businessCaseForm.critical_dependencies],
+          [t("discovery.business_case_field_dependency_readiness"), businessCaseForm.dependency_readiness],
+          [t("discovery.business_case_field_implementation_horizon"), businessCaseForm.implementation_horizon],
+          [t("discovery.business_case_field_time_to_value"), businessCaseForm.time_to_value],
+        ]},
+        { title: t("discovery.business_case_tab_risk_governance", { defaultValue:"RISK & GOVERNANCE" }), fields: [
+          [t("discovery.business_case_field_risks_summary"), businessCaseForm.risks_summary],
+          [t("discovery.business_case_field_risk_mitigation_plan"), businessCaseForm.risk_mitigation_plan],
+          [t("discovery.business_case_field_contingency_plan"), businessCaseForm.contingency_plan],
+          [t("discovery.business_case_field_assumptions"), businessCaseForm.assumptions],
+          [t("discovery.business_case_field_constraints"), businessCaseForm.constraints],
+          [t("discovery.business_case_field_key_stakeholders"), businessCaseForm.key_stakeholders],
+          [t("discovery.business_case_field_owner_name"), businessCaseForm.owner_name],
+          [t("discovery.business_case_field_sponsor_name"), businessCaseForm.sponsor_name],
+        ]},
+        { title: t("discovery.business_case_tab_decision", { defaultValue:"DECISION" }), fields: [
+          [t("discovery.business_case_field_go_no_go_recommendation"), businessCaseForm.go_no_go_recommendation],
+          [t("discovery.business_case_field_recommended_option"), businessCaseForm.recommended_option],
+          [t("discovery.business_case_field_alternatives_considered"), businessCaseForm.alternatives_considered],
+          [t("discovery.business_case_field_why_this_option"), businessCaseForm.why_this_option],
+          [t("discovery.business_case_field_decision_rationale"), businessCaseForm.decision_rationale],
+          [t("discovery.business_case_field_evidence_strength"), businessCaseForm.evidence_strength],
+          [t("discovery.business_case_field_confidence_level"), businessCaseForm.confidence_level],
+        ]},
+      ];
+
+      const htmlEscapeMap: Record<string,string> = {
+        "\u0026": "\u0026amp;",
+        "\u003c": "\u0026lt;",
+        "\u003e": "\u0026gt;",
+        "\u0022": "\u0026quot;",
+      };
+      const escapeHtml = (value:string) =>
+        value.replace(/[\u0026\u003c\u003e\u0022]/g, ch => htmlEscapeMap[ch] ?? ch);
+
+      const bodyHtml = printableSections
+        .map(section => {
+          const rows = section.fields
+            .filter(([, value]) => (value || "").trim())
+            .map(([label, value]) => `
+              <div style="margin-bottom:12px;">
+                <div style="font-size:11px;color:#0f4c81;font-weight:700;margin-bottom:4px;">${escapeHtml(label)}</div>
+                <div style="font-size:12px;color:#1f2937;line-height:1.6;white-space:pre-wrap;">${escapeHtml(value || "")}</div>
+              </div>
+            `)
+            .join("");
+
+          if (!rows) return "";
+
+          return `
+            <section style="margin-bottom:24px;">
+              <h2 style="font-size:16px;color:#0b2540;border-bottom:1px solid #cbd5e1;padding-bottom:6px;margin-bottom:14px;">
+                ${escapeHtml(section.title)}
+              </h2>
+              ${rows}
+            </section>
+          `;
+        })
+        .join("");
+
+      const popup = window.open("", "_blank", "width=1024,height=768");
+      if (!popup) throw new Error("Popup blocked");
+
+      popup.document.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <meta charset="utf-8" />
+            <title>${escapeHtml(businessCaseForm.title)}</title>
+          </head>
+          <body style="font-family: Arial, sans-serif; padding: 32px; color: #111827;">
+            <header style="margin-bottom: 24px;">
+              <div style="font-size:12px;color:#0f4c81;letter-spacing:1px;margin-bottom:8px;">${escapeHtml(t("discovery.business_case_pdf_title", { defaultValue:"Business Case" }))}</div>
+              <h1 style="font-size:28px;margin:0 0 8px;color:#0b2540;">${escapeHtml(businessCaseForm.title)}</h1>
+              <div style="font-size:11px;color:#6b7280;">${escapeHtml(t("discovery.business_case_pdf_exported_at", { defaultValue:"Exported at" }))}: ${escapeHtml(new Date().toLocaleString())}</div>
+            </header>
+            ${bodyHtml || `<div style="font-size:12px;color:#6b7280;">—</div>`}
+          </body>
+        </html>
+      `);
+      popup.document.close();
+      popup.focus();
+      popup.print();
+    } finally {
+      setExportingBusinessCasePdf(false);
+    }
+  }, [businessCaseForm, t]);
+
+  const getBusinessCaseTabDirty = useCallback((tab:"overview"|"value"|"delivery"|"risk_governance"|"decision")=>{
+    try{
+      const saved = JSON.parse(savedBusinessCaseSnapshot) as typeof EMPTY_BUSINESS_CASE;
+      const currentMap = {
+        overview: [businessCaseForm.executive_summary, businessCaseForm.problem_statement, businessCaseForm.current_scenario, businessCaseForm.proposed_solution],
+        value: [businessCaseForm.expected_benefits, businessCaseForm.strategic_alignment, businessCaseForm.financial_impact, businessCaseForm.success_metrics, businessCaseForm.baseline, businessCaseForm.target_outcome, businessCaseForm.consequence_of_inaction, businessCaseForm.cost_of_delay],
+        delivery: [businessCaseForm.estimated_cost, businessCaseForm.estimated_effort, businessCaseForm.implementation_horizon, businessCaseForm.time_to_value, businessCaseForm.dependencies_summary, businessCaseForm.critical_dependencies, businessCaseForm.dependency_readiness],
+        risk_governance: [businessCaseForm.risks_summary, businessCaseForm.risk_mitigation_plan, businessCaseForm.contingency_plan, businessCaseForm.assumptions, businessCaseForm.constraints, businessCaseForm.key_stakeholders, businessCaseForm.owner_name, businessCaseForm.sponsor_name],
+        decision: [businessCaseForm.go_no_go_recommendation, businessCaseForm.recommended_option, businessCaseForm.alternatives_considered, businessCaseForm.why_this_option, businessCaseForm.decision_rationale, businessCaseForm.evidence_strength, businessCaseForm.confidence_level],
+      };
+      const savedMap = {
+        overview: [saved.executive_summary, saved.problem_statement, saved.current_scenario, saved.proposed_solution],
+        value: [saved.expected_benefits, saved.strategic_alignment, saved.financial_impact, saved.success_metrics, saved.baseline, saved.target_outcome, saved.consequence_of_inaction, saved.cost_of_delay],
+        delivery: [saved.estimated_cost, saved.estimated_effort, saved.implementation_horizon, saved.time_to_value, saved.dependencies_summary, saved.critical_dependencies, saved.dependency_readiness],
+        risk_governance: [saved.risks_summary, saved.risk_mitigation_plan, saved.contingency_plan, saved.assumptions, saved.constraints, saved.key_stakeholders, saved.owner_name, saved.sponsor_name],
+        decision: [saved.go_no_go_recommendation, saved.recommended_option, saved.alternatives_considered, saved.why_this_option, saved.decision_rationale, saved.evidence_strength, saved.confidence_level],
+      };
+      return JSON.stringify(currentMap[tab]) !== JSON.stringify(savedMap[tab]);
+    }catch{
+      return false;
+    }
+  },[businessCaseForm, savedBusinessCaseSnapshot]);
 
   const researchInfoText = t("discovery.learn_research_info_body");
   const businessCaseInfoText = t("discovery.business_case_info_body", { defaultValue:"Business Case\n\nObjetivo\nConsolidar o racional da oportunidade com evidências, benefícios esperados, custos, riscos e viabilidade para apoiar uma decisão de investimento.\n\nPara que serve\nUse Business Case para estruturar a justificativa executiva da oportunidade e facilitar a avaliação antes da decisão formal.\n\nQuando preencher\nPreencha esta seção quando a oportunidade já tiver evidências suficientes de discovery e precisar ser analisada sob a ótica de valor, esforço, riscos e recomendação.\n\nComo preencher\n1. Resuma o contexto e o problema.\n2. Descreva o cenário atual e a solução proposta.\n3. Registre benefícios esperados, alinhamento estratégico e impacto financeiro.\n4. Documente custos, esforço, riscos, dependências, premissas e restrições.\n5. Finalize com uma recomendação go / no-go para apoiar a tomada de decisão." });
@@ -4072,16 +4215,16 @@ export default function DiscoveryPage() {
         businessCaseForm.confidence_level,
       ]);
 
-      const businessCaseTabButtonStyle = (active:boolean):React.CSSProperties => ({
+      const businessCaseTabButtonStyle = (active:boolean, dirty:boolean):React.CSSProperties => ({
         fontSize:9,
         padding:"7px 12px",
         cursor:"pointer",
         letterSpacing:1,
         fontFamily:"var(--font-mono,monospace)",
         borderRadius:2,
-        border:`1px solid ${active ? "#2d7aad" : "rgba(0,212,255,0.2)"}`,
-        background:active ? "#1a4a6b" : "transparent",
-        color:active ? "#e0f0ff" : "#7899b0",
+        border:`1px solid ${active ? "#2d7aad" : dirty ? "rgba(255,153,0,0.45)" : "rgba(0,212,255,0.2)"}`,
+        background:active ? "#1a4a6b" : dirty ? "rgba(255,153,0,0.08)" : "transparent",
+        color:active ? "#e0f0ff" : dirty ? "#ffb84d" : "#7899b0",
         fontWeight:active ? 700 : 400,
         transition:"all 0.15s",
       });
@@ -4105,6 +4248,17 @@ export default function DiscoveryPage() {
                 style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}
               >i</button>
             </div>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={exportBusinessCasePdf}
+              disabled={exportingBusinessCasePdf || !businessCaseForm.title.trim()}
+              style={{ fontSize:9, padding:"7px 12px", whiteSpace:"nowrap" }}
+            >
+              {exportingBusinessCasePdf
+                ? t("discovery.business_case_btn_exporting_pdf", { defaultValue:"EXPORTING PDF..." })
+                : t("discovery.business_case_btn_export_pdf", { defaultValue:"EXPORT PDF" })}
+            </button>
           </div>
           {showBusinessCaseInfo && (
             <div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
@@ -4126,44 +4280,52 @@ export default function DiscoveryPage() {
             <Fld lbl={t("discovery.business_case_field_status")} info={t("discovery.business_case_help_status_field", { defaultValue:"Indicate the current review stage of the business case, such as draft, under review, approved or rejected." })}>
               <select className="mod-select" value={businessCaseForm.status} onChange={e=>setBusinessCaseForm(p=>({ ...p, status:e.target.value }))}>
                 <option value="draft">{t("discovery.business_case_status_draft")}</option>
-                <option value="under_review">{t("discovery.business_case_status_in_review")}</option>
+                <option value="in_review">{t("discovery.business_case_status_in_review")}</option>
                 <option value="approved">{t("discovery.business_case_status_approved")}</option>
                 <option value="rejected">{t("discovery.business_case_status_rejected")}</option>
               </select>
             </Fld>
           </div>
 
-          <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12 }}>
-            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="overview")} onClick={()=>setBusinessCaseTab("overview")}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap", marginBottom:12 }}>
+            <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+              <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="overview", getBusinessCaseTabDirty("overview"))} onClick={()=>setBusinessCaseTab("overview")}>
               <span>{t("discovery.business_case_tab_overview", { defaultValue:"OVERVIEW" })}</span>{" "}
               <span style={businessCaseTabMetaStyle(businessCaseTab==="overview", overviewProgress.complete)}>
                 ({overviewProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: overviewProgress.filled, total: overviewProgress.total, defaultValue: `${overviewProgress.filled}/${overviewProgress.total} filled` })})
               </span>
             </button>
-            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="value")} onClick={()=>setBusinessCaseTab("value")}>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="value", getBusinessCaseTabDirty("value"))} onClick={()=>setBusinessCaseTab("value")}>
               <span>{t("discovery.business_case_tab_value", { defaultValue:"VALUE" })}</span>{" "}
               <span style={businessCaseTabMetaStyle(businessCaseTab==="value", valueProgress.complete)}>
                 ({valueProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: valueProgress.filled, total: valueProgress.total, defaultValue: `${valueProgress.filled}/${valueProgress.total} filled` })})
               </span>
             </button>
-            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="delivery")} onClick={()=>setBusinessCaseTab("delivery")}>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="delivery", getBusinessCaseTabDirty("delivery"))} onClick={()=>setBusinessCaseTab("delivery")}>
               <span>{t("discovery.business_case_tab_delivery", { defaultValue:"DELIVERY" })}</span>{" "}
               <span style={businessCaseTabMetaStyle(businessCaseTab==="delivery", deliveryProgress.complete)}>
                 ({deliveryProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: deliveryProgress.filled, total: deliveryProgress.total, defaultValue: `${deliveryProgress.filled}/${deliveryProgress.total} filled` })})
               </span>
             </button>
-            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="risk_governance")} onClick={()=>setBusinessCaseTab("risk_governance")}>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="risk_governance", getBusinessCaseTabDirty("risk_governance"))} onClick={()=>setBusinessCaseTab("risk_governance")}>
               <span>{t("discovery.business_case_tab_risk_governance", { defaultValue:"RISK & GOVERNANCE" })}</span>{" "}
               <span style={businessCaseTabMetaStyle(businessCaseTab==="risk_governance", riskGovernanceProgress.complete)}>
                 ({riskGovernanceProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: riskGovernanceProgress.filled, total: riskGovernanceProgress.total, defaultValue: `${riskGovernanceProgress.filled}/${riskGovernanceProgress.total} filled` })})
               </span>
             </button>
-            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="decision")} onClick={()=>setBusinessCaseTab("decision")}>
+            <button type="button" style={businessCaseTabButtonStyle(businessCaseTab==="decision", getBusinessCaseTabDirty("decision"))} onClick={()=>setBusinessCaseTab("decision")}>
               <span>{t("discovery.business_case_tab_decision", { defaultValue:"DECISION" })}</span>{" "}
               <span style={businessCaseTabMetaStyle(businessCaseTab==="decision", decisionProgress.complete)}>
                 ({decisionProgress.complete ? t("discovery.business_case_tab_complete", { defaultValue:"Complete" }) : t("discovery.business_case_tab_filled", { count: decisionProgress.filled, total: decisionProgress.total, defaultValue: `${decisionProgress.filled}/${decisionProgress.total} filled` })})
               </span>
             </button>
+            </div>
+            {businessCaseDirty && (
+              <div style={{ display:"flex", alignItems:"center", gap:6, padding:"6px 10px", border:"1px solid rgba(255,153,0,0.35)", background:"rgba(255,153,0,0.08)", color:"#ffb84d", fontSize:9, letterSpacing:0.6, borderRadius:2, whiteSpace:"nowrap" }}>
+                <span style={{ width:6, height:6, borderRadius:"50%", background:"#ff9900", boxShadow:"0 0 4px rgba(255,153,0,0.7)" }} />
+                {t("discovery.business_case_unsaved_changes", { defaultValue:"Unsaved changes" })}
+              </div>
+            )}
           </div>
 
           <div style={{ maxHeight:"calc(100vh - 360px)", overflowY:"auto", paddingRight:8 }}>
@@ -4228,7 +4390,14 @@ export default function DiscoveryPage() {
           </div>
 
           <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-            <button className="btn-save" onClick={saveBusinessCase}>{t("discovery.business_case_btn_save")}</button>
+            <button
+              className="btn-save"
+              onClick={saveBusinessCase}
+              disabled={!businessCaseDirty}
+              style={businessCaseDirty ? { boxShadow:"0 0 0 1px rgba(255,153,0,0.35), 0 0 12px rgba(255,153,0,0.18)" } : undefined}
+            >
+              {t("discovery.btn_save")}
+            </button>
           </div>
         </StageSection>
       );

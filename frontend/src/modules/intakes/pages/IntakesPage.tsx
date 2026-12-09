@@ -24,6 +24,7 @@ type Intake = {
   product_id: number;
   opportunity_id?: string | null;
   roadmap_item_id?: string | null;
+  responsible_member_id?: number | null;
   processing_stage: string;
   decision_status: string;
   transition_sync_status?: string;
@@ -36,6 +37,22 @@ type Intake = {
 
 const DEFAULT_ADO_STATE_FILTERS = ["Novo", "Em Avaliação", "Aguardando Informações"] as const;
 const INTAKE_SYNC_TYPES = new Set(["intake"]);
+const PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
+const PAGE_SIZE_STORAGE_KEY = "pl_intakes_page_size";
+
+type TeamMemberLite = {
+  member_id: number;
+  full_name: string;
+};
+
+const loadStoredPageSize = (): number => {
+  try {
+    const stored = parseInt(localStorage.getItem(PAGE_SIZE_STORAGE_KEY) ?? "", 10);
+    return PAGE_SIZE_OPTIONS.includes(stored) ? stored : 5;
+  } catch {
+    return 5;
+  }
+};
 
 const badgeColor = (value?: string | null) => {
   const v = String(value || "").toLowerCase();
@@ -185,7 +202,8 @@ export default function IntakesPage() {
   const [refreshToken, setRefreshToken] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState<number>(loadStoredPageSize);
+  const [memberNames, setMemberNames] = useState<Record<number, string>>({});
   const [selectedAdoStates, setSelectedAdoStates] = useState<string[]>([...DEFAULT_ADO_STATE_FILTERS]);
 
   const t = (
@@ -214,6 +232,18 @@ export default function IntakesPage() {
       const intakesData = await apiGet<Intake[]>(`/intakes${qs}`);
       setRows(intakesData);
       setPage(1);
+
+      const productIds = Array.from(new Set(intakesData.map((item) => item.product_id).filter((id) => id != null)));
+      const memberLists = await Promise.all(
+        productIds.map((pid) =>
+          apiGet<TeamMemberLite[]>(`/team-members/by-product/${encodeURIComponent(String(pid))}`).catch(() => [] as TeamMemberLite[]),
+        ),
+      );
+      const names: Record<number, string> = {};
+      memberLists.flat().forEach((member) => {
+        if (member?.member_id != null) names[member.member_id] = member.full_name;
+      });
+      setMemberNames(names);
     } catch (e: any) {
       setError(e?.message || t("intakes.list.errors.load"));
       setRows([]);
@@ -325,6 +355,21 @@ export default function IntakesPage() {
       return [...current, state];
     });
     setPage(1);
+  };
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
+    try {
+      localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(size));
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+
+  const getResponsibleLabel = (memberId?: number | null) => {
+    const name = memberId != null ? memberNames[memberId] : undefined;
+    return name || t("intakes.list.table.responsiblePending");
   };
 
   const handleProductChange = (id: string) => {
@@ -448,6 +493,9 @@ export default function IntakesPage() {
                     <div style={{ fontSize: 9, color: "#556677", marginTop: 2 }}>
                       {t("intakes.list.table.links", { opportunity: row.opportunity_id || "—", roadmap: row.roadmap_item_id || "—" })}
                     </div>
+                    <div style={{ fontSize: 10, marginTop: 3, color: row.responsible_member_id && memberNames[row.responsible_member_id] ? "#9cb3c7" : "#ff9900" }}>
+                      {t("intakes.list.table.responsible", { name: getResponsibleLabel(row.responsible_member_id) })}
+                    </div>
                   </td>
                   <td style={{ textAlign: "left" }}>
                     <SlaTimeline sla={row.sla} t={t} />
@@ -492,12 +540,9 @@ export default function IntakesPage() {
                     className="mod-select"
                     style={{ width: 110, fontSize: 10, padding: "8px 26px 8px 10px" }}
                     value={pageSize}
-                    onChange={(e) => {
-                      setPageSize(parseInt(e.target.value, 10));
-                      setPage(1);
-                    }}
+                    onChange={(e) => handlePageSizeChange(parseInt(e.target.value, 10))}
                   >
-                    {[5, 10, 20, 50].map((size) => (
+                    {PAGE_SIZE_OPTIONS.map((size) => (
                       <option key={size} value={size}>
                         {size}
                       </option>

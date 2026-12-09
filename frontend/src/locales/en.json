@@ -1143,7 +1143,13 @@
     "business_case_status_in_review": "IN REVIEW",
     "business_case_status_approved": "APPROVED",
     "business_case_status_rejected": "REJECTED",
-    "business_case_btn_save": "SAVE BUSINESS CASE",
+    "business_case_btn_save": "SAVE ⟩",
+    "business_case_btn_export_pdf": "EXPORT PDF",
+    "business_case_btn_exporting_pdf": "EXPORTING PDF...",
+    "business_case_btn_save_changes": "SAVE CHANGES ⟩",
+    "business_case_unsaved_changes": "Unsaved changes",
+    "business_case_pdf_title": "Business Case",
+    "business_case_pdf_exported_at": "Exported at",
     "business_case_tab_overview": "OVERVIEW",
     "business_case_tab_value": "VALUE",
     "business_case_tab_delivery": "DELIVERY",
@@ -2384,7 +2390,9 @@
         "decision": "DECISION",
         "actions": "ACTIONS",
         "adoItem": "ADO #{{id}} • {{type}}",
-        "links": "Opp: {{opportunity}} • Roadmap: {{roadmap}}"
+        "links": "Opp: {{opportunity}} • Roadmap: {{roadmap}}",
+        "responsible": "Responsible: {{name}}",
+        "responsiblePending": "Pending"
       },
       "pagination": {
         "range": "{{start}}–{{end}} of {{total}}",

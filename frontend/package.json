@@ -19,6 +19,7 @@
     "@mui/material": "^9.2.0",
     "@xyflow/react": "^12.11.5",
     "i18next": "^26.3.6",
+    "jspdf": "^4.2.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-i18next": "^17.0.10",
