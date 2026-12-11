@@ -23,7 +23,7 @@ from .discovery import (
 )
 from .user import User
 from .product import Product
-from .decision import Decision
+from .decision import Decision, DecisionLink, DecisionReview, DecisionVersion
 from .knowledge import KnowledgeArticle, KnowledgeReference
 from .prioritization import (
     RicePrioritizationItem,
@@ -70,7 +70,7 @@ __all__ = [
     # Company / Multi-client
     "Company", "UserCompany", "CompanyBusinessArea", "CompanyAreaMember",
     # Core
-    "User", "Product", "Decision",
+    "User", "Product", "Decision", "DecisionLink", "DecisionReview", "DecisionVersion",
     "KnowledgeArticle", "KnowledgeReference",
     "RicePrioritizationItem", "IcePrioritizationItem", "MoscowPrioritizationItem",
     "EisenhowerPrioritizationItem", "WsjfPrioritizationItem", "QuarterPrioritizationItem",

@@ -1,0 +1,89 @@
+return (
+      <StageSection title={t("discovery.promotion_gate_label")} subtitle={t("discovery.promotion_gate_stage_subtitle")}>
+
+        {/* Stage Readiness Summary */}
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8, marginBottom:16 }}>
+          {(["discover","evaluate","decide"] as const).map(stage=>{
+            const ready = promotionGateStageReadiness[stage];
+            const skipped = !!phaseSkips[stage];
+            const status = tabHasContent[stage as ViewStage];
+            const color = ready ? "#00ff88" : status === "partial" ? "#ff9900" : "rgba(0,212,255,0.3)";
+            return (
+              <button key={stage} type="button" onClick={()=>setViewStage(stage as ViewStage)}
+                style={{ border:"1px solid "+color+"55", background:color+"08", padding:"10px 12px", borderRadius:3, cursor:"pointer", textAlign:"left", transition:"all 0.15s" }}>
+                <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:4 }}>
+                  <span style={{ width:8, height:8, borderRadius:"50%", background:color, flexShrink:0, boxShadow:ready?"0 0 5px "+color:"none" }} />
+                  <div style={{ fontSize:9, color, letterSpacing:1 }}>{formatStageLabel(t, stage as ViewStage)}</div>
+                </div>
+                <div style={{ fontSize:10, color: ready ? "#9ff7cf" : status === "partial" ? "#ffb84d" : "#7899b0" }}>
+                  {skipped ? t("discovery.phase_skipped_banner_title",{defaultValue:"NOT REQUIRED"})
+                    : ready ? t("discovery.understand_status_complete",{defaultValue:"COMPLETE"})
+                    : status === "partial" ? t("discovery.understand_status_in_progress")
+                    : t("discovery.understand_status_empty")}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Blocking banner when prior stages are incomplete */}
+        {promotionGateIsBlocked && (
+          <div style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"12px 14px", borderRadius:3, background:"rgba(255,153,0,0.06)", border:"1px solid rgba(255,153,0,0.3)", borderLeft:"3px solid rgba(255,153,0,0.7)", marginBottom:16 }}>
+            <span style={{ fontSize:16, color:"rgba(255,153,0,0.8)", flexShrink:0, marginTop:1 }}>⚠</span>
+            <div style={{ flex:1 }}>
+              <div style={{ fontSize:10, color:"#ff9900", letterSpacing:1, marginBottom:4 }}>
+                {t("discovery.promotion_gate_blocked_title",{defaultValue:"ETAPAS INCOMPLETAS — FORMALIZAÇÃO BLOQUEADA"})}
+              </div>
+              <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.6, marginBottom:10 }}>
+                {t("discovery.promotion_gate_blocked_body",{defaultValue:"Complete as etapas abaixo antes de formalizar a iniciativa. As pendências são o que falta ser preenchido em cada etapa da jornada."})}
+              </div>
+              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+                {!promotionGateStageReadiness.discover && (
+                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                    <span style={{ fontSize:9, color:"#ff9900" }}>→</span>
+                    <button type="button" className="btn-icon" style={{ fontSize:9, color:"#ff9900", borderColor:"rgba(255,153,0,0.4)" }} onClick={()=>setViewStage("discover")}>
+                      {formatStageLabel(t,"discover")} — {t("discovery.promotion_gate_pending_link",{defaultValue:"ver pendências"})}
+                    </button>
+                  </div>
+                )}
+                {!promotionGateStageReadiness.evaluate && (
+                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                    <span style={{ fontSize:9, color:"#ff9900" }}>→</span>
+                    <button type="button" className="btn-icon" style={{ fontSize:9, color:"#ff9900", borderColor:"rgba(255,153,0,0.4)" }} onClick={()=>setViewStage("evaluate")}>
+                      {formatStageLabel(t,"evaluate")} — {t("discovery.promotion_gate_pending_link",{defaultValue:"ver pendências"})}
+                    </button>
+                  </div>
+                )}
+                {!promotionGateStageReadiness.decide && (
+                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                    <span style={{ fontSize:9, color:"#ff9900" }}>→</span>
+                    <button type="button" className="btn-icon" style={{ fontSize:9, color:"#ff9900", borderColor:"rgba(255,153,0,0.4)" }} onClick={()=>setViewStage("decide")}>
+                      {formatStageLabel(t,"decide")} — {t("discovery.promotion_gate_pending_link",{defaultValue:"ver pendências"})}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Lean Project Charter form */}
+        <div style={{ opacity: promotionGateIsBlocked ? 0.5 : 1, pointerEvents: promotionGateIsBlocked ? "none" : "auto" }}>
+          <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2, marginBottom:10 }}>
+            {t("discovery.project_charter_eyebrow",{defaultValue:"LEAN PROJECT CHARTER"})}
+          </div>
+          {!projectCharter && (businessCase || problemStatement) && (
+            <div style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderRadius:3, marginBottom:12 }}>
+              <span style={{ fontSize:11, color:"#00d4ff" }}>✦</span>
+              <span style={{ fontSize:10, color:"#7899b0", lineHeight:1.5 }}>
+                {t("discovery.project_charter_prefill_notice",{defaultValue:"Campos pré-preenchidos com informações das etapas anteriores. Revise e ajuste antes de salvar."})}
+              </span>
+            </div>
+          )}
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div className="mod-field">
+              <label className="mod-field__label" style={{ display:"flex", alignItems:"center", gap:4 }}>
+                {t("discovery.project_charter_field_project_name")}<span style={{ color:"#ff4466", fontSize:10 }}> *</span>
+              </label>
+              <input className="mod-input" value={projectCharterForm.project_name}
+                onChange={e=>setProjectCharterForm(p=>({...p,project_

@@ -5,7 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import PlainTextResponse, HTMLResponse, StreamingResponse
 from docx import Document
 from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+    HRFlowable, KeepTogether,
+)
 from openpyxl import Workbook
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -226,7 +232,6 @@ def _get_domain_risks_data(domain_id: int, db: Session) -> List[Dict[str, Any]]:
     result: List[Dict[str, Any]] = []
     for risk in risks:
         sub = db.get(BusinessSubdomain, risk.subdomain_id) if risk.subdomain_id else None
-        # status might be Enum or plain string depending on how SQLAlchemy hydrated it.
         status_value = getattr(risk.status, "value", risk.status)
 
         result.append(
@@ -251,9 +256,6 @@ def _get_domain_risks_data(domain_id: int, db: Session) -> List[Dict[str, Any]]:
 
 
 def _classify_business_rules(requirements: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    # Regra simples (ajustável): business rule quando:
-    # - requirement_type == BUSINESS
-    # - ou requirement_classification == BUSINESS_RULE
     return [
         req
         for req in requirements
@@ -283,10 +285,13 @@ def _build_document_payload(domain_id: int, db: Session) -> Dict[str, Any]:
                 "business_rules_text": sub.business_rules,
                 "requirements": [r for r in requirements if r["subdomain_id"] == sub.id],
                 "risks": [r for r in risks if r["subdomain_id"] == sub.id],
-                # business rules “derivadas” de requirements (filtrado acima)
                 "business_rules": [r for r in business_rules if r["subdomain_id"] == sub.id],
             }
         )
+
+    # requirements not linked to any subdomain
+    unlinked_reqs = [r for r in requirements if r["subdomain_id"] is None]
+    unlinked_risks = [r for r in risks if r["subdomain_id"] is None]
 
     return {
         "domain": {
@@ -309,6 +314,8 @@ def _build_document_payload(domain_id: int, db: Session) -> Dict[str, Any]:
         "requirements": requirements,
         "business_rules": business_rules,
         "risks": risks,
+        "unlinked_requirements": unlinked_reqs,
+        "unlinked_risks": unlinked_risks,
         "summary": {
             "subdomain_count": len(subdomains),
             "requirement_count": len(requirements),
@@ -368,7 +375,6 @@ def _build_markdown_document(payload: Dict[str, Any]) -> str:
                 "",
             ]
 
-            # Business rules (derived from requirements)
             if sub.get("business_rules"):
                 lines += ["#### Business Rules", ""]
                 for br in sub["business_rules"]:
@@ -380,7 +386,6 @@ def _build_markdown_document(payload: Dict[str, Any]) -> str:
                     ]
                 lines += [""]
 
-            # Requirements
             if sub.get("requirements"):
                 lines += ["#### Requirements", ""]
                 for req in sub["requirements"]:
@@ -395,7 +400,6 @@ def _build_markdown_document(payload: Dict[str, Any]) -> str:
                     ]
                 lines += [""]
 
-            # Risks
             if sub.get("risks"):
                 lines += ["#### Risks", ""]
                 for r in sub["risks"]:
@@ -403,10 +407,19 @@ def _build_markdown_document(payload: Dict[str, Any]) -> str:
                         f"- **{r['title']}**",
                         f"  - Status: {r.get('status') or '-'}",
                         f"  - Score: {r.get('risk_score') or '-'} (P={r.get('probability')}, I={r.get('impact')})",
-                        f"  - Description: {r.get('description') or '-'}",
                         f"  - Mitigation: {r.get('mitigation_plan') or '-'}",
                     ]
                 lines += [""]
+
+    unlinked = payload.get("unlinked_requirements", [])
+    if unlinked:
+        lines += ["## Requirements Without Subdomain", ""]
+        for req in unlinked:
+            lines += [
+                f"- **{req['requirement_code']}** — {req['requirement_title']}",
+                f"  - Priority: {req.get('priority') or '-'} | Lifecycle: {req.get('lifecycle_status') or '-'}",
+            ]
+        lines += [""]
 
     return "\n".join(lines).strip() + "\n"
 
@@ -423,8 +436,10 @@ def _build_html_document(payload: Dict[str, Any]) -> str:
             html_lines.append(f"<h3>{line[4:]}</h3>")
         elif line.startswith("#### "):
             html_lines.append(f"<h4>{line[5:]}</h4>")
-        elif line.startswith("- **") or line.startswith("- **"):
-            html_lines.append(f"<p>{line}</p>")
+        elif line.startswith("- **"):
+            html_lines.append(f"<p><strong>{line[4:]}</strong></p>")
+        elif line.startswith("  - "):
+            html_lines.append(f"<p style='margin-left:20px'>{line[4:]}</p>")
         elif line.startswith("- "):
             html_lines.append(f"<p>{line[2:]}</p>")
         elif line.strip():
@@ -487,58 +502,293 @@ def _build_docx_bytes(payload: Dict[str, Any]) -> bytes:
     return buffer.getvalue()
 
 
+# ── PDF helpers (ReportLab Platypus) ─────────────────────────────────────────
+
+_C_HEADER    = colors.HexColor("#003366")
+_C_SUBHEADER = colors.HexColor("#005599")
+_C_ACCENT    = colors.HexColor("#0077BB")
+_C_TH_BG     = colors.HexColor("#D0E4F5")
+_C_ROW_ALT   = colors.HexColor("#F4F8FC")
+_C_RISK_BG   = colors.HexColor("#FFF4E8")
+_C_BORDER    = colors.HexColor("#BBCCDD")
+_C_TEXT      = colors.HexColor("#1A1A2E")
+_C_MUTED     = colors.HexColor("#556677")
+
+
+def _pdf_styles() -> dict:
+    base = getSampleStyleSheet()
+    return {
+        "title": ParagraphStyle(
+            "PDFTitle", parent=base["Title"],
+            fontSize=18, textColor=_C_HEADER, spaceAfter=4, fontName="Helvetica-Bold",
+        ),
+        "subtitle": ParagraphStyle(
+            "PDFSubtitle", parent=base["Normal"],
+            fontSize=10, textColor=_C_MUTED, spaceAfter=12,
+        ),
+        "h1": ParagraphStyle(
+            "PDFH1", parent=base["Heading1"],
+            fontSize=13, textColor=_C_HEADER, spaceBefore=14, spaceAfter=4, fontName="Helvetica-Bold",
+        ),
+        "h2": ParagraphStyle(
+            "PDFH2", parent=base["Heading2"],
+            fontSize=11, textColor=_C_SUBHEADER, spaceBefore=10, spaceAfter=3, fontName="Helvetica-Bold",
+        ),
+        "h3": ParagraphStyle(
+            "PDFH3", parent=base["Heading3"],
+            fontSize=9, textColor=_C_ACCENT, spaceBefore=8, spaceAfter=2, fontName="Helvetica-BoldOblique",
+        ),
+        "body": ParagraphStyle(
+            "PDFBody", parent=base["Normal"],
+            fontSize=9, textColor=_C_TEXT, spaceAfter=4, leading=13,
+        ),
+        "meta": ParagraphStyle(
+            "PDFMeta", parent=base["Normal"],
+            fontSize=8, textColor=_C_MUTED, spaceAfter=2,
+        ),
+        "cell": ParagraphStyle(
+            "PDFCell", parent=base["Normal"],
+            fontSize=8, textColor=_C_TEXT, leading=11,
+        ),
+        "cell_code": ParagraphStyle(
+            "PDFCellCode", parent=base["Normal"],
+            fontSize=8, textColor=_C_ACCENT, fontName="Courier", leading=11,
+        ),
+        "cell_muted": ParagraphStyle(
+            "PDFCellMuted", parent=base["Normal"],
+            fontSize=7, textColor=_C_MUTED, leading=10,
+        ),
+        "cell_bold": ParagraphStyle(
+            "PDFCellBold", parent=base["Normal"],
+            fontSize=8, textColor=_C_TEXT, leading=11, fontName="Helvetica-Bold",
+        ),
+    }
+
+
+def _req_table(requirements: List[Dict[str, Any]], styles: dict) -> Table:
+    """Full requirements table: code, title, type, classification, priority, lifecycle, fulfillment."""
+    header_row = [
+        Paragraph("<b>Code</b>", styles["cell_bold"]),
+        Paragraph("<b>Title</b>", styles["cell_bold"]),
+        Paragraph("<b>Type</b>", styles["cell_bold"]),
+        Paragraph("<b>Class.</b>", styles["cell_bold"]),
+        Paragraph("<b>Priority</b>", styles["cell_bold"]),
+        Paragraph("<b>Lifecycle</b>", styles["cell_bold"]),
+        Paragraph("<b>Fulfillment</b>", styles["cell_bold"]),
+    ]
+    rows = [header_row]
+    for req in requirements:
+        rows.append([
+            Paragraph(req.get("requirement_code") or "—", styles["cell_code"]),
+            Paragraph(req.get("requirement_title") or "—", styles["cell"]),
+            Paragraph(req.get("requirement_type") or "—", styles["cell_muted"]),
+            Paragraph(req.get("requirement_classification") or "—", styles["cell_muted"]),
+            Paragraph(req.get("priority") or "—", styles["cell_muted"]),
+            Paragraph(req.get("lifecycle_status") or "—", styles["cell_muted"]),
+            Paragraph(req.get("fulfillment_status") or "—", styles["cell_muted"]),
+        ])
+
+    col_widths = [2.6*cm, 5.4*cm, 1.8*cm, 2.0*cm, 1.6*cm, 2.2*cm, 2.0*cm]
+    table = Table(rows, colWidths=col_widths, repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND",   (0, 0), (-1, 0), _C_TH_BG),
+        ("TEXTCOLOR",    (0, 0), (-1, 0), _C_HEADER),
+        ("GRID",         (0, 0), (-1, -1), 0.4, _C_BORDER),
+        ("FONTSIZE",     (0, 0), (-1, -1), 8),
+        ("VALIGN",       (0, 0), (-1, -1), "TOP"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, _C_ROW_ALT]),
+        ("LEFTPADDING",  (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING",   (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 3),
+    ]))
+    return table
+
+
+def _risk_table(risks: List[Dict[str, Any]], styles: dict) -> Table:
+    hdr = [
+        Paragraph("<b>Title</b>", styles["cell_bold"]),
+        Paragraph("<b>Status</b>", styles["cell_bold"]),
+        Paragraph("<b>Score</b>", styles["cell_bold"]),
+        Paragraph("<b>P</b>", styles["cell_bold"]),
+        Paragraph("<b>I</b>", styles["cell_bold"]),
+        Paragraph("<b>Mitigation</b>", styles["cell_bold"]),
+    ]
+    rows = [hdr]
+    for r in risks:
+        rows.append([
+            Paragraph(r.get("title") or "—", styles["cell"]),
+            Paragraph(r.get("status") or "—", styles["cell_muted"]),
+            Paragraph(str(r.get("risk_score") or "—"), styles["cell_muted"]),
+            Paragraph(str(r.get("probability") or "—"), styles["cell_muted"]),
+            Paragraph(str(r.get("impact") or "—"), styles["cell_muted"]),
+            Paragraph(r.get("mitigation_plan") or "—", styles["cell_muted"]),
+        ])
+    t = Table(rows, colWidths=[4.5*cm, 2*cm, 1.5*cm, 1*cm, 1*cm, 7.6*cm], repeatRows=1)
+    t.setStyle(TableStyle([
+        ("BACKGROUND",   (0, 0), (-1, 0), _C_RISK_BG),
+        ("GRID",         (0, 0), (-1, -1), 0.4, _C_BORDER),
+        ("FONTSIZE",     (0, 0), (-1, -1), 8),
+        ("VALIGN",       (0, 0), (-1, -1), "TOP"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, _C_ROW_ALT]),
+        ("LEFTPADDING",  (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING",   (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 3),
+    ]))
+    return t
+
+
 def _build_pdf_bytes(payload: Dict[str, Any]) -> bytes:
     buffer = BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=A4)
-    width, height = A4
-    x = 40
-    y = height - 40
-
-    def write_line(text: str, size: int = 10, gap: int = 14):
-        nonlocal y
-        if y < 50:
-            pdf.showPage()
-            y = height - 40
-        pdf.setFont("Helvetica", size)
-        pdf.drawString(x, y, text[:120])
-        y -= gap
-
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4,
+        leftMargin=1.8*cm, rightMargin=1.8*cm,
+        topMargin=2*cm, bottomMargin=2*cm,
+    )
+    S = _pdf_styles()
     d = payload["domain"]
-    write_line(f"Business Domain Specification — {d['domain_name']}", 14, 20)
-    write_line(f"Code: {d['domain_code']}")
-    write_line(f"Owner: {d['owner'] or '-'}")
-    write_line(f"Status: {d['document_status'] or '-'}")
-    write_line(f"Version: {d['version'] or '-'}")
-    write_line("")
+    story = []
 
-    for label, value in [
-        ("Description", d.get("description")),
-        ("Business Objective", d.get("business_objective")),
-        ("Scope In", d.get("scope_in")),
-        ("Scope Out", d.get("scope_out")),
-        ("Business Value", d.get("business_value")),
+    # ── Cover / header ────────────────────────────────────────────────────────
+    story.append(Paragraph(f"Business Domain Specification", S["title"]))
+    story.append(Paragraph(f"{d['domain_name']} ({d['domain_code']})", S["subtitle"]))
+    story.append(HRFlowable(width="100%", thickness=1, color=_C_HEADER, spaceAfter=6))
+
+    meta_rows = [
+        ["Owner", d.get("owner") or "—", "Status", d.get("document_status") or "—"],
+        ["Version", d.get("version") or "—", "Generated", payload["summary"]["generated_at"][:19]],
+    ]
+    meta_table = Table(meta_rows, colWidths=[2.5*cm, 6.5*cm, 2.5*cm, 6.1*cm])
+    meta_table.setStyle(TableStyle([
+        ("FONTSIZE",     (0, 0), (-1, -1), 8),
+        ("TEXTCOLOR",    (0, 0), (0, -1), _C_MUTED),
+        ("TEXTCOLOR",    (2, 0), (2, -1), _C_MUTED),
+        ("FONTNAME",     (0, 0), (0, -1), "Helvetica-Bold"),
+        ("FONTNAME",     (2, 0), (2, -1), "Helvetica-Bold"),
+        ("VALIGN",       (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING",   (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 2),
+    ]))
+    story.append(meta_table)
+    story.append(Spacer(1, 10))
+
+    # ── Summary counters ──────────────────────────────────────────────────────
+    sm = payload["summary"]
+    summary_rows = [[
+        Paragraph(f"<b>{sm['subdomain_count']}</b><br/>Subdomains", S["cell"]),
+        Paragraph(f"<b>{sm['requirement_count']}</b><br/>Requirements", S["cell"]),
+        Paragraph(f"<b>{sm['business_rule_count']}</b><br/>Business Rules", S["cell"]),
+        Paragraph(f"<b>{sm['risk_count']}</b><br/>Risks", S["cell"]),
+    ]]
+    sum_tbl = Table(summary_rows, colWidths=[4.4*cm, 4.4*cm, 4.4*cm, 4.4*cm])
+    sum_tbl.setStyle(TableStyle([
+        ("BACKGROUND",   (0, 0), (-1, -1), _C_TH_BG),
+        ("ALIGN",        (0, 0), (-1, -1), "CENTER"),
+        ("FONTSIZE",     (0, 0), (-1, -1), 9),
+        ("VALIGN",       (0, 0), (-1, -1), "MIDDLE"),
+        ("GRID",         (0, 0), (-1, -1), 0.4, _C_BORDER),
+        ("TOPPADDING",   (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 6),
+    ]))
+    story.append(sum_tbl)
+    story.append(Spacer(1, 10))
+
+    # ── Domain description fields ─────────────────────────────────────────────
+    for label, key in [
+        ("Description", "description"),
+        ("Business Objective", "business_objective"),
+        ("Scope In", "scope_in"),
+        ("Scope Out", "scope_out"),
+        ("Business Value", "business_value"),
     ]:
-        write_line(label, 12, 16)
-        for part in (value or "-").splitlines() or ["-"]:
-            write_line(f"  {part}")
+        val = d.get(key) or ""
+        if val.strip():
+            story.append(Paragraph(label, S["h1"]))
+            story.append(Paragraph(val, S["body"]))
 
-    write_line("Subdomains", 12, 16)
+    story.append(HRFlowable(width="100%", thickness=0.5, color=_C_BORDER, spaceBefore=8, spaceAfter=4))
+
+    # ── Subdomains with requirements ─────────────────────────────────────────
+    story.append(Paragraph("Requirements by Subdomain", S["h1"]))
+
     if not payload["subdomains"]:
-        write_line("  No subdomains registered.")
+        story.append(Paragraph("No subdomains registered.", S["body"]))
     else:
         for sub in payload["subdomains"]:
-            write_line(f"  {sub['subdomain_code']} — {sub['subdomain_name']}", 11, 14)
-            write_line(f"    Owner: {sub.get('owner') or '-'}")
-            write_line(f"    Requirements: {len(sub.get('requirements') or [])}")
-            write_line(f"    Risks: {len(sub.get('risks') or [])}")
+            sub_block = []
+            sub_block.append(Paragraph(
+                f"{sub['subdomain_code']} — {sub['subdomain_name']}",
+                S["h2"],
+            ))
+            meta_parts = []
+            if sub.get("subdomain_type"):
+                meta_parts.append(f"Type: {sub['subdomain_type']}")
+            if sub.get("owner"):
+                meta_parts.append(f"Owner: {sub['owner']}")
+            if meta_parts:
+                sub_block.append(Paragraph(" · ".join(meta_parts), S["meta"]))
+            if sub.get("description"):
+                sub_block.append(Paragraph(sub["description"], S["body"]))
+            if sub.get("business_rules_text"):
+                sub_block.append(Paragraph(
+                    f"<b>Business Rules:</b> {sub['business_rules_text']}", S["meta"]
+                ))
 
-    pdf.save()
+            reqs = sub.get("requirements") or []
+            if reqs:
+                sub_block.append(Paragraph(
+                    f"Requirements ({len(reqs)})", S["h3"]
+                ))
+                sub_block.append(_req_table(reqs, S))
+                sub_block.append(Spacer(1, 4))
+
+                # Description detail rows
+                for req in reqs:
+                    desc = (req.get("requirement_description") or "").strip()
+                    accept = (req.get("acceptance_definition") or "").strip()
+                    if desc or accept:
+                        code = req.get("requirement_code") or "?"
+                        title_txt = req.get("requirement_title") or ""
+                        sub_block.append(Paragraph(
+                            f"<b>{code}</b> — {title_txt}", S["meta"]
+                        ))
+                        if desc:
+                            sub_block.append(Paragraph(
+                                f"Description: {desc}", S["cell_muted"]
+                            ))
+                        if accept:
+                            sub_block.append(Paragraph(
+                                f"Acceptance: {accept}", S["cell_muted"]
+                            ))
+                        sub_block.append(Spacer(1, 2))
+            else:
+                sub_block.append(Paragraph("No requirements linked.", S["meta"]))
+
+            risks = sub.get("risks") or []
+            if risks:
+                sub_block.append(Paragraph(f"Risks ({len(risks)})", S["h3"]))
+                sub_block.append(_risk_table(risks, S))
+                sub_block.append(Spacer(1, 4))
+
+            story.append(KeepTogether(sub_block[:4]))
+            for item in sub_block[4:]:
+                story.append(item)
+            story.append(Spacer(1, 8))
+
+    # ── Unlinked requirements ─────────────────────────────────────────────────
+    unlinked = payload.get("unlinked_requirements") or []
+    if unlinked:
+        story.append(HRFlowable(width="100%", thickness=0.5, color=_C_BORDER, spaceBefore=8, spaceAfter=4))
+        story.append(Paragraph(f"Requirements Without Subdomain ({len(unlinked)})", S["h1"]))
+        story.append(_req_table(unlinked, S))
+
+    doc.build(story)
     return buffer.getvalue()
 
 
 def _build_xlsx_bytes(payload: Dict[str, Any]) -> bytes:
     wb = Workbook()
-
     ws_summary = wb.active
     ws_summary.title = "Summary"
     d = payload["domain"]
@@ -561,16 +811,14 @@ def _build_xlsx_bytes(payload: Dict[str, Any]) -> bytes:
     ws_sub.append(["Code", "Name", "Type", "Owner", "Description", "Business Rules Text"])
     for sub in payload["subdomains"]:
         ws_sub.append([
-            sub["subdomain_code"],
-            sub["subdomain_name"],
-            sub.get("subdomain_type") or "",
-            sub.get("owner") or "",
-            sub.get("description") or "",
-            sub.get("business_rules_text") or "",
+            sub["subdomain_code"], sub["subdomain_name"],
+            sub.get("subdomain_type") or "", sub.get("owner") or "",
+            sub.get("description") or "", sub.get("business_rules_text") or "",
         ])
 
     ws_req = wb.create_sheet("Requirements")
-    ws_req.append(["Code", "Title", "Type", "Classification", "Priority", "Lifecycle", "Subdomain"])
+    ws_req.append(["Code", "Title", "Type", "Classification", "Priority",
+                   "Lifecycle", "Fulfillment", "Subdomain", "Description", "Acceptance"])
     for req in payload["requirements"]:
         ws_req.append([
             req.get("requirement_code") or "",
@@ -579,16 +827,21 @@ def _build_xlsx_bytes(payload: Dict[str, Any]) -> bytes:
             req.get("requirement_classification") or "",
             req.get("priority") or "",
             req.get("lifecycle_status") or "",
+            req.get("fulfillment_status") or "",
             req.get("subdomain_name") or "",
+            req.get("requirement_description") or "",
+            req.get("acceptance_definition") or "",
         ])
 
     ws_risk = wb.create_sheet("Risks")
-    ws_risk.append(["Title", "Status", "Score", "Subdomain", "Mitigation"])
+    ws_risk.append(["Title", "Status", "Score", "P", "I", "Subdomain", "Mitigation"])
     for risk in payload["risks"]:
         ws_risk.append([
             risk.get("title") or "",
             risk.get("status") or "",
             risk.get("risk_score") or "",
+            risk.get("probability") or "",
+            risk.get("impact") or "",
             risk.get("subdomain_name") or "",
             risk.get("mitigation_plan") or "",
         ])
@@ -601,10 +854,7 @@ def _build_xlsx_bytes(payload: Dict[str, Any]) -> bytes:
 # ── Domain CRUD ───────────────────────────────────────────────────────────────
 
 @router.get("", response_model=List[DomainOut])
-def list_domains(
-    include_inactive: bool = False,
-    db: Session = Depends(get_db),
-):
+def list_domains(include_inactive: bool = False, db: Session = Depends(get_db)):
     q = db.query(BusinessDomain)
     if not include_inactive:
         q = q.filter(BusinessDomain.is_active == True)
@@ -619,7 +869,6 @@ def create_domain(body: DomainCreate, db: Session = Depends(get_db)):
     ).first()
     if existing:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Domain code '{body.domain_code}' already exists.")
-
     obj = BusinessDomain(
         domain_code=body.domain_code.upper(),
         domain_name=body.domain_name,
@@ -678,7 +927,6 @@ def list_subdomains(id: int, db: Session = Depends(get_db)):
 @router.post("/{id}/subdomains", response_model=SubdomainOut, status_code=status.HTTP_201_CREATED)
 def create_subdomain(id: int, body: SubdomainCreate, db: Session = Depends(get_db)):
     _get_domain(id, db)
-
     existing = db.query(BusinessSubdomain).filter(
         BusinessSubdomain.domain_id == id,
         BusinessSubdomain.subdomain_code == body.subdomain_code.upper(),
@@ -688,7 +936,6 @@ def create_subdomain(id: int, body: SubdomainCreate, db: Session = Depends(get_d
             status.HTTP_409_CONFLICT,
             f"Subdomain code '{body.subdomain_code}' already exists in this domain.",
         )
-
     obj = BusinessSubdomain(
         domain_id=id,
         subdomain_code=body.subdomain_code.upper(),
@@ -708,17 +955,14 @@ def create_subdomain(id: int, body: SubdomainCreate, db: Session = Depends(get_d
 @router.patch("/{id}/subdomains/{sid}", response_model=SubdomainOut)
 def update_subdomain(id: int, sid: int, body: SubdomainUpdate, db: Session = Depends(get_db)):
     _get_domain(id, db)
-
     obj = db.query(BusinessSubdomain).filter(
         BusinessSubdomain.id == sid,
         BusinessSubdomain.domain_id == id,
     ).first()
     if not obj:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subdomain not found")
-
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(obj, k, v)
-
     obj.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(obj)
@@ -737,14 +981,14 @@ def delete_subdomain(id: int, sid: int, db: Session = Depends(get_db)):
         db.commit()
 
 
-# ── Requirement ↔ Domain Links ─────────────────────────────────────────────────
+# ── Requirement ↔ Domain Links ────────────────────────────────────────────────
 
 @router.get("/requirements/{req_id}/domains", response_model=List[DomainLinkOut])
 def list_requirement_domains(req_id: int, db: Session = Depends(get_db)):
     links = db.query(RequirementDomainLink).filter(
         RequirementDomainLink.requirement_id == req_id
     ).all()
-    return [_enrich_link(l, db) for l in links]
+    return [_enrich_link(lnk, db) for lnk in links]
 
 
 @router.post("/requirements/{req_id}/domains", response_model=DomainLinkOut, status_code=status.HTTP_201_CREATED)
@@ -755,7 +999,6 @@ def link_requirement_domain(req_id: int, body: DomainLinkCreate, db: Session = D
     ).first()
     if existing:
         raise HTTPException(status.HTTP_409_CONFLICT, "This requirement is already linked to this domain.")
-
     link = RequirementDomainLink(
         requirement_id=req_id,
         domain_id=body.domain_id,
@@ -798,7 +1041,7 @@ def list_domain_requirements(id: int, db: Session = Depends(get_db)):
     ]
 
 
-# ── Consolidated Documentation / Export ────────────────────────────────────
+# ── Export endpoints ──────────────────────────────────────────────────────────
 
 @router.get("/{id}/export-data", response_model=dict)
 def export_domain_data(id: int, db: Session = Depends(get_db)):
@@ -807,14 +1050,12 @@ def export_domain_data(id: int, db: Session = Depends(get_db)):
 
 @router.get("/{id}/export.md", response_class=PlainTextResponse)
 def export_domain_markdown(id: int, db: Session = Depends(get_db)):
-    payload = _build_document_payload(id, db)
-    return _build_markdown_document(payload)
+    return _build_markdown_document(_build_document_payload(id, db))
 
 
 @router.get("/{id}/export.html", response_class=HTMLResponse)
 def export_domain_html(id: int, db: Session = Depends(get_db)):
-    payload = _build_document_payload(id, db)
-    return _build_html_document(payload)
+    return _build_html_document(_build_document_payload(id, db))
 
 
 @router.get("/{id}/export.docx")

@@ -15,10 +15,39 @@ interface OppAssessment {
   urgency:string; business_uncertainty:string; solution_uncertainty:string; initial_viability:string;
   recommendation?:string; rationale?:string; assessed_by?:string; assessed_at?:string; created_at:string; updated_at:string;
 }
+interface LinkEntityOption {
+  id:string;
+  label:string;
+}
+
+interface OppDecisionLink {
+  id?:string;
+  entity_type:string;
+  entity_id:string;
+  relationship_type:string;
+  label?:string;
+  is_primary?:boolean;
+}
+
+interface OppDecisionReview {
+  id?:string;
+  review_type:string;
+  reviewer?:string|null;
+  status:string;
+  notes?:string|null;
+  due_date?:string|null;
+  reviewed_at?:string|null;
+}
+
 interface OppDecision {
   id:string; product_id:string; title:string; context?:string; decision?:string; consequences?:string;
-  status:string; tags:string[]; discovery_opportunity_id?:string|null; business_case_id?:string|null;
-  decided_by?:string|null; decision_date?:string|null; created_at:string; updated_at:string;
+  status:string; decision_type:string; priority:string; impact_level:string; urgency:string;
+  tags:string[]; links:OppDecisionLink[]; reviews:OppDecisionReview[]; legacy_business_case_id?:string|null;
+  decided_by?:string|null; decision_date?:string|null; rationale?:string|null;
+  owner?:string|null; approver?:string|null; decision_forum?:string|null;
+  effective_date?:string|null; review_date?:string|null; expiration_date?:string|null;
+  alternatives_considered?:string|null; assumptions?:string|null; constraints?:string|null; evidence_summary?:string|null;
+  created_at:string; updated_at:string;
 }
 interface ProjectCharter { id:string; business_case_id?:string|null; opportunity_id?:string|null; roadmap_item_id?:string|null; product_id:number; project_name:string; project_purpose?:string; business_objective?:string; objectives?:string; scope_in?:string; scope_out?:string; success_criteria?:string; high_level_requirements?:string; major_deliverables?:string; high_level_timeline?:string; budget_summary?:string; risks_summary?:string; assumptions_constraints?:string; sponsor_name?:string; project_manager_name?:string; status:string; }
 interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; source_type?:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; received_at?:string; original_context?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_stakeholder_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
@@ -48,7 +77,16 @@ interface PhaseSkipOut { id:string; phase:string; skipped_at:string; skipped_by?
 const ORIGIN_KEYS = ["intake","customer_feedback","internal_analysis","market_research","stakeholder_request","support_tickets","competitive_analysis","data_analysis","team_suggestion","regulatory_compliance","user_interview","nps_survey","other"] as const;
 const EMPTY_BUSINESS_CASE = { title:"", executive_summary:"", problem_statement:"", current_scenario:"", proposed_solution:"", expected_benefits:"", strategic_alignment:"", financial_impact:"", estimated_cost:"", estimated_effort:"", risks_summary:"", dependencies_summary:"", assumptions:"", constraints:"", go_no_go_recommendation:"", success_metrics:"", baseline:"", target_outcome:"", alternatives_considered:"", recommended_option:"", why_this_option:"", consequence_of_inaction:"", cost_of_delay:"", key_stakeholders:"", critical_dependencies:"", dependency_readiness:"", risk_mitigation_plan:"", contingency_plan:"", implementation_horizon:"", time_to_value:"", decision_rationale:"", evidence_strength:"", confidence_level:"", owner_name:"", sponsor_name:"", status:"draft" };
 const EMPTY_PROJECT_CHARTER = { business_case_id:"", roadmap_item_id:"", project_name:"", project_purpose:"", business_objective:"", objectives:"", scope_in:"", scope_out:"", success_criteria:"", high_level_requirements:"", major_deliverables:"", high_level_timeline:"", budget_summary:"", risks_summary:"", assumptions_constraints:"", sponsor_name:"", project_manager_name:"", status:"draft" };
-const EMPTY_DECISION = { title:"", context:"", decision:"", consequences:"", status:"proposed", tags:"", business_case_id:"", decided_by:"", decision_date:"" };
+const EMPTY_DECISION = {
+  title:"", context:"", decision:"", consequences:"", status:"draft",
+  decision_type:"product", priority:"medium", impact_level:"medium", urgency:"medium",
+  tags:"", decided_by:"", decision_date:"", rationale:"",
+  owner:"", approver:"", decision_forum:"",
+  effective_date:"", review_date:"", expiration_date:"",
+  alternatives_considered:"", assumptions:"", constraints:"", evidence_summary:"",
+  links:[{ entity_type:"opportunity", entity_id:"", relationship_type:"origin", label:"", is_primary:true }],
+  reviews:[{ review_type:"governance_review", reviewer:"", status:"pending", notes:"", due_date:"", reviewed_at:"" }]
+};
 const EMPTY_PROBLEM_FORM = { observed_problem:"", who_is_affected:"", current_impact:"", available_evidence:"", consequence_of_inaction:"" };
 const EMPTY_JTBD_FORM = { description:"", job_type:"functional", priority:3, frequency:"", context:"", expected_result:"", impacted_area_id:"" };
 const EMPTY_RESEARCH_FORM = { research_type:"interview", template_id:"", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
@@ -965,6 +1003,33 @@ function buildBusinessCasePrefill(params:{
   };
 }
 
+function buildProjectCharterPrefill(params:{
+  selectedOpp: Opp | null;
+  businessCase: BusinessCase | null;
+  problemStatement: DiscoveryProblemStatement | null;
+  decisions: OppDecision[];
+}) {
+  const { selectedOpp, businessCase, problemStatement, decisions } = params;
+  const approvedDecision = decisions.find(d => d.status === "approved" || d.status === "implemented");
+  return {
+    project_name: selectedOpp?.title ?? "",
+    project_purpose: businessCase?.executive_summary || problemStatement?.observed_problem || "",
+    business_objective: businessCase?.go_no_go_recommendation || businessCase?.expected_benefits || approvedDecision?.decision || "",
+    objectives: businessCase?.success_metrics || "",
+    scope_in: businessCase?.proposed_solution || "",
+    scope_out: businessCase?.constraints || "",
+    success_criteria: businessCase?.target_outcome || businessCase?.success_metrics || "",
+    high_level_requirements: businessCase?.critical_dependencies || "",
+    major_deliverables: "",
+    high_level_timeline: businessCase?.implementation_horizon || businessCase?.time_to_value || "",
+    budget_summary: businessCase?.estimated_cost || "",
+    risks_summary: businessCase?.risks_summary || "",
+    assumptions_constraints: [businessCase?.assumptions, problemStatement?.consequence_of_inaction].filter(Boolean).join("\n"),
+    sponsor_name: businessCase?.sponsor_name || selectedOpp?.sponsor_name || "",
+    project_manager_name: businessCase?.owner_name || "",
+  };
+}
+
 function getUnderstandStatus(
   problemStatement: DiscoveryProblemStatement | null,
   jtbdItems: DiscoveryItem[],
@@ -1325,6 +1390,14 @@ export default function DiscoveryPage() {
   const [experimentNavIndex, setExperimentNavIndex] = useState(0);
   const [editingMetricId, setEditingMetricId] = useState<string|null>(null);
   const [editingDecisionId, setEditingDecisionId] = useState<string|null>(null);
+  const [viewingDecisionId, setViewingDecisionId] = useState<string|null>(null);
+  const [showDecisionForm, setShowDecisionForm] = useState(false);
+  const [decisionNavIndex, setDecisionNavIndex] = useState(0);
+  const [decisionLinkEntityOptions, setDecisionLinkEntityOptions] = useState<Record<string, LinkEntityOption[]>>({});
+  const [decisionLinkRelationshipOptions, setDecisionLinkRelationshipOptions] = useState<Record<string, string[]>>({});
+  const [decisionReviewerOptions, setDecisionReviewerOptions] = useState<{ id:string; name:string; group:string }[]>([]);
+  const REVIEW_TYPES = ["governance_review", "compliance_review", "post_implementation_review", "annual_review"];
+  const REVIEW_STATUSES = ["pending", "in_review", "completed", "cancelled"];
   const [editingAffectedAreaId, setEditingAffectedAreaId] = useState<string|null>(null);
   const [tabHasContent, setTabHasContent]=useState<Partial<Record<ViewStage,TabStatus>>>({});
   const [phaseSkips, setPhaseSkips]=useState<Record<string, PhaseSkipOut|null>>({});
@@ -1367,6 +1440,7 @@ export default function DiscoveryPage() {
   const [showSolutionForm, setShowSolutionForm] = useState(false);
   const [showSolutionInfo, setShowSolutionInfo] = useState(false);
   const [showVpcInfo, setShowVpcInfo] = useState(false);
+  const [showDecideInfo, setShowDecideInfo] = useState(false);
   const [solutionRiskOptions, setSolutionRiskOptions] = useState<LinkedRiskItem[]>([]);
   const [solutionRiskOptionsLoading, setSolutionRiskOptionsLoading] = useState(false);
   const [selectedRiskToLink, setSelectedRiskToLink] = useState("");
@@ -1710,6 +1784,28 @@ export default function DiscoveryPage() {
   },[selectedOpp, problemStatement, insightItems, solutionItems, assumptionItems]);
 
   useEffect(()=>{
+    if (!selectedOpp || projectCharter) return;
+    const prefill = buildProjectCharterPrefill({ selectedOpp, businessCase, problemStatement, decisions });
+    setProjectCharterForm(current => ({
+      ...current,
+      project_name: (current.project_name || "").trim() ? current.project_name : prefill.project_name,
+      project_purpose: (current.project_purpose || "").trim() ? current.project_purpose : prefill.project_purpose,
+      business_objective: (current.business_objective || "").trim() ? current.business_objective : prefill.business_objective,
+      objectives: (current.objectives || "").trim() ? current.objectives : prefill.objectives,
+      scope_in: (current.scope_in || "").trim() ? current.scope_in : prefill.scope_in,
+      scope_out: (current.scope_out || "").trim() ? current.scope_out : prefill.scope_out,
+      success_criteria: (current.success_criteria || "").trim() ? current.success_criteria : prefill.success_criteria,
+      high_level_timeline: (current.high_level_timeline || "").trim() ? current.high_level_timeline : prefill.high_level_timeline,
+      budget_summary: (current.budget_summary || "").trim() ? current.budget_summary : prefill.budget_summary,
+      risks_summary: (current.risks_summary || "").trim() ? current.risks_summary : prefill.risks_summary,
+      assumptions_constraints: (current.assumptions_constraints || "").trim() ? current.assumptions_constraints : prefill.assumptions_constraints,
+      sponsor_name: (current.sponsor_name || "").trim() ? current.sponsor_name : prefill.sponsor_name,
+      project_manager_name: (current.project_manager_name || "").trim() ? current.project_manager_name : prefill.project_manager_name,
+    }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[selectedOpp?.id, projectCharter?.id, businessCase?.id, problemStatement?.id]);
+
+  useEffect(()=>{
     if(!routeOppId || opps.length===0) return;
     const match = opps.find(o=>o.id===routeOppId);
     if(match) setSelectedOpp(match);
@@ -1775,7 +1871,13 @@ export default function DiscoveryPage() {
       setTabHasContent({
         discover: discoverStatus,
         evaluate: evaluateStatus,
-        decide: decisions.status==="fulfilled"&&decisions.value.length>0 ? "complete" : "empty",
+        decide: (()=>{
+          const rows = decisions.status==="fulfilled" ? decisions.value as OppDecision[] : [];
+          const isPhaseSkipped = !!(phaseSkips?.decide);
+          const openStatuses = ["draft", "proposed", "under_review"];
+          if (rows.length === 0) return isPhaseSkipped ? "complete" : "empty";
+          return rows.some(d => openStatuses.includes(d.status)) ? "partial" : "complete";
+        })(),
         promotion_gate: projectCharter.status==="fulfilled"&&projectCharter.value ? "partial" : "empty",
       });
     } catch{/***/}
@@ -2324,26 +2426,42 @@ export default function DiscoveryPage() {
   const startEditDecision = (item:OppDecision)=>{
     setEditingDecisionId(item.id);
     setDecisionForm({
-      title: item.title || "",
-      context: item.context || "",
-      decision: item.decision || "",
-      consequences: item.consequences || "",
-      status: item.status || "proposed",
-      tags: Array.isArray(item.tags) ? item.tags.join(", ") : "",
-      business_case_id: item.business_case_id || "",
-      decided_by: item.decided_by || "",
-      decision_date: item.decision_date || "",
+      title:item.title||"", context:item.context||"", decision:item.decision||"", consequences:item.consequences||"",
+      status:item.status||"draft", decision_type:item.decision_type||"product", priority:item.priority||"medium",
+      impact_level:item.impact_level||"medium", urgency:item.urgency||"medium",
+      tags:Array.isArray(item.tags)?item.tags.join(", "):"",
+      decided_by:item.decided_by||"", decision_date:item.decision_date?item.decision_date.slice(0,16):"",
+      rationale:item.rationale||"", owner:item.owner||"", approver:item.approver||"",
+      decision_forum:item.decision_forum||"",
+      effective_date:item.effective_date?item.effective_date.slice(0,16):"",
+      review_date:item.review_date?item.review_date.slice(0,16):"",
+      expiration_date:item.expiration_date?item.expiration_date.slice(0,16):"",
+      alternatives_considered:item.alternatives_considered||"", assumptions:item.assumptions||"",
+      constraints:item.constraints||"", evidence_summary:item.evidence_summary||"",
+      links:item.links?.length?item.links.map(l=>({ entity_type:l.entity_type, entity_id:l.entity_id, relationship_type:l.relationship_type, label:l.label||"", is_primary:!!l.is_primary })):[{ entity_type:"opportunity", entity_id:selectedOpp?.id||"", relationship_type:"related_to", label:"", is_primary:true }],
+      reviews:item.reviews?.length?item.reviews.map(review=>({ review_type:review.review_type, reviewer:review.reviewer||"", status:review.status, notes:review.notes||"", due_date:review.due_date?review.due_date.slice(0,16):"", reviewed_at:review.reviewed_at?review.reviewed_at.slice(0,16):"" })):[{ review_type:"governance_review", reviewer:"", status:"pending", notes:"", due_date:"", reviewed_at:"" }],
     });
   };
 
   const updateDecision = async()=>{
-    if(!editingDecisionId || !decisionForm.title.trim()) return;
+    const targetDecisionId = editingDecisionId || viewingDecisionId;
+    if(!targetDecisionId || !decisionForm.title.trim() || !selectedOpp) return;
     try{
-      await apiPatch(`/opportunities/opportunity-decisions/${editingDecisionId}`, {
+      const normalizedLinks = (decisionForm.links || []).filter(link => link.entity_type && link.entity_id);
+      const hasOpportunityLink = normalizedLinks.some(link => link.entity_type === "opportunity" && link.entity_id === selectedOpp.id);
+      await apiPatch(`/decisions/${targetDecisionId}`, {
         ...decisionForm,
         tags: decisionForm.tags ? decisionForm.tags.split(",").map(s=>s.trim()).filter(Boolean) : [],
-        business_case_id: decisionForm.business_case_id || null,
         decision_date: decisionForm.decision_date || null,
+        effective_date: decisionForm.effective_date || decisionForm.decision_date || null,
+        review_date: decisionForm.review_date || null,
+        expiration_date: decisionForm.expiration_date || null,
+        links: hasOpportunityLink
+          ? normalizedLinks
+          : [
+              { entity_type:"opportunity", entity_id:selectedOpp.id, relationship_type:"origin", label:selectedOpp.title||"", is_primary:true },
+              ...normalizedLinks.map((link, index)=>({ ...link, is_primary:index===0 ? !!link.is_primary && link.entity_type==="opportunity" : !!link.is_primary })),
+            ],
       });
       setEditingDecisionId(null);
       setDecisionForm(EMPTY_DECISION);
@@ -2353,9 +2471,11 @@ export default function DiscoveryPage() {
 
   const deleteDecision = async(item:DiscoveryItem)=>{
     try{
-      await apiDelete(`/opportunities/opportunity-decisions/${item.id}`);
-      if(editingDecisionId===item.id){
+      await apiDelete(`/decisions/${item.id}`);
+      if(editingDecisionId===item.id || viewingDecisionId===item.id){
         setEditingDecisionId(null);
+        setViewingDecisionId(null);
+        setShowDecisionForm(false);
         setDecisionForm(EMPTY_DECISION);
       }
       await reloadJourneyBusinessData();
@@ -2409,11 +2529,22 @@ export default function DiscoveryPage() {
   const saveDecision = async()=>{
     if(!selectedOpp || !decisionForm.title.trim()) return;
     try{
-      await apiPost(`/opportunities/opportunities/${selectedOpp.id}/decisions`, {
+      const normalizedLinks = (decisionForm.links || []).filter(link => link.entity_type && link.entity_id);
+      const hasOpportunityLink = normalizedLinks.some(link => link.entity_type === "opportunity" && link.entity_id === selectedOpp.id);
+      await apiPost(`/decisions`, {
         ...decisionForm,
+        product_id: String(selectedOpp.product_id),
         tags: decisionForm.tags ? decisionForm.tags.split(",").map(s=>s.trim()).filter(Boolean) : [],
-        business_case_id: decisionForm.business_case_id || null,
         decision_date: decisionForm.decision_date || null,
+        effective_date: decisionForm.effective_date || decisionForm.decision_date || null,
+        review_date: decisionForm.review_date || null,
+        expiration_date: decisionForm.expiration_date || null,
+        links: hasOpportunityLink
+          ? normalizedLinks
+          : [
+              { entity_type:"opportunity", entity_id:selectedOpp.id, relationship_type:"origin", label:selectedOpp.title||"", is_primary:true },
+              ...normalizedLinks,
+            ],
       });
       setDecisionForm(EMPTY_DECISION);
       await reloadJourneyBusinessData();
@@ -2615,6 +2746,19 @@ export default function DiscoveryPage() {
   } : EMPTY_METRIC_FORM;
   const metricDirty = !!viewingMetricId && JSON.stringify(metricForm) !== JSON.stringify(loadedMetricForm);
   const businessCaseDirty = JSON.stringify(businessCaseForm) !== savedBusinessCaseSnapshot;
+
+  const isStageReady = (stage:"discover"|"evaluate"|"decide") => {
+    if (phaseSkips[stage]) return true;
+    return tabHasContent[stage as ViewStage] === "complete";
+  };
+  const promotionGateStageReadiness = {
+    discover: isStageReady("discover"),
+    evaluate: isStageReady("evaluate"),
+    decide: isStageReady("decide"),
+  };
+  const promotionGateIsBlocked = !promotionGateStageReadiness.discover || !promotionGateStageReadiness.evaluate || !promotionGateStageReadiness.decide;
+  const charterHasRequiredFields = !!projectCharterForm.project_name.trim() && !!projectCharterForm.business_objective.trim();
+  const canPromote = !promotionGateIsBlocked && !!projectCharter && charterHasRequiredFields;
 
   const exportBusinessCasePdf = useCallback(async ()=>{
     if (!businessCaseForm.title.trim()) return;
@@ -4404,29 +4548,349 @@ export default function DiscoveryPage() {
     }
 
     if (viewStage === "decide") {
+      const linkedRisksForOpp: LinkEntityOption[] = Array.from(new Map(solutionItems.flatMap(s=>s.linked_risks??[]).map(r=>[r.id,{id:r.id,label:r.title}] as [string,LinkEntityOption])).values());
+      const intakeOppOption: LinkEntityOption[] = selectedOpp?.source_type==="external_demand_system"&&selectedOpp?.external_reference?[{id:selectedOpp.external_reference,label:`Intake ${selectedOpp.external_reference}`}]:[];
+      const stakeholderOppOptions: LinkEntityOption[] = oppStakeholders.map(s=>({id:String(s.stakeholder_id),label:s.full_name+(s.position_title?` — ${s.position_title}`:"")}));
+      const oppScopedLinkOptions: Record<string,LinkEntityOption[]> = {
+        opportunity: selectedOpp ? [{ id:selectedOpp.id, label:selectedOpp.title }] : [],
+        business_case:businessCase?[{id:businessCase.id,label:businessCase.title}]:[],
+        risk:linkedRisksForOpp,
+        stakeholder:stakeholderOppOptions,
+        intake:intakeOppOption,
+        roadmap_item:decisionLinkEntityOptions.roadmap_item||[],
+        requirement:decisionLinkEntityOptions.requirement||[],
+        meeting:decisionLinkEntityOptions.meeting||[],
+        backlog_item:decisionLinkEntityOptions.backlog_item||[],
+        communication:decisionLinkEntityOptions.communication||[],
+        process:decisionLinkEntityOptions.process||[],
+        knowledge_article:decisionLinkEntityOptions.knowledge_article||[],
+        discovery:decisionLinkEntityOptions.discovery||[],
+        product:decisionLinkEntityOptions.product||[],
+        custom:[]
+      };
+
+      const decisionActiveId = viewingDecisionId || editingDecisionId;
+      const activeDecisionItem = decisionActiveId ? decisions.find(d=>d.id===decisionActiveId)??null : null;
+      const activeDecisionIndex = decisionActiveId ? decisions.findIndex(d=>d.id===decisionActiveId) : -1;
+      const decisionPageSize = 3;
+      const decisionTotalPages = Math.max(1, Math.ceil(decisions.length/decisionPageSize));
+      const safeDecisionPageIndex = Math.min(decisionNavIndex, Math.max(0, decisionTotalPages-1));
+      const decisionWindowStart = safeDecisionPageIndex*decisionPageSize;
+      const showDecisionNavigation = decisions.length > decisionPageSize;
+      const decisionPaginationLabel = decisions.length ? `${(activeDecisionIndex>=0?activeDecisionIndex:decisionWindowStart)+1}/${decisions.length}` : undefined;
+      const hasDecisionPrev = decisionActiveId&&activeDecisionIndex>0 ? true : decisions.length>decisionPageSize&&safeDecisionPageIndex>0;
+      const hasDecisionNext = decisionActiveId&&activeDecisionIndex>=0&&activeDecisionIndex<decisions.length-1 ? true : decisions.length>decisionPageSize&&safeDecisionPageIndex<decisionTotalPages-1;
+      const visibleDecisionItems = decisionActiveId ? decisions.filter(d=>d.id===decisionActiveId) : decisions.slice(decisionWindowStart, decisionWindowStart+decisionPageSize);
+      const loadedDecisionForm = activeDecisionItem ? {
+        title:activeDecisionItem.title||"", context:activeDecisionItem.context||"", decision:activeDecisionItem.decision||"", consequences:activeDecisionItem.consequences||"",
+        status:activeDecisionItem.status||"draft", decision_type:activeDecisionItem.decision_type||"product", priority:activeDecisionItem.priority||"medium",
+        impact_level:activeDecisionItem.impact_level||"medium", urgency:activeDecisionItem.urgency||"medium",
+        tags:Array.isArray(activeDecisionItem.tags)?activeDecisionItem.tags.join(", "):"",
+        decided_by:activeDecisionItem.decided_by||"", decision_date:activeDecisionItem.decision_date?activeDecisionItem.decision_date.slice(0,16):"",
+        rationale:activeDecisionItem.rationale||"", owner:activeDecisionItem.owner||"", approver:activeDecisionItem.approver||"",
+        decision_forum:activeDecisionItem.decision_forum||"",
+        effective_date:activeDecisionItem.effective_date?activeDecisionItem.effective_date.slice(0,16):"",
+        review_date:activeDecisionItem.review_date?activeDecisionItem.review_date.slice(0,16):"",
+        expiration_date:activeDecisionItem.expiration_date?activeDecisionItem.expiration_date.slice(0,16):"",
+        alternatives_considered:activeDecisionItem.alternatives_considered||"",
+        assumptions:activeDecisionItem.assumptions||"", constraints:activeDecisionItem.constraints||"",
+        evidence_summary:activeDecisionItem.evidence_summary||"",
+        links:activeDecisionItem.links?.length?activeDecisionItem.links.map(l=>({entity_type:l.entity_type,entity_id:l.entity_id,relationship_type:l.relationship_type,label:l.label||"",is_primary:!!l.is_primary})):[{entity_type:"opportunity",entity_id:"",relationship_type:"related_to",label:"",is_primary:true}],
+        reviews:activeDecisionItem.reviews?.length?activeDecisionItem.reviews.map(review=>({review_type:review.review_type,reviewer:review.reviewer||"",status:review.status,notes:review.notes||"",due_date:review.due_date?review.due_date.slice(0,16):"",reviewed_at:review.reviewed_at?review.reviewed_at.slice(0,16):""})):[{review_type:"governance_review",reviewer:"",status:"pending",notes:"",due_date:"",reviewed_at:""}],
+      } : EMPTY_DECISION;
+      const decisionDirty = !!viewingDecisionId && JSON.stringify(decisionForm) !== JSON.stringify(loadedDecisionForm);
       return (
         <StageSection title={t("discovery.decide_title")} subtitle={t("discovery.decide_stage_subtitle")}>
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:12, marginBottom:14 }}>
-            <MiniSummaryCard title="DECISIONS" value={String(decisions.length)} />
-            <MiniSummaryCard title="LATEST STATUS" value={decisions[0]?.status?.toUpperCase?.() || "NONE"} />
-            <MiniSummaryCard title="LINKED BUSINESS CASE" value={businessCase ? "YES" : "NO"} />
+          {phaseSkips.decide && (<div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, padding:"10px 14px", borderRadius:3, background:"rgba(255,153,0,0.06)", border:"1px solid rgba(255,153,0,0.3)", borderLeft:"3px solid rgba(255,153,0,0.7)", marginBottom:12 }}>
+            <div style={{ display:"flex", alignItems:"flex-start", gap:10 }}><span style={{ fontSize:14, color:"rgba(255,153,0,0.8)" }}>⊘</span><div><div style={{ fontSize:10, color:"#ff9900", letterSpacing:1 }}>{t("discovery.phase_skipped_banner_title")}</div>{phaseSkips.decide?.reason&&<div style={{ fontSize:10, color:"#7899b0" }}>{phaseSkips.decide.reason}</div>}</div></div>
+            <button className="btn-icon" style={{ fontSize:8, padding:"3px 8px", color:"#ff9900", borderColor:"rgba(255,153,0,0.4)" }} onClick={()=>{ setSkipModal({ phase:"decide", mode:"revert" }); setSkipReason(""); }}>{t("discovery.phase_skip_btn_revert")}</button>
+          </div>)}
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:8, flexWrap:"wrap" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <div style={{ fontSize:9, color:"#00d4ff", letterSpacing:2 }}>{t("discovery.decide_title")}</div>
+              <button type="button" onClick={()=>setShowDecideInfo(v=>!v)} title={t("discovery.decide_info_title")} style={{ width:16, height:16, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.4)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:9, fontWeight:700, cursor:"pointer", lineHeight:"14px", textAlign:"center", flexShrink:0 }}>i</button>
+            </div>
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+              {!decisionActiveId&&showDecisionNavigation&&(<ItemNavigator currentIndex={safeDecisionPageIndex} total={decisionTotalPages} canPrev={hasDecisionPrev} canNext={hasDecisionNext} prevLabel={t("backlog.btn_prev")} nextLabel={t("backlog.btn_next")} onPrev={()=>{ if(!hasDecisionPrev) return; setDecisionNavIndex(i=>Math.max(0,i-1)); }} onNext={()=>{ if(!hasDecisionNext) return; setDecisionNavIndex(i=>Math.min(decisionTotalPages-1,i+1)); }} />)}
+              {(decisionActiveId||showDecisionForm)&&(<button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>{ setViewingDecisionId(null); setEditingDecisionId(null); setShowDecisionForm(false); setDecisionForm(EMPTY_DECISION); }}>{t("discovery.btn_close")}</button>)}
+              {!decisionActiveId&&!showDecisionForm&&(<button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>{ setViewingDecisionId(null); setEditingDecisionId(null); setDecisionForm(EMPTY_DECISION); setShowDecisionForm(true); }}>{t("discovery.decide_btn_new")}</button>)}
+            </div>
           </div>
-          <div style={{ marginBottom:14 }}>
-            <DataList items={decisions.map(d=>({ id:d.id, title:d.title, description:d.decision || d.context || "—", status:d.status }))} emptyMessage="No decisions registered yet." onEdit={(item)=>{ const found = decisions.find(d=>d.id===item.id); if(found) startEditDecision(found); }} onDelete={deleteDecision} />
+          {showDecideInfo&&(<div style={{ marginBottom:12, padding:"10px 12px", background:"rgba(0,212,255,0.04)", border:"1px solid rgba(0,212,255,0.15)", borderLeft:"3px solid rgba(0,212,255,0.4)", borderRadius:3 }}>
+            <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{t("discovery.decide_info_body")}</pre>
+            <div style={{ marginTop:8, textAlign:"right" }}><button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowDecideInfo(false)}>{t("discovery.btn_close")}</button></div>
+          </div>)}
+          <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:12 }}>
+            {visibleDecisionItems.length===0&&!showDecisionForm&&<div style={{ fontSize:11, color:"#556677", padding:"8px 0" }}>{t("discovery.decide_empty")}</div>}
+            {visibleDecisionItems.map((d)=>{
+              const isActive=!!decisionActiveId&&d.id===decisionActiveId;
+              return (<div key={d.id} onClick={()=>{ if(editingDecisionId===d.id) return; const nId=viewingDecisionId===d.id?null:d.id; setViewingDecisionId(nId); setEditingDecisionId(null); setShowDecisionForm(!!nId); if(nId) { setDecisionForm({...EMPTY_DECISION,title:d.title,context:d.context||"",decision:d.decision||"",consequences:d.consequences||"",status:d.status||"draft",decision_type:d.decision_type||"product",priority:d.priority||"medium",impact_level:d.impact_level||"medium",urgency:d.urgency||"medium",tags:Array.isArray(d.tags)?d.tags.join(", "):"",decided_by:d.decided_by||"",decision_date:d.decision_date?d.decision_date.slice(0,16):"",rationale:d.rationale||"",owner:d.owner||"",approver:d.approver||"",decision_forum:d.decision_forum||"",effective_date:d.effective_date?d.effective_date.slice(0,16):"",review_date:d.review_date?d.review_date.slice(0,16):"",expiration_date:d.expiration_date?d.expiration_date.slice(0,16):"",alternatives_considered:d.alternatives_considered||"",assumptions:d.assumptions||"",constraints:d.constraints||"",evidence_summary:d.evidence_summary||"",links:d.links?.length?d.links.map(l=>({entity_type:l.entity_type,entity_id:l.entity_id,relationship_type:l.relationship_type,label:l.label||"",is_primary:!!l.is_primary})):[{entity_type:"opportunity",entity_id:selectedOpp?.id||"",relationship_type:"related_to",label:"",is_primary:true}],reviews:d.reviews?.length?d.reviews.map(review=>({review_type:review.review_type,reviewer:review.reviewer||"",status:review.status,notes:review.notes||"",due_date:review.due_date?review.due_date.slice(0,16):"",reviewed_at:review.reviewed_at?review.reviewed_at.slice(0,16):""})):[{review_type:"governance_review",reviewer:"",status:"pending",notes:"",due_date:"",reviewed_at:""}]}); } else setDecisionForm(EMPTY_DECISION); }}
+                style={{ border:isActive?"1px solid rgba(0,212,255,0.45)":"1px solid rgba(0,212,255,0.10)", background:isActive?"rgba(0,212,255,0.08)":"rgba(0,212,255,0.015)", padding:"10px 12px", borderRadius:3, cursor:"pointer" }}>
+                <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:3 }}>
+                  <div style={{ flex:1, fontSize:11, color:"#c8dce8", fontWeight:700, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{d.title}</div>
+                  <span style={{ fontSize:9, color:sClr(d.status||"draft"), letterSpacing:0.6, whiteSpace:"nowrap" }}>{(d.status||"draft").replace(/_/g," ").toUpperCase()}</span>
+                  <button className="btn-icon" style={{ fontSize:8, padding:"3px 6px", color:"#ff7788", borderColor:"rgba(255,119,136,0.35)" }} onClick={(e)=>{ e.stopPropagation(); deleteDecision(d as unknown as DiscoveryItem); }}>DEL</button>
+                </div>
+                {isActive&&<div style={{ fontSize:8, letterSpacing:1.2, color:"#00d4ff" }}>{editingDecisionId?t("discovery.decide_editing_label"):t("discovery.decide_viewing_label")}{decisionPaginationLabel?` · ${decisionPaginationLabel}`:""}</div>}
+                <div style={{ fontSize:9, color:"#7899b0" }}>{t("discovery.field_responsible")}: <span style={{ color:"#9cb3c7" }}>{d.owner||"—"}</span></div>
+              </div>);
+            })}
           </div>
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-            <TextAreaField label="TITLE" value={decisionForm.title} onChange={v=>setDecisionForm(p=>({ ...p, title:v }))} minHeight={44} />
-            <Fld lbl="STATUS"><select className="mod-select" value={decisionForm.status} onChange={e=>setDecisionForm(p=>({ ...p, status:e.target.value }))}><option value="proposed">PROPOSED</option><option value="approved">APPROVED</option><option value="pending">PENDING</option><option value="rejected">REJECTED</option></select></Fld>
-            <TextAreaField label="CONTEXT" value={decisionForm.context} onChange={v=>setDecisionForm(p=>({ ...p, context:v }))} />
-            <TextAreaField label="DECISION" value={decisionForm.decision} onChange={v=>setDecisionForm(p=>({ ...p, decision:v }))} />
-            <TextAreaField label="CONSEQUENCES" value={decisionForm.consequences} onChange={v=>setDecisionForm(p=>({ ...p, consequences:v }))} />
-            <TextAreaField label="TAGS (comma separated)" value={decisionForm.tags} onChange={v=>setDecisionForm(p=>({ ...p, tags:v }))} minHeight={44} />
-            <TextAreaField label="DECIDED BY" value={decisionForm.decided_by} onChange={v=>setDecisionForm(p=>({ ...p, decided_by:v }))} minHeight={44} />
-            <Fld lbl="DECISION DATE"><input className="mod-input" type="datetime-local" value={decisionForm.decision_date} onChange={e=>setDecisionForm(p=>({ ...p, decision_date:e.target.value }))} /></Fld>
-          </div>
-          <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
-            <button className="btn-save" onClick={editingDecisionId ? updateDecision : saveDecision}>{editingDecisionId ? "UPDATE DECISION" : "REGISTER DECISION"}</button>
-          </div>
+          {(showDecisionForm||editingDecisionId||(decisions.length===0&&!viewingDecisionId)||(viewingDecisionId&&activeDecisionItem))&&(<>
+            <div style={{ display:"grid", gap:12 }}>
+              <Fld lbl={t("discovery.decide_field_title")}><input className="mod-input" value={decisionForm.title} onChange={e=>setDecisionForm(p=>({...p,title:e.target.value}))} /></Fld>
+
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <Fld lbl={t("discovery.decide_field_status")}><select className="mod-select" value={decisionForm.status} onChange={e=>setDecisionForm(p=>({...p,status:e.target.value}))}>
+                  {["draft","proposed","under_review","approved","rejected","implemented","deprecated","superseded","archived"].map((status)=><option key={status} value={status}>{t(`discovery.decide_status_${status}`,{defaultValue:status.replace(/_/g," ").toUpperCase()})}</option>)}
+                </select></Fld>
+
+                <Fld lbl={t("decisions.field_decision_type", { defaultValue:"Decision type" })}><select className="mod-select" value={decisionForm.decision_type} onChange={e=>setDecisionForm(p=>({...p,decision_type:e.target.value}))}>
+                  {["strategic","tactical","operational","architecture","product","process","financial","compliance","technology"].map((type)=><option key={type} value={type}>{t(`decisions.decision_type_${type}`, { defaultValue:type.replace(/_/g," ").replace(/\b\w/g, c=>c.toUpperCase()) })}</option>)}
+                </select></Fld>
+              </div>
+
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
+                <Fld lbl={t("decisions.field_priority", { defaultValue:"Priority" })}><select className="mod-select" value={decisionForm.priority} onChange={e=>setDecisionForm(p=>({...p,priority:e.target.value}))}>
+                  {["low","medium","high","critical"].map((level)=><option key={level} value={level}>{t(`decisions.priority_${level}`, { defaultValue:level.replace(/\b\w/g, c=>c.toUpperCase()) })}</option>)}
+                </select></Fld>
+                <Fld lbl={t("decisions.field_impact_level", { defaultValue:"Impact level" })}><select className="mod-select" value={decisionForm.impact_level} onChange={e=>setDecisionForm(p=>({...p,impact_level:e.target.value}))}>
+                  {["low","medium","high","critical"].map((level)=><option key={level} value={level}>{t(`decisions.priority_${level}`, { defaultValue:level.replace(/\b\w/g, c=>c.toUpperCase()) })}</option>)}
+                </select></Fld>
+                <Fld lbl={t("decisions.field_urgency", { defaultValue:"Urgency" })}><select className="mod-select" value={decisionForm.urgency} onChange={e=>setDecisionForm(p=>({...p,urgency:e.target.value}))}>
+                  {["low","medium","high","critical"].map((level)=><option key={level} value={level}>{t(`decisions.priority_${level}`, { defaultValue:level.replace(/\b\w/g, c=>c.toUpperCase()) })}</option>)}
+                </select></Fld>
+              </div>
+
+              <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:12 }}>
+                <TextAreaField label={t("discovery.decide_field_context")} value={decisionForm.context} onChange={v=>setDecisionForm(p=>({...p,context:v}))} />
+                <TextAreaField label={t("discovery.decide_field_decision")} value={decisionForm.decision} onChange={v=>setDecisionForm(p=>({...p,decision:v}))} />
+                <TextAreaField label={t("decisions.field_consequences", { defaultValue:"Consequences" })} value={decisionForm.consequences} onChange={v=>setDecisionForm(p=>({...p,consequences:v}))} />
+                <TextAreaField label={t("decisions.field_rationale", { defaultValue:"Rationale" })} value={decisionForm.rationale} onChange={v=>setDecisionForm(p=>({...p,rationale:v}))} />
+              </div>
+
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <Fld lbl={t("decisions.field_responsible", { defaultValue:"Responsible" })}><select className="mod-select" value={decisionForm.owner} onChange={e=>setDecisionForm(p=>({...p,owner:e.target.value}))}>
+                  <option value="">{t("decisions.select_responsible", { defaultValue:"Select responsible" })}</option>
+                  {decisionReviewerOptions.filter(r=>r.group==="stakeholder").length>0&&<optgroup label={t("decisions.reviewer_group_stakeholder", { defaultValue:"Stakeholders" })}>{decisionReviewerOptions.filter(r=>r.group==="stakeholder").map(r=><option key={r.id} value={r.name}>{r.name}</option>)}</optgroup>}
+                  {decisionReviewerOptions.filter(r=>r.group==="team").length>0&&<optgroup label={t("decisions.reviewer_group_team", { defaultValue:"Team" })}>{decisionReviewerOptions.filter(r=>r.group==="team").map(r=><option key={r.id} value={r.name}>{r.name}</option>)}</optgroup>}
+                </select></Fld>
+                <Fld lbl={t("decisions.field_approver", { defaultValue:"Approver" })}><select className="mod-select" value={decisionForm.approver} onChange={e=>setDecisionForm(p=>({...p,approver:e.target.value}))}>
+                  <option value="">{t("decisions.select_approver", { defaultValue:"Select approver" })}</option>
+                  {decisionReviewerOptions.filter(r=>r.group==="stakeholder").length>0&&<optgroup label="Stakeholders">{decisionReviewerOptions.filter(r=>r.group==="stakeholder").map(r=><option key={r.id} value={r.name}>{r.name}</option>)}</optgroup>}
+                  {decisionReviewerOptions.filter(r=>r.group==="team").length>0&&<optgroup label="Team">{decisionReviewerOptions.filter(r=>r.group==="team").map(r=><option key={r.id} value={r.name}>{r.name}</option>)}</optgroup>}
+                </select></Fld>
+              </div>
+
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
+                <Fld lbl={t("decisions.field_decision_date", { defaultValue:"Decision date" })}><input className="mod-input" type="date" value={decisionForm.decision_date?decisionForm.decision_date.slice(0,10):""} onChange={e=>setDecisionForm(p=>({...p,decision_date:e.target.value}))} /></Fld>
+                <Fld lbl={t("decisions.field_expiration_date", { defaultValue:"Expiration date" })}><input className="mod-input" type="date" value={decisionForm.expiration_date?decisionForm.expiration_date.slice(0,10):""} onChange={e=>setDecisionForm(p=>({...p,expiration_date:e.target.value}))} /></Fld>
+                <Fld lbl={t("decisions.field_effective_date", { defaultValue:"Effective date" })}><input className="mod-input" type="date" value={decisionForm.effective_date?decisionForm.effective_date.slice(0,10):""} onChange={e=>setDecisionForm(p=>({...p,effective_date:e.target.value}))} /></Fld>
+              </div>
+
+              <TextAreaField label={t("decisions.field_alternatives_considered", { defaultValue:"Alternatives considered" })} value={decisionForm.alternatives_considered} onChange={v=>setDecisionForm(p=>({...p,alternatives_considered:v}))} />
+
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                <TextAreaField label={t("decisions.field_assumptions", { defaultValue:"Assumptions" })} value={decisionForm.assumptions} onChange={v=>setDecisionForm(p=>({...p,assumptions:v}))} />
+                <TextAreaField label={t("decisions.field_constraints", { defaultValue:"Constraints" })} value={decisionForm.constraints} onChange={v=>setDecisionForm(p=>({...p,constraints:v}))} />
+              </div>
+
+              <TextAreaField label={t("decisions.field_evidence_summary", { defaultValue:"Evidence summary" })} value={decisionForm.evidence_summary} onChange={v=>setDecisionForm(p=>({...p,evidence_summary:v}))} />
+
+              <Fld lbl={t("decisions.field_links", { defaultValue:"Decision links" })}>
+                <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                  <div style={{ display:"flex", justifyContent:"flex-end" }}>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      onClick={()=>{
+                        setDecisionForm(prev=>({
+                          ...prev,
+                          links:[...prev.links, { entity_type:"business_case", entity_id:"", relationship_type:"supports", label:"", is_primary:false }]
+                        }));
+                      }}
+                    >
+                      {t("decisions.btn_add_link", { defaultValue:"+ Link" })}
+                    </button>
+                  </div>
+                  {(decisionForm.links||[])
+                    .filter(link=>!(link.entity_type==="opportunity" && !!link.is_primary))
+                    .map((link, index)=>{
+                    const availableEntityTypes = ["business_case","risk","stakeholder","intake","custom"];
+                    const entityOptions = oppScopedLinkOptions[link.entity_type] || decisionLinkEntityOptions[link.entity_type] || [];
+                    const relationshipOptions = (decisionLinkRelationshipOptions[link.entity_type] || ["related_to"]).filter((value, idx, arr)=>arr.indexOf(value)===idx);
+
+                    return (
+                      <div key={`${link.entity_type}-${index}-${link.entity_id}-${link.relationship_type}`} style={{ display:"grid", gridTemplateColumns:"1fr 1.2fr 1fr auto", gap:8 }}>
+                        <select
+                          className="mod-select"
+                          value={link.entity_type}
+                          disabled={link.entity_type==="opportunity" && !!link.is_primary}
+                          onChange={e=>{
+                            const nextType = e.target.value;
+                            const nextRelationship = (decisionLinkRelationshipOptions[nextType] || ["related_to"])[0] || "related_to";
+                            setDecisionForm(prev=>({
+                              ...prev,
+                              links:prev.links.map((current, currentIndex)=>currentIndex!==index ? current : {
+                                ...current,
+                                entity_type:nextType,
+                                entity_id:"",
+                                relationship_type:nextType==="opportunity" ? "origin" : nextRelationship,
+                                label:"",
+                              })
+                            }));
+                          }}
+                        >
+                          {availableEntityTypes.map(type=><option key={type} value={type}>{type.replace(/_/g," ").toUpperCase()}</option>)}
+                        </select>
+
+                        {link.entity_type==="custom" ? (
+                          <input
+                            className="mod-input"
+                            value={link.label||""}
+                            onChange={e=>{
+                              const value = e.target.value;
+                              setDecisionForm(prev=>({
+                                ...prev,
+                                links:prev.links.map((current, currentIndex)=>currentIndex!==index ? current : { ...current, label:value, entity_id:value })
+                              }));
+                            }}
+                          />
+                        ) : (
+                        <select
+                          className="mod-select"
+                          value={link.entity_id}
+                          onChange={e=>{
+                              const entityId = e.target.value;
+                              const selectedOption = entityOptions.find(option=>option.id===entityId);
+                              setDecisionForm(prev=>({
+                                ...prev,
+                                links:prev.links.map((current, currentIndex)=>currentIndex!==index ? current : { ...current, entity_id:entityId, label:selectedOption?.label||current.label||"" })
+                              }));
+                            }}
+                          >
+                            <option value="">{t("decisions.select_linked_record", { defaultValue:"Select a record" })}</option>
+                            {entityOptions.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
+                          </select>
+                        )}
+
+                        <select
+                          className="mod-select"
+                          value={link.relationship_type}
+                          onChange={e=>{
+                            const relationship_type = e.target.value;
+                            setDecisionForm(prev=>({
+                              ...prev,
+                              links:prev.links.map((current, currentIndex)=>currentIndex!==index ? current : { ...current, relationship_type })
+                            }));
+                          }}
+                        >
+                          {relationshipOptions.map(option=><option key={option} value={option}>{option.replace(/_/g," ").toUpperCase()}</option>)}
+                        </select>
+
+                        {link.entity_type==="opportunity" && !!link.is_primary ? (
+                          <span style={{ fontSize:9, color:"#7899b0", alignSelf:"center" }}>{t("discovery.auto_label", { defaultValue:"Auto" })}</span>
+                        ) : (
+                          <button type="button" className="btn-icon btn-icon--danger" onClick={()=>setDecisionForm(prev=>({ ...prev, links:prev.links.filter((current, currentIndex)=>!(currentIndex===index && !(current.entity_type==="opportunity" && !!current.is_primary))) }))}>
+                            DEL
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </Fld>
+
+              <Fld lbl={t("decisions.field_reviews", { defaultValue:"Decision reviews" })}>
+                <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                  <div style={{ display:"flex", justifyContent:"flex-end" }}>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      onClick={()=>setDecisionForm(prev=>({
+                        ...prev,
+                        reviews:[...(prev.reviews||[]), { review_type:"governance_review", reviewer:"", status:"pending", notes:"", due_date:"", reviewed_at:"" }]
+                      }))}
+                    >
+                      {t("decisions.btn_add_review", { defaultValue:"+ Review" })}
+                    </button>
+                  </div>
+                  {(decisionForm.reviews||[]).map((review, index)=>(
+                    <div key={`${review.review_type}-${index}`} style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1.2fr auto", gap:8 }}>
+                      <select
+                        className="mod-select"
+                        value={review.review_type}
+                        onChange={e=>setDecisionForm(prev=>({
+                          ...prev,
+                          reviews:(prev.reviews||[]).map((current, currentIndex)=>currentIndex!==index ? current : { ...current, review_type:e.target.value })
+                        }))}
+                      >
+                        {REVIEW_TYPES.map(type=><option key={type} value={type}>{type.replace(/_/g," ").toUpperCase()}</option>)}
+                      </select>
+
+                      <select
+                        className="mod-select"
+                        value={review.reviewer||""}
+                        onChange={e=>setDecisionForm(prev=>({
+                          ...prev,
+                          reviews:(prev.reviews||[]).map((current, currentIndex)=>currentIndex!==index ? current : { ...current, reviewer:e.target.value })
+                        }))}
+                      >
+                        <option value="">{t("decisions.select_reviewer", { defaultValue:"Select reviewer" })}</option>
+                        {decisionReviewerOptions.filter(r=>r.group==="stakeholder").length>0&&(
+                          <optgroup label={t("decisions.reviewer_group_stakeholder", { defaultValue:"Stakeholders" })}>
+                            {decisionReviewerOptions.filter(r=>r.group==="stakeholder").map(r=><option key={r.id} value={r.name}>{r.name}</option>)}
+                          </optgroup>
+                        )}
+                        {decisionReviewerOptions.filter(r=>r.group==="team").length>0&&(
+                          <optgroup label={t("decisions.reviewer_group_team", { defaultValue:"Team" })}>
+                            {decisionReviewerOptions.filter(r=>r.group==="team").map(r=><option key={r.id} value={r.name}>{r.name}</option>)}
+                          </optgroup>
+                        )}
+                      </select>
+
+                      <select
+                        className="mod-select"
+                        value={review.status}
+                        onChange={e=>setDecisionForm(prev=>({
+                          ...prev,
+                          reviews:(prev.reviews||[]).map((current, currentIndex)=>currentIndex!==index ? current : { ...current, status:e.target.value })
+                        }))}
+                      >
+                        {REVIEW_STATUSES.map(status=><option key={status} value={status}>{status.replace(/_/g," ").toUpperCase()}</option>)}
+                      </select>
+
+                      <input
+                        className="mod-input"
+                        type="datetime-local"
+                        value={review.due_date||""}
+                        onChange={e=>setDecisionForm(prev=>({
+                          ...prev,
+                          reviews:(prev.reviews||[]).map((current, currentIndex)=>currentIndex!==index ? current : { ...current, due_date:e.target.value })
+                        }))}
+                      />
+
+                      <button
+                        type="button"
+                        className="btn-icon btn-icon--danger"
+                        onClick={()=>setDecisionForm(prev=>({
+                          ...prev,
+                          reviews:(prev.reviews||[]).filter((_, currentIndex)=>currentIndex!==index)
+                        }))}
+                      >
+                        DEL
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </Fld>
+            </div>
+            <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+              <button className="btn-save" onClick={viewingDecisionId&&!editingDecisionId?updateDecision:(editingDecisionId?updateDecision:saveDecision)} disabled={viewingDecisionId&&!editingDecisionId?!decisionDirty:false}>
+                {viewingDecisionId&&!editingDecisionId?t("discovery.btn_save"):(editingDecisionId?t("discovery.decide_btn_update"):t("discovery.decide_btn_register"))}
+              </button>
+            </div>
+          </>)}
         </StageSection>
       );
     }
@@ -4434,26 +4898,48 @@ export default function DiscoveryPage() {
     return (
       <StageSection title={t("discovery.promotion_gate_label")} subtitle={t("discovery.promotion_gate_stage_subtitle")}>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-          <TextAreaField label="PROJECT NAME" value={projectCharterForm.project_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_name:v }))} minHeight={44} />
-          <Fld lbl="STATUS"><select className="mod-select" value={projectCharterForm.status} onChange={e=>setProjectCharterForm(p=>({ ...p, status:e.target.value }))}><option value="draft">DRAFT</option><option value="under_review">UNDER REVIEW</option><option value="approved">APPROVED</option><option value="archived">ARCHIVED</option></select></Fld>
-          <TextAreaField label="PROJECT PURPOSE" value={projectCharterForm.project_purpose} onChange={v=>setProjectCharterForm(p=>({ ...p, project_purpose:v }))} />
-          <TextAreaField label="BUSINESS OBJECTIVE" value={projectCharterForm.business_objective} onChange={v=>setProjectCharterForm(p=>({ ...p, business_objective:v }))} />
-          <TextAreaField label="OBJECTIVES" value={projectCharterForm.objectives} onChange={v=>setProjectCharterForm(p=>({ ...p, objectives:v }))} />
-          <TextAreaField label="SCOPE IN" value={projectCharterForm.scope_in} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_in:v }))} />
-          <TextAreaField label="SCOPE OUT" value={projectCharterForm.scope_out} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_out:v }))} />
-          <TextAreaField label="SUCCESS CRITERIA" value={projectCharterForm.success_criteria} onChange={v=>setProjectCharterForm(p=>({ ...p, success_criteria:v }))} />
-          <TextAreaField label="HIGH LEVEL REQUIREMENTS" value={projectCharterForm.high_level_requirements} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_requirements:v }))} />
-          <TextAreaField label="MAJOR DELIVERABLES" value={projectCharterForm.major_deliverables} onChange={v=>setProjectCharterForm(p=>({ ...p, major_deliverables:v }))} />
-          <TextAreaField label="HIGH LEVEL TIMELINE" value={projectCharterForm.high_level_timeline} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_timeline:v }))} />
-          <TextAreaField label="BUDGET SUMMARY" value={projectCharterForm.budget_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, budget_summary:v }))} />
-          <TextAreaField label="RISKS SUMMARY" value={projectCharterForm.risks_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, risks_summary:v }))} />
-          <TextAreaField label="ASSUMPTIONS & CONSTRAINTS" value={projectCharterForm.assumptions_constraints} onChange={v=>setProjectCharterForm(p=>({ ...p, assumptions_constraints:v }))} />
-          <TextAreaField label="SPONSOR NAME" value={projectCharterForm.sponsor_name} onChange={v=>setProjectCharterForm(p=>({ ...p, sponsor_name:v }))} minHeight={44} />
-          <TextAreaField label="PROJECT MANAGER NAME" value={projectCharterForm.project_manager_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_manager_name:v }))} minHeight={44} />
+          <TextAreaField label={t("project_charter_field_project_name", { defaultValue:"Project name" })} value={projectCharterForm.project_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_name:v }))} minHeight={44} />
+          <Fld lbl={t("field_status", { defaultValue:"Status" })}><select className="mod-select" value={projectCharterForm.status} onChange={e=>setProjectCharterForm(p=>({ ...p, status:e.target.value }))}><option value="draft">{t("status_draft", { defaultValue:"Draft" })}</option><option value="under_review">{t("status_under_review", { defaultValue:"Under review" })}</option><option value="approved">{t("status_approved", { defaultValue:"Approved" })}</option><option value="archived">{t("status_archived", { defaultValue:"Archived" })}</option></select></Fld>
+          <TextAreaField label={t("project_charter_field_project_purpose", { defaultValue:"Project purpose" })} value={projectCharterForm.project_purpose} onChange={v=>setProjectCharterForm(p=>({ ...p, project_purpose:v }))} />
+          <TextAreaField label={t("project_charter_field_business_objective", { defaultValue:"Business objective" })} value={projectCharterForm.business_objective} onChange={v=>setProjectCharterForm(p=>({ ...p, business_objective:v }))} />
+          <TextAreaField label={t("project_charter_field_objectives", { defaultValue:"Objectives" })} value={projectCharterForm.objectives} onChange={v=>setProjectCharterForm(p=>({ ...p, objectives:v }))} />
+          <TextAreaField label={t("project_charter_field_scope_in", { defaultValue:"Scope in" })} value={projectCharterForm.scope_in} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_in:v }))} />
+          <TextAreaField label={t("project_charter_field_scope_out", { defaultValue:"Scope out" })} value={projectCharterForm.scope_out} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_out:v }))} />
+          <TextAreaField label={t("project_charter_field_success_criteria", { defaultValue:"Success criteria" })} value={projectCharterForm.success_criteria} onChange={v=>setProjectCharterForm(p=>({ ...p, success_criteria:v }))} />
+          <TextAreaField label={t("project_charter_field_high_level_requirements", { defaultValue:"High level requirements" })} value={projectCharterForm.high_level_requirements} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_requirements:v }))} />
+          <TextAreaField label={t("project_charter_field_major_deliverables", { defaultValue:"Major deliverables" })} value={projectCharterForm.major_deliverables} onChange={v=>setProjectCharterForm(p=>({ ...p, major_deliverables:v }))} />
+          <TextAreaField label={t("project_charter_field_high_level_timeline", { defaultValue:"High level timeline" })} value={projectCharterForm.high_level_timeline} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_timeline:v }))} />
+          <TextAreaField label={t("project_charter_field_budget_summary", { defaultValue:"Budget summary" })} value={projectCharterForm.budget_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, budget_summary:v }))} />
+          <TextAreaField label={t("project_charter_field_risks_summary", { defaultValue:"Risks summary" })} value={projectCharterForm.risks_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, risks_summary:v }))} />
+          <TextAreaField label={t("project_charter_field_assumptions_constraints", { defaultValue:"Assumptions & constraints" })} value={projectCharterForm.assumptions_constraints} onChange={v=>setProjectCharterForm(p=>({ ...p, assumptions_constraints:v }))} />
+          <TextAreaField label={t("project_charter_field_sponsor_name", { defaultValue:"Sponsor name" })} value={projectCharterForm.sponsor_name} onChange={v=>setProjectCharterForm(p=>({ ...p, sponsor_name:v }))} minHeight={44} />
+          <TextAreaField label={t("project_charter_field_project_manager_name", { defaultValue:"Project manager name" })} value={projectCharterForm.project_manager_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_manager_name:v }))} minHeight={44} />
         </div>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:12, gap:12 }}>
-          <button className="btn-icon" onClick={forwardToRoadmap}>FORWARD TO ROADMAP</button>
-          <button className="btn-save" onClick={saveProjectCharter}>{projectCharter ? "UPDATE PROJECT CHARTER" : "CREATE PROJECT CHARTER"}</button>
+        <div style={{ display:"flex", justifyContent:"flex-end", marginTop:12 }}>
+          <button className="btn-save" onClick={saveProjectCharter} disabled={!charterHasRequiredFields}>
+            {projectCharter ? "UPDATE PROJECT CHARTER" : "CREATE PROJECT CHARTER"}
+          </button>
+        </div>
+        <div style={{ marginTop:16, paddingTop:14, borderTop:"1px solid rgba(0,212,255,0.12)" }}>
+          <div style={{ fontSize:9,color:"#00d4ff",letterSpacing:2,marginBottom:10 }}>{t("discovery.promotion_gate_formalize_initiative", { defaultValue:"Formalize initiative" })}</div>
+          {hasIntakeOrigin(selectedOpp) && (
+            <div style={{ display:"flex",alignItems:"flex-start",gap:8,padding:"8px 10px",background:"rgba(139,92,246,0.06)",border:"1px solid rgba(139,92,246,0.3)",borderRadius:3,marginBottom:10 }}>
+              <span style={{ fontSize:11,color:"#8b5cf6",flexShrink:0 }}>⟲</span>
+              <div>
+                <div style={{ fontSize:10,color:"#c084fc",marginBottom:2 }}>ORIGEM: INTAKE ADO</div>
+                <div style={{ fontSize:11,color:"#7899b0",lineHeight:1.5 }}>Ao formalizar, o intake será convertido para Iniciativa no ADO via sincronização automática.</div>
+              </div>
+            </div>
+          )}
+          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"10px 12px",background:"rgba(0,212,255,0.03)",border:"1px solid rgba(0,212,255,0.12)",borderRadius:3 }}>
+            <div style={{ fontSize:11,color:canPromote?"#c8dce8":"#7899b0",lineHeight:1.5 }}>
+              {!canPromote&&!promotionGateIsBlocked?(!projectCharter?"⚠ Salve o Project Charter antes de formalizar.":"⚠ Preencha Nome e Objetivo de Negócio no Project Charter."):"Ao formalizar, a oportunidade será promovida a iniciativa e estará pronta para a fase de Definição."}
+            </div>
+            <button className="btn-save" onClick={forwardToRoadmap} disabled={!canPromote}
+              style={canPromote?{ background:"rgba(0,255,136,0.12)",border:"1px solid rgba(0,255,136,0.5)",color:"#00ff88",whiteSpace:"nowrap" }:{ whiteSpace:"nowrap" }}>
+              FORMALIZAR INICIATIVA →
+            </button>
+          </div>
         </div>
       </StageSection>
     );
@@ -4481,7 +4967,7 @@ export default function DiscoveryPage() {
             <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:4, flexWrap:"wrap" }}>
               <span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(selectedOpp.status)}44`, color:statusColor(selectedOpp.status), background:`${statusColor(selectedOpp.status)}0d` }}>{selectedOpp.status.replace(/_/g," ").toUpperCase()}</span>
               <span style={{ fontSize:9, color:"#7899b0" }}>P{selectedOpp.priority}</span>
-              {hasIntakeOrigin(selectedOpp) && <span style={{ fontSize:8, letterSpacing:1, padding:"1px 5px", border:"1px solid rgba(139,92,246,0.4)", color:"#8b5cf6", background:"rgba(139,92,246,0.08)" }}>VIA INTAKE</span>}
+              {hasIntakeOrigin(selectedOpp) && <span style={{ fontSize:8, letterSpacing:1, padding:"1px 5px", border:"1px solid rgba(139,92,246,0.4)", color:"#8b5cf6", background:"rgba(139,92,246,0.08)" }}>{t("discovery.via_intake_badge", { defaultValue:"Via intake" })}</span>}
             </div>
           </div>
           <div style={{ display:"flex", gap:8 }}>
@@ -4635,7 +5121,7 @@ export default function DiscoveryPage() {
                 )}
               </div>
               <div className="mod-modal__footer">
-                <button className="btn-cancel" onClick={()=>setSkipModal(null)}>CANCEL</button>
+                <button className="btn-cancel" onClick={()=>setSkipModal(null)}>{t("discovery.btn_cancel")}</button>
                 <button
                   className="btn-save"
                   disabled={skipSaving}

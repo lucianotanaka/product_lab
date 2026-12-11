@@ -6,6 +6,40 @@ import { INTL_LOCALE } from "../../../i18n";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../../../shared/services/api";
 import type { Paginated } from "../../../shared/services/api";
 
+function InfoHint({ text }: { text: string }) {
+  return (
+    <button
+      type="button"
+      title={text}
+      style={{ width:14, height:14, borderRadius:"50%", border:"1px solid rgba(0,212,255,0.35)", background:"rgba(0,212,255,0.08)", color:"#00d4ff", fontSize:8, fontWeight:700, cursor:"help", lineHeight:"12px", textAlign:"center", padding:0, marginLeft:6, verticalAlign:"middle", flexShrink:0 }}
+    >?</button>
+  );
+}
+
+interface LinkOption {
+  id: string;
+  label: string;
+}
+
+interface DecisionLink {
+  id?: string;
+  entity_type: string;
+  entity_id: string;
+  relationship_type: string;
+  label?: string;
+  is_primary?: boolean;
+}
+
+interface DecisionReview {
+  id?: string;
+  review_type: string;
+  reviewer?: string | null;
+  status: string;
+  notes?: string | null;
+  due_date?: string | null;
+  reviewed_at?: string | null;
+}
+
 interface Decision {
   id: string;
   product_id: string;
@@ -14,151 +48,80 @@ interface Decision {
   decision?: string;
   consequences?: string;
   status: string;
+  decision_type: string;
+  priority: string;
+  impact_level: string;
+  urgency: string;
   tags: string[];
-  created_at: string;
-  discovery_opportunity_id?: string | null;
-  business_case_id?: string | null;
+  alternatives_considered?: string | null;
+  rationale?: string | null;
+  assumptions?: string | null;
+  constraints?: string | null;
+  evidence_summary?: string | null;
+  owner?: string | null;
+  approver?: string | null;
+  decision_forum?: string | null;
   decided_by?: string | null;
   decision_date?: string | null;
+  effective_date?: string | null;
+  review_date?: string | null;
+  expiration_date?: string | null;
+  links: DecisionLink[];
+  reviews: DecisionReview[];
+  created_at: string;
+  updated_at: string;
 }
 
-interface OpportunityOption {
-  id: string;
-  title: string;
+interface DecisionLinkOptionsResponse {
+  options: Record<string, LinkOption[]> | LinkOption[];
+  relationship_types: Record<string, string[]> | string[];
 }
 
-interface OpportunitySelectProps {
-  value: string;
-  options: OpportunityOption[];
-  placeholder: string;
-  onChange: (value: string) => void;
-}
+const LINKABLE_TYPES = [
+  "opportunity",
+  "business_case",
+  "roadmap_item",
+  "requirement",
+  "risk",
+  "meeting",
+  "backlog_item",
+  "communication",
+  "stakeholder",
+  "intake",
+  "process",
+  "knowledge_article",
+  "discovery",
+  "product",
+  "custom",
+] as const;
 
 const EMPTY = {
   title: "",
   context: "",
   decision: "",
   consequences: "",
-  status: "proposed",
-  tags: [] as string[],
-  discovery_opportunity_id: "",
-  business_case_id: "",
+  status: "draft",
+  decision_type: "product",
+  priority: "medium",
+  impact_level: "medium",
+  urgency: "medium",
+  tags: [] as string[] | string,
+  alternatives_considered: "",
+  rationale: "",
+  assumptions: "",
+  constraints: "",
+  evidence_summary: "",
+  owner: "",
+  approver: "",
+  decision_forum: "",
   decided_by: "",
   decision_date: "",
+  effective_date: "",
+  review_date: "",
+  expiration_date: "",
+  links: [{ entity_type: "opportunity", entity_id: "", relationship_type: "origin", label: "", is_primary: true }],
+  reviews: [{ review_type: "governance_review", reviewer: "", status: "pending", notes: "", due_date: "", reviewed_at: "" }],
 };
-
-function OpportunitySelect({ value, options, placeholder, onChange }: OpportunitySelectProps) {
-  const [open, setOpen] = useState(false);
-  const selected = options.find((option) => option.id === value);
-  const displayLabel = selected?.title || placeholder;
-
-  return (
-    <div
-      style={{ position: "relative", minWidth: 260, flex: 1 }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
-      }}
-    >
-      <button
-        type="button"
-        className="mod-select"
-        onClick={() => setOpen((prev) => !prev)}
-        title={displayLabel}
-        style={{
-          textAlign: "left",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          textTransform: "none",
-          letterSpacing: 0.4,
-        }}
-      >
-        <span
-          style={{
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            flex: 1,
-          }}
-        >
-          {displayLabel}
-        </span>
-        <span aria-hidden="true">▼</span>
-      </button>
-
-      {open && (
-        <div
-          style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
-            left: 0,
-            right: 0,
-            background: "#0f1a2e",
-            border: "1px solid rgba(0,212,255,.35)",
-            boxShadow: "0 10px 24px rgba(0,0,0,.45)",
-            zIndex: 20,
-            maxHeight: 280,
-            overflowY: "auto",
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              onChange("");
-              setOpen(false);
-            }}
-            style={{
-              width: "100%",
-              textAlign: "left",
-              background: "transparent",
-              border: "none",
-              borderBottom: "1px solid rgba(0,212,255,.08)",
-              color: "#e7f7ff",
-              padding: "10px 12px",
-              cursor: "pointer",
-              font: "inherit",
-              fontSize: 12,
-              lineHeight: 1.35,
-            }}
-            title={placeholder}
-          >
-            {placeholder}
-          </button>
-
-          {options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => {
-                onChange(option.id);
-                setOpen(false);
-              }}
-              style={{
-                width: "100%",
-                textAlign: "left",
-                background: option.id === value ? "rgba(0,212,255,.12)" : "transparent",
-                border: "none",
-                borderBottom: "1px solid rgba(0,212,255,.08)",
-                color: "#e7f7ff",
-                padding: "10px 12px",
-                cursor: "pointer",
-                font: "inherit",
-                fontSize: 12,
-                lineHeight: 1.35,
-                textTransform: "none",
-                letterSpacing: 0.2,
-              }}
-              title={option.title}
-            >
-              {option.title}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function DecisionsPage() {
   const { t, i18n } = useTranslation();
@@ -172,8 +135,48 @@ export default function DecisionsPage() {
   const [form, setForm] = useState({ ...EMPTY });
   const [editing, setEditing] = useState<Decision | null>(null);
   const [saving, setSaving] = useState(false);
-  const [opportunityFilter, setOpportunityFilter] = useState("");
-  const [opportunityOptions, setOpportunityOptions] = useState<OpportunityOption[]>([]);
+  const [entityTypeFilter, setEntityTypeFilter] = useState("");
+  const [linkOptionsByType, setLinkOptionsByType] = useState<Record<string, LinkOption[]>>({});
+  const [relationshipTypesByType, setRelationshipTypesByType] = useState<Record<string, string[]>>({});
+  const [reviewerOptions, setReviewerOptions] = useState<{ id: string; name: string; group: string }[]>([]);
+
+  const REVIEW_TYPES = ["governance_review", "compliance_review", "post_implementation_review", "annual_review"];
+  const REVIEW_STATUSES = ["pending", "in_review", "completed", "cancelled"];
+
+  const reviewTypeLabel = (value: string) => {
+    const key = `decisions.review_type_${value}`;
+    const translated = t(key);
+    return translated === key ? value.replace(/_/g, " ").toUpperCase() : translated;
+  };
+
+  const reviewStatusLabel = (value: string) => {
+    const key = `decisions.review_status_${value}`;
+    const translated = t(key);
+    return translated === key ? value.replace(/_/g, " ").toUpperCase() : translated;
+  };
+
+  const DEFAULT_RELATIONSHIP_TYPES: Record<string, string[]> = {
+    opportunity: ["origin", "related_to", "supports", "drives"],
+    discovery: ["origin", "related_to", "supports", "drives"],
+    business_case: ["supports", "derived_from", "related_to"],
+    roadmap_item: ["drives", "blocks", "related_to"],
+    requirement: ["impacts", "supports", "related_to"],
+    risk: ["mitigates", "depends_on", "related_to"],
+    meeting: ["references", "decided_in", "related_to"],
+    backlog_item: ["drives", "related_to", "depends_on"],
+    communication: ["references", "supports", "related_to"],
+    stakeholder: ["owned_by", "approved_by", "consulted_with", "related_to"],
+    intake: ["origin", "derived_from", "related_to"],
+    process: ["impacts", "supports", "related_to"],
+    knowledge_article: ["references", "derived_from", "related_to"],
+    product: ["impacts", "related_to", "supports"],
+    custom: ["related_to"],
+  };
+
+  const getRelationshipOptions = (entityType: string) =>
+    (relationshipTypesByType[entityType] ?? []).length > 0
+      ? relationshipTypesByType[entityType]
+      : (DEFAULT_RELATIONSHIP_TYPES[entityType] ?? ["related_to"]);
   const SIZE = 20;
 
   const formatDate = (value?: string | null) => {
@@ -187,6 +190,18 @@ export default function DecisionsPage() {
     const key = `decisions.status_${status}`;
     const translated = t(key);
     return translated === key ? status.toUpperCase() : translated;
+  };
+
+  const priorityLabel = (value: string) => {
+    const key = `decisions.priority_${value}`;
+    const translated = t(key);
+    return translated === key ? value.toUpperCase() : translated;
+  };
+
+  const decisionTypeLabel = (value: string) => {
+    const key = `decisions.decision_type_${value}`;
+    const translated = t(key);
+    return translated === key ? value.toUpperCase() : translated;
   };
 
   const load = async (p = page, pid = productId) => {
@@ -204,19 +219,24 @@ export default function DecisionsPage() {
     }
   };
 
-  useEffect(() => {
-    load(1, productId);
-    setPage(1);
-  }, [productId]);
+  const loadLinkOptions = async (pid = productId) => {
+    try {
+      const r = await apiGet<DecisionLinkOptionsResponse>(`/decisions/link-options${pid ? `?product_id=${pid}` : ""}`);
+      setLinkOptionsByType(Array.isArray(r.options) ? {} : r.options);
+      setRelationshipTypesByType(Array.isArray(r.relationship_types) ? {} : r.relationship_types);
+    } catch {
+      setLinkOptionsByType({});
+      setRelationshipTypesByType({});
+    }
+  };
 
   useEffect(() => {
-    if (!productId) {
-      setOpportunityOptions([]);
-      return;
-    }
-    apiGet<OpportunityOption[]>(`/opportunities/opportunities?product_id=${productId}`)
-      .then((options) => setOpportunityOptions(options.map((item) => ({ id: item.id, title: item.title }))))
-      .catch(() => setOpportunityOptions([]));
+    load(1, productId);
+    loadLinkOptions(productId);
+    apiGet<{ id: string; name: string; group: string }[]>(`/decisions/reviewer-options${productId ? `?product_id=${productId}` : ""}`)
+      .then(setReviewerOptions)
+      .catch(() => setReviewerOptions([]));
+    setPage(1);
   }, [productId]);
 
   useEffect(() => {
@@ -224,9 +244,18 @@ export default function DecisionsPage() {
   }, [page]);
 
   const filteredItems = useMemo(
-    () => items.filter((item) => !opportunityFilter || item.discovery_opportunity_id === opportunityFilter),
-    [items, opportunityFilter]
+    () => items.filter((item) => !entityTypeFilter || item.links.some((link) => link.entity_type === entityTypeFilter)),
+    [items, entityTypeFilter]
   );
+
+  const statusRequiresApprovalFields = ["approved", "implemented"].includes(form.status);
+  const hasDecisionDate = !!form.decision_date?.trim();
+  const hasEffectiveDateOrFallback = !!(form.effective_date?.trim() || form.decision_date?.trim());
+  const hasApprover = !!form.approver?.trim();
+  const isSaveDisabled =
+    saving ||
+    !form.title.trim() ||
+    (statusRequiresApprovalFields && (!hasDecisionDate || !hasEffectiveDateOrFallback || !hasApprover));
 
   const handleProductChange = (id: string) => {
     localStorage.setItem("pl_product", id);
@@ -234,7 +263,7 @@ export default function DecisionsPage() {
   };
 
   const openCreate = () => {
-    setForm({ ...EMPTY, discovery_opportunity_id: opportunityFilter || "" });
+    setForm({ ...EMPTY });
     setEditing(null);
     setModal("create");
   };
@@ -246,11 +275,43 @@ export default function DecisionsPage() {
       decision: item.decision ?? "",
       consequences: item.consequences ?? "",
       status: item.status,
+      decision_type: item.decision_type,
+      priority: item.priority,
+      impact_level: item.impact_level,
+      urgency: item.urgency,
       tags: item.tags,
-      discovery_opportunity_id: item.discovery_opportunity_id ?? "",
-      business_case_id: item.business_case_id ?? "",
+      alternatives_considered: item.alternatives_considered ?? "",
+      rationale: item.rationale ?? "",
+      assumptions: item.assumptions ?? "",
+      constraints: item.constraints ?? "",
+      evidence_summary: item.evidence_summary ?? "",
+      owner: item.owner ?? "",
+      approver: item.approver ?? "",
+      decision_forum: item.decision_forum ?? "",
       decided_by: item.decided_by ?? "",
-      decision_date: item.decision_date ?? "",
+      decision_date: item.decision_date ? item.decision_date.slice(0, 16) : "",
+      effective_date: item.effective_date ? item.effective_date.slice(0, 16) : "",
+      review_date: item.review_date ? item.review_date.slice(0, 16) : "",
+      expiration_date: item.expiration_date ? item.expiration_date.slice(0, 16) : "",
+      links: item.links.length
+        ? item.links.map((link) => ({
+            entity_type: link.entity_type,
+            entity_id: link.entity_id,
+            relationship_type: link.relationship_type,
+            label: link.label ?? "",
+            is_primary: !!link.is_primary,
+          }))
+        : [...EMPTY.links],
+      reviews: item.reviews.length
+        ? item.reviews.map((review) => ({
+            review_type: review.review_type,
+            reviewer: review.reviewer ?? "",
+            status: review.status,
+            notes: review.notes ?? "",
+            due_date: review.due_date ? review.due_date.slice(0, 16) : "",
+            reviewed_at: review.reviewed_at ? review.reviewed_at.slice(0, 16) : "",
+          }))
+        : [...EMPTY.reviews],
     });
     setEditing(item);
     setModal("edit");
@@ -260,6 +321,23 @@ export default function DecisionsPage() {
     setModal(null);
     setEditing(null);
   };
+
+  const getLinkOptionLabel = (entityType: string, entityId: string) =>
+    linkOptionsByType[entityType]?.find((option) => option.id === entityId)?.label ?? entityId;
+
+  const normalizeLinks = () =>
+    form.links
+      .filter((link) => link.entity_type && (link.entity_type === "custom" ? link.label?.trim() : link.entity_id.trim()))
+      .map((link, index) => ({
+        entity_type: link.entity_type,
+        entity_id: link.entity_id.trim(),
+        relationship_type: link.relationship_type.trim() || "related_to",
+        label:
+          link.entity_type === "custom"
+            ? link.label?.trim() || null
+            : getLinkOptionLabel(link.entity_type, link.entity_id),
+        is_primary: index === 0 ? true : !!link.is_primary,
+      }));
 
   const handleSave = async () => {
     if (!form.title.trim()) return;
@@ -274,7 +352,7 @@ export default function DecisionsPage() {
     try {
       const tags =
         typeof form.tags === "string"
-          ? (form.tags as unknown as string)
+          ? form.tags
               .split(",")
               .map((tag) => tag.trim())
               .filter(Boolean)
@@ -283,14 +361,26 @@ export default function DecisionsPage() {
       const payload = {
         ...form,
         tags,
-        discovery_opportunity_id: form.discovery_opportunity_id || null,
-        business_case_id: form.business_case_id || null,
-        decided_by: form.decided_by || null,
+        links: normalizeLinks(),
         decision_date: form.decision_date || null,
+        effective_date: form.effective_date || form.decision_date || null,
+        review_date: form.review_date || null,
+        expiration_date: form.expiration_date || null,
       };
 
       if (modal === "create") {
-        await apiPost("/decisions", { ...payload, product_id: productId });
+        const created = await apiPost<Decision>("/decisions", { ...payload, product_id: productId });
+        const reviewsToCreate = form.reviews.filter((review) => review.reviewer || review.notes || review.due_date);
+        for (const review of reviewsToCreate) {
+          await apiPost(`/decisions/${created.id}/reviews`, {
+            review_type: review.review_type,
+            reviewer: review.reviewer || null,
+            status: review.status,
+            notes: review.notes || null,
+            due_date: review.due_date || null,
+            reviewed_at: review.reviewed_at || null,
+          });
+        }
       } else if (editing) {
         await apiPatch(`/decisions/${editing.id}`, payload);
       }
@@ -312,6 +402,61 @@ export default function DecisionsPage() {
     } catch (e: unknown) {
       setError(resolveErrorMessage(e));
     }
+  };
+
+  const updateLink = (index: number, patch: Partial<DecisionLink>) => {
+    setForm((prev) => ({
+      ...prev,
+      links: prev.links.map((link, idx) => {
+        if (idx !== index) return link;
+        const next = { ...link, ...patch };
+        if (patch.entity_type && patch.entity_type !== link.entity_type) {
+          const relationships = relationshipTypesByType[patch.entity_type] ?? ["related_to"];
+          next.entity_id = "";
+          next.relationship_type = relationships[0] ?? "related_to";
+          next.label = "";
+        }
+        if (patch.entity_id) {
+          next.label = getLinkOptionLabel(next.entity_type, patch.entity_id);
+        }
+        return next;
+      }),
+    }));
+  };
+
+  const addLink = () => {
+    setForm((prev) => ({
+      ...prev,
+      links: [...prev.links, { entity_type: "opportunity", entity_id: "", relationship_type: "origin", label: "", is_primary: false }],
+    }));
+  };
+
+  const removeLink = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      links: prev.links.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const updateReview = (index: number, field: keyof DecisionReview, value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      reviews: prev.reviews.map((review, idx) => (idx === index ? { ...review, [field]: value } : review)),
+    }));
+  };
+
+  const addReview = () => {
+    setForm((prev) => ({
+      ...prev,
+      reviews: [...prev.reviews, { review_type: "governance_review", reviewer: "", status: "pending", notes: "", due_date: "", reviewed_at: "" }],
+    }));
+  };
+
+  const removeReview = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      reviews: prev.reviews.filter((_, idx) => idx !== index),
+    }));
   };
 
   return (
@@ -338,12 +483,14 @@ export default function DecisionsPage() {
       {error && <div className="mod-error">⚠ {error}</div>}
 
       <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
-        <OpportunitySelect
-          value={opportunityFilter}
-          options={opportunityOptions}
-          placeholder={t("decisions.filter_all_opportunities")}
-          onChange={setOpportunityFilter}
-        />
+        <select className="mod-select" value={entityTypeFilter} onChange={(e) => setEntityTypeFilter(e.target.value)}>
+          <option value="">{t("decisions.filter_all_entity_types")}</option>
+          {LINKABLE_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {decisionTypeLabel(type)}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="mod-table-wrap">
@@ -363,9 +510,10 @@ export default function DecisionsPage() {
               <tr>
                 <th>{t("decisions.col_title")}</th>
                 <th>{t("decisions.col_status")}</th>
-                <th>{t("decisions.col_opportunity")}</th>
+                <th>{t("decisions.col_type")}</th>
+                <th>{t("decisions.col_priority")}</th>
+                <th>{t("decisions.col_links")}</th>
                 <th>{t("decisions.col_decision")}</th>
-                <th>{t("decisions.col_tags")}</th>
                 <th>{t("decisions.col_date")}</th>
                 <th></th>
               </tr>
@@ -375,20 +523,17 @@ export default function DecisionsPage() {
                 <tr key={item.id}>
                   <td>
                     <strong>{item.title}</strong>
-                    {item.context && (
-                      <div style={{ fontSize: 10, color: "#7899b0", marginTop: 2 }}>{item.context.slice(0, 60)}…</div>
-                    )}
+                    {item.context && <div style={{ fontSize: 10, color: "#7899b0", marginTop: 2 }}>{item.context.slice(0, 80)}…</div>}
                   </td>
                   <td>
                     <span className={`badge badge--${item.status}`}>{statusLabel(item.status)}</span>
                   </td>
+                  <td style={{ color: "#7899b0", fontSize: 11 }}>{decisionTypeLabel(item.decision_type)}</td>
+                  <td style={{ color: "#7899b0", fontSize: 11 }}>{priorityLabel(item.priority)}</td>
                   <td style={{ color: "#7899b0", fontSize: 10 }}>
-                    {opportunityOptions.find((option) => option.id === item.discovery_opportunity_id)?.title ?? "—"}
+                    {item.links.length ? item.links.map((link) => `${decisionTypeLabel(link.entity_type)}: ${link.label || link.entity_id}`).join(", ") : "—"}
                   </td>
-                  <td style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {item.decision?.slice(0, 80) || "—"}
-                  </td>
-                  <td>{item.tags?.map((tag) => <span key={tag} className="tag">{tag}</span>)}</td>
+                  <td style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.decision?.slice(0, 80) || "—"}</td>
                   <td style={{ color: "#7899b0" }}>{formatDate(item.decision_date || item.created_at)}</td>
                   <td>
                     <div className="row-actions">
@@ -424,126 +569,309 @@ export default function DecisionsPage() {
       </div>
 
       {modal && (
-        <div className="mod-overlay" onClick={closeModal}>
-          <div className="mod-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="mod-overlay">
+          <div className="mod-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 1080 }}>
             <div className="mod-modal__header">
               <div>
                 <span className="mod-modal__eyebrow">{t("decisions.modal_eyebrow")}</span>
                 <h3 className="mod-modal__title">
-                  {modal === "create" ? t("decisions.modal_new") : t("decisions.modal_edit")}{" "}
-                  <span>{t("decisions.modal_subtitle")}</span>
+                  {modal === "create" ? t("decisions.modal_new") : t("decisions.modal_edit")} <span>{t("decisions.modal_subtitle")}</span>
                 </h3>
               </div>
-              <button className="mod-modal__close" onClick={closeModal}>
-                ✕
-              </button>
+              <button className="mod-modal__close" onClick={closeModal}>✕</button>
             </div>
 
             <div className="mod-modal__body">
               <div className="mod-field">
-                <label className="mod-field__label">
-                  {t("decisions.field_title")} <span>*</span>
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>
+                  {t("decisions.field_title")} <span>*</span><InfoHint text={t("decisions.help_field_title")} />
                 </label>
-                <input
-                  className="mod-input"
-                  value={form.title}
-                  onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-                  placeholder={t("decisions.placeholder_title")}
-                />
-              </div>
-
-              <div className="mod-field">
-                <label className="mod-field__label">{t("decisions.field_context")}</label>
-                <textarea
-                  className="mod-textarea"
-                  value={form.context}
-                  onChange={(e) => setForm((prev) => ({ ...prev, context: e.target.value }))}
-                  placeholder={t("decisions.placeholder_context")}
-                />
-              </div>
-
-              <div className="mod-field">
-                <label className="mod-field__label">{t("decisions.field_decision")}</label>
-                <textarea
-                  className="mod-textarea"
-                  value={form.decision}
-                  onChange={(e) => setForm((prev) => ({ ...prev, decision: e.target.value }))}
-                  placeholder={t("decisions.placeholder_decision")}
-                />
-              </div>
-
-              <div className="mod-field">
-                <label className="mod-field__label">{t("decisions.field_consequences")}</label>
-                <textarea
-                  className="mod-textarea"
-                  value={form.consequences}
-                  onChange={(e) => setForm((prev) => ({ ...prev, consequences: e.target.value }))}
-                  placeholder={t("decisions.placeholder_consequences")}
-                />
-              </div>
-
-              <div className="mod-field">
-                <label className="mod-field__label">{t("decisions.field_opportunity")}</label>
-                <select
-                  className="mod-select"
-                  value={form.discovery_opportunity_id}
-                  onChange={(e) => setForm((prev) => ({ ...prev, discovery_opportunity_id: e.target.value }))}
-                  style={{ textTransform: "none", letterSpacing: 0.3 }}
-                >
-                  <option value="">{t("decisions.select_opportunity_none")}</option>
-                  {opportunityOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.title}
-                    </option>
-                  ))}
-                </select>
+                <input className="mod-input" value={form.title} onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))} placeholder={t("decisions.placeholder_title")} />
               </div>
 
               <div className="mod-field-row">
                 <div className="mod-field">
-                  <label className="mod-field__label">{t("decisions.field_status")}</label>
-                  <select
-                    className="mod-select"
-                    value={form.status}
-                    onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
-                  >
-                    <option value="proposed">{t("decisions.status_proposed")}</option>
-                    <option value="accepted">{t("decisions.status_accepted")}</option>
-                    <option value="deprecated">{t("decisions.status_deprecated")}</option>
-                    <option value="superseded">{t("decisions.status_superseded")}</option>
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_status")}<InfoHint text={t("decisions.help_field_status")} /></label>
+                  <select className="mod-select" value={form.status} onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}>
+                    {["draft", "proposed", "under_review", "approved", "rejected", "implemented", "deprecated", "superseded", "archived"].map((status) => (
+                      <option key={status} value={status}>
+                        {statusLabel(status)}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div className="mod-field">
-                  <label className="mod-field__label">{t("decisions.field_decided_by")}</label>
-                  <input
-                    className="mod-input"
-                    value={form.decided_by}
-                    onChange={(e) => setForm((prev) => ({ ...prev, decided_by: e.target.value }))}
-                    placeholder={t("decisions.placeholder_decided_by")}
-                  />
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_decision_type")}<InfoHint text={t("decisions.help_field_decision_type")} /></label>
+                  <select className="mod-select" value={form.decision_type} onChange={(e) => setForm((prev) => ({ ...prev, decision_type: e.target.value }))}>
+                    {["strategic", "tactical", "operational", "architecture", "product", "process", "financial", "compliance", "technology"].map((type) => (
+                      <option key={type} value={type}>
+                        {decisionTypeLabel(type)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_priority")}<InfoHint text={t("decisions.help_field_priority")} /></label>
+                  <select className="mod-select" value={form.priority} onChange={(e) => setForm((prev) => ({ ...prev, priority: e.target.value }))}>
+                    {["low", "medium", "high", "critical"].map((level) => (
+                      <option key={level} value={level}>
+                        {priorityLabel(level)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_impact_level")}<InfoHint text={t("decisions.help_field_impact_level")} /></label>
+                  <select className="mod-select" value={form.impact_level} onChange={(e) => setForm((prev) => ({ ...prev, impact_level: e.target.value }))}>
+                    {["low", "medium", "high", "critical"].map((level) => (
+                      <option key={level} value={level}>
+                        {priorityLabel(level)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_urgency")}<InfoHint text={t("decisions.help_field_urgency")} /></label>
+                  <select className="mod-select" value={form.urgency} onChange={(e) => setForm((prev) => ({ ...prev, urgency: e.target.value }))}>
+                    {["low", "medium", "high", "critical"].map((level) => (
+                      <option key={level} value={level}>
+                        {priorityLabel(level)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="mod-field">
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_context")}<InfoHint text={t("decisions.help_field_context")} /></label>
+                <textarea className="mod-textarea" value={form.context} onChange={(e) => setForm((prev) => ({ ...prev, context: e.target.value }))} placeholder={t("decisions.placeholder_context")} />
+              </div>
+
+              <div className="mod-field">
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_decision")}<InfoHint text={t("decisions.help_field_decision")} /></label>
+                <textarea className="mod-textarea" value={form.decision} onChange={(e) => setForm((prev) => ({ ...prev, decision: e.target.value }))} placeholder={t("decisions.placeholder_decision")} />
+              </div>
+
+              <div className="mod-field">
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_consequences")}<InfoHint text={t("decisions.help_field_consequences")} /></label>
+                <textarea className="mod-textarea" value={form.consequences} onChange={(e) => setForm((prev) => ({ ...prev, consequences: e.target.value }))} placeholder={t("decisions.placeholder_consequences")} />
+              </div>
+
+              <div className="mod-field">
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_rationale")}<InfoHint text={t("decisions.help_field_rationale")} /></label>
+                <textarea className="mod-textarea" value={form.rationale} onChange={(e) => setForm((prev) => ({ ...prev, rationale: e.target.value }))} placeholder={t("decisions.placeholder_rationale")} />
               </div>
 
               <div className="mod-field-row">
                 <div className="mod-field">
-                  <label className="mod-field__label">{t("decisions.field_decision_date")}</label>
-                  <input
-                    className="mod-input"
-                    type="datetime-local"
-                    value={form.decision_date}
-                    onChange={(e) => setForm((prev) => ({ ...prev, decision_date: e.target.value }))}
-                  />
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_responsible", { defaultValue: t("decisions.field_owner") })}<InfoHint text={t("decisions.help_field_responsible", { defaultValue: t("decisions.help_field_owner") })} /></label>
+                  <select
+                    className="mod-select"
+                    value={form.owner}
+                    onChange={(e) => setForm((prev) => ({ ...prev, owner: e.target.value }))}
+                  >
+                    <option value="">{t("decisions.select_responsible", { defaultValue: t("decisions.select_owner", { defaultValue: "Select responsible" }) })}</option>
+                    {reviewerOptions.filter((r) => r.group === "stakeholder").length > 0 && (
+                      <optgroup label={t("decisions.reviewer_group_stakeholder", { defaultValue: "Stakeholders" })}>
+                        {reviewerOptions.filter((r) => r.group === "stakeholder").map((r) => (
+                          <option key={r.id} value={r.name}>{r.name}</option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {reviewerOptions.filter((r) => r.group === "team").length > 0 && (
+                      <optgroup label={t("decisions.reviewer_group_team", { defaultValue: "Team" })}>
+                        {reviewerOptions.filter((r) => r.group === "team").map((r) => (
+                          <option key={r.id} value={r.name}>{r.name}</option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
                 </div>
-
                 <div className="mod-field">
-                  <label className="mod-field__label">{t("decisions.field_tags")}</label>
-                  <input
-                    className="mod-input"
-                    value={Array.isArray(form.tags) ? form.tags.join(", ") : form.tags}
-                    onChange={(e) => setForm((prev) => ({ ...prev, tags: e.target.value as unknown as string[] }))}
-                    placeholder={t("decisions.placeholder_tags")}
-                  />
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_approver")}<InfoHint text={t("decisions.help_field_approver")} /></label>
+                  <select
+                    className="mod-select"
+                    value={form.approver}
+                    onChange={(e) => setForm((prev) => ({ ...prev, approver: e.target.value }))}
+                  >
+                    <option value="">{t("decisions.select_approver", { defaultValue: "Select approver" })}</option>
+                    {reviewerOptions.filter((r) => r.group === "stakeholder").length > 0 && (
+                      <optgroup label={t("decisions.reviewer_group_stakeholder", { defaultValue: "Stakeholders" })}>
+                        {reviewerOptions.filter((r) => r.group === "stakeholder").map((r) => (
+                          <option key={r.id} value={r.name}>{r.name}</option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {reviewerOptions.filter((r) => r.group === "team").length > 0 && (
+                      <optgroup label={t("decisions.reviewer_group_team", { defaultValue: "Team" })}>
+                        {reviewerOptions.filter((r) => r.group === "team").map((r) => (
+                          <option key={r.id} value={r.name}>{r.name}</option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_decision_date")}<InfoHint text={t("decisions.help_field_decision_date")} /></label>
+                  <input className="mod-input" type="date" value={form.decision_date ? form.decision_date.slice(0, 10) : ""} onChange={(e) => setForm((prev) => ({ ...prev, decision_date: e.target.value }))} />
+                </div>
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_expiration_date")}<InfoHint text={t("decisions.help_field_expiration_date")} /></label>
+                  <input className="mod-input" type="date" value={form.expiration_date ? form.expiration_date.slice(0, 10) : ""} onChange={(e) => setForm((prev) => ({ ...prev, expiration_date: e.target.value }))} />
+                </div>
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_effective_date")}<InfoHint text={t("decisions.help_field_effective_date")} /></label>
+                  <input className="mod-input" type="date" value={form.effective_date ? form.effective_date.slice(0, 10) : ""} onChange={(e) => setForm((prev) => ({ ...prev, effective_date: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="mod-field">
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_alternatives_considered")}<InfoHint text={t("decisions.help_field_alternatives_considered")} /></label>
+                <textarea className="mod-textarea" value={form.alternatives_considered} onChange={(e) => setForm((prev) => ({ ...prev, alternatives_considered: e.target.value }))} />
+              </div>
+
+              <div className="mod-field-row">
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_assumptions")}<InfoHint text={t("decisions.help_field_assumptions")} /></label>
+                  <textarea className="mod-textarea" value={form.assumptions} onChange={(e) => setForm((prev) => ({ ...prev, assumptions: e.target.value }))} />
+                </div>
+                <div className="mod-field">
+                  <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_constraints")}<InfoHint text={t("decisions.help_field_constraints")} /></label>
+                  <textarea className="mod-textarea" value={form.constraints} onChange={(e) => setForm((prev) => ({ ...prev, constraints: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="mod-field">
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_evidence_summary")}<InfoHint text={t("decisions.help_field_evidence_summary")} /></label>
+                <textarea className="mod-textarea" value={form.evidence_summary} onChange={(e) => setForm((prev) => ({ ...prev, evidence_summary: e.target.value }))} />
+              </div>
+
+              <div className="mod-field">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <label className="mod-field__label">{t("decisions.field_links")}</label>
+                  <button type="button" className="btn-icon" onClick={addLink}>{t("decisions.btn_add_link")}</button>
+                </div>
+                <div style={{ display: "grid", gap: 8 }}>
+                  {form.links.map((link, index) => {
+                    const entityOptions = linkOptionsByType[link.entity_type] ?? [];
+                    const relationshipOptions = getRelationshipOptions(link.entity_type);
+                    return (
+                      <div key={`${link.entity_type}-${index}`} style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr 1fr auto", gap: 8 }}>
+                        <select className="mod-select" value={link.entity_type} onChange={(e) => updateLink(index, { entity_type: e.target.value })}>
+                          {LINKABLE_TYPES.map((type) => (
+                            <option key={type} value={type}>
+                              {decisionTypeLabel(type)}
+                            </option>
+                          ))}
+                        </select>
+
+                        {link.entity_type === "custom" ? (
+                          <input
+                            className="mod-input"
+                            value={link.label ?? ""}
+                            onChange={(e) => updateLink(index, { label: e.target.value, entity_id: e.target.value })}
+                            placeholder={t("decisions.placeholder_link_label")}
+                          />
+                        ) : (
+                          <select className="mod-select" value={link.entity_id} onChange={(e) => updateLink(index, { entity_id: e.target.value })}>
+                            <option value="">{t("decisions.select_linked_record", { defaultValue: "Select a record" })}</option>
+                            {entityOptions.map((option) => (
+                              <option key={option.id} value={option.id}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        <select className="mod-select" value={link.relationship_type} onChange={(e) => updateLink(index, { relationship_type: e.target.value })}>
+                          {relationshipOptions.map((relationship) => (
+                            <option key={relationship} value={relationship}>
+                              {t(`decisions.relationship_${relationship}`, { defaultValue: relationship.replace(/_/g, " ").toUpperCase() })}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button type="button" className="btn-icon btn-icon--danger" onClick={() => removeLink(index)}>
+                          {t("decisions.btn_del")}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mod-field">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <label className="mod-field__label">{t("decisions.field_reviews")}</label>
+                  <button type="button" className="btn-icon" onClick={addReview}>{t("decisions.btn_add_review")}</button>
+                </div>
+                <div style={{ display: "grid", gap: 8 }}>
+                  {form.reviews.map((review, index) => (
+                    <div key={`${review.review_type}-${index}`} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1.2fr auto", gap: 8 }}>
+                      <select
+                        className="mod-select"
+                        value={review.review_type}
+                        onChange={(e) => updateReview(index, "review_type", e.target.value)}
+                      >
+                        {REVIEW_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {reviewTypeLabel(type)}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        className="mod-select"
+                        value={review.reviewer ?? ""}
+                        onChange={(e) => updateReview(index, "reviewer", e.target.value)}
+                      >
+                        <option value="">{t("decisions.select_reviewer", { defaultValue: "Select reviewer" })}</option>
+                        {reviewerOptions.length > 0 && (
+                          <>
+                            {reviewerOptions.filter((r) => r.group === "stakeholder").length > 0 && (
+                              <optgroup label={t("decisions.reviewer_group_stakeholder", { defaultValue: "Stakeholders" })}>
+                                {reviewerOptions.filter((r) => r.group === "stakeholder").map((r) => (
+                                  <option key={r.id} value={r.name}>{r.name}</option>
+                                ))}
+                              </optgroup>
+                            )}
+                            {reviewerOptions.filter((r) => r.group === "team").length > 0 && (
+                              <optgroup label={t("decisions.reviewer_group_team", { defaultValue: "Team" })}>
+                                {reviewerOptions.filter((r) => r.group === "team").map((r) => (
+                                  <option key={r.id} value={r.name}>{r.name}</option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </>
+                        )}
+                      </select>
+
+                      <select
+                        className="mod-select"
+                        value={review.status}
+                        onChange={(e) => updateReview(index, "status", e.target.value)}
+                      >
+                        {REVIEW_STATUSES.map((s) => (
+                          <option key={s} value={s}>
+                            {reviewStatusLabel(s)}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input className="mod-input" type="datetime-local" value={review.due_date ?? ""} onChange={(e) => updateReview(index, "due_date", e.target.value)} />
+
+                      <button type="button" className="btn-icon btn-icon--danger" onClick={() => removeReview(index)}>
+                        {t("decisions.btn_del")}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -555,10 +883,8 @@ export default function DecisionsPage() {
             )}
 
             <div className="mod-modal__footer">
-              <button className="btn-cancel" onClick={closeModal}>
-                {t("decisions.btn_cancel")}
-              </button>
-              <button className="btn-save" onClick={handleSave} disabled={saving || !form.title.trim()}>
+              <button className="btn-cancel" onClick={closeModal}>{t("decisions.btn_cancel")}</button>
+              <button className="btn-save" onClick={handleSave} disabled={isSaveDisabled}>
                 {saving ? t("decisions.btn_saving") : t("decisions.btn_save")}
               </button>
             </div>

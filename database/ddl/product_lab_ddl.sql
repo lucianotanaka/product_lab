@@ -89,6 +89,75 @@ CREATE TYPE public.confidencelevel AS ENUM (
 	'medium',
 	'low');
 
+-- DROP TYPE public.decision_impact_level;
+
+CREATE TYPE public.decision_impact_level AS ENUM (
+	'low',
+	'medium',
+	'high',
+	'critical');
+
+-- DROP TYPE public.decision_link_type;
+
+CREATE TYPE public.decision_link_type AS ENUM (
+	'opportunity',
+	'business_case',
+	'roadmap_item',
+	'requirement',
+	'risk',
+	'meeting',
+	'backlog_item',
+	'communication',
+	'stakeholder',
+	'intake',
+	'process',
+	'knowledge_article',
+	'discovery',
+	'product',
+	'custom');
+
+-- DROP TYPE public.decision_priority;
+
+CREATE TYPE public.decision_priority AS ENUM (
+	'low',
+	'medium',
+	'high',
+	'critical');
+
+-- DROP TYPE public.decision_status;
+
+CREATE TYPE public.decision_status AS ENUM (
+	'draft',
+	'proposed',
+	'under_review',
+	'approved',
+	'rejected',
+	'implemented',
+	'deprecated',
+	'superseded',
+	'archived');
+
+-- DROP TYPE public.decision_type;
+
+CREATE TYPE public.decision_type AS ENUM (
+	'strategic',
+	'tactical',
+	'operational',
+	'architecture',
+	'product',
+	'process',
+	'financial',
+	'compliance',
+	'technology');
+
+-- DROP TYPE public.decision_urgency;
+
+CREATE TYPE public.decision_urgency AS ENUM (
+	'low',
+	'medium',
+	'high',
+	'critical');
+
 -- DROP TYPE public.decisionstatus;
 
 CREATE TYPE public.decisionstatus AS ENUM (
@@ -519,6 +588,14 @@ CREATE TYPE public.solutionstatus AS ENUM (
 	'under_evaluation',
 	'selected',
 	'discarded');
+
+-- DROP TYPE public.successmetricstatus;
+
+CREATE TYPE public.successmetricstatus AS ENUM (
+	'draft',
+	'active',
+	'achieved',
+	'deprecated');
 
 -- DROP TYPE public.summarytype;
 
@@ -2738,8 +2815,9 @@ CREATE TABLE public.opportunity_phase_skips (
 	CONSTRAINT opportunity_phase_skips_skipped_at_not_null NOT NULL skipped_at,
 	CONSTRAINT opportunity_phase_skips_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE
 );
+CREATE INDEX idx_opportunity_phase_skips_opp_phase_active ON public.opportunity_phase_skips USING btree (opportunity_id, phase) WHERE (reverted_at IS NULL);
 CREATE INDEX idx_phase_skips_opp ON public.opportunity_phase_skips USING btree (opportunity_id);
-COMMENT ON TABLE public.opportunity_phase_skips IS 'Registra fases do Opportunity Journey dispensadas intencionalmente pelo PM.';
+COMMENT ON TABLE public.opportunity_phase_skips IS 'Registra fases e blocos internos do Opportunity Journey dispensados intencionalmente. Fases suportadas: discover, understand, learn, explore, experiment, validate, evaluate, decide, promotion_gate.';
 
 -- Column comments
 
@@ -3495,12 +3573,14 @@ CREATE TABLE public.discovery_success_metrics (
 	responsible varchar(150) NULL,
 	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	status varchar(30) DEFAULT 'draft'::character varying NOT NULL,
 	CONSTRAINT discovery_success_metrics_created_at_not_null NOT NULL created_at,
 	CONSTRAINT discovery_success_metrics_id_not_null NOT NULL id,
 	CONSTRAINT discovery_success_metrics_metric_not_null NOT NULL metric,
 	CONSTRAINT discovery_success_metrics_metric_type_not_null NOT NULL metric_type,
 	CONSTRAINT discovery_success_metrics_opportunity_id_not_null NOT NULL opportunity_id,
 	CONSTRAINT discovery_success_metrics_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_success_metrics_status_not_null NOT NULL status,
 	CONSTRAINT discovery_success_metrics_updated_at_not_null NOT NULL updated_at,
 	CONSTRAINT fk_disco_metric_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
 );
@@ -4853,7 +4933,7 @@ CREATE TABLE public.decisions (
 	context text NULL,
 	decision text NULL,
 	consequences text NULL,
-	status public.decisionstatus NULL,
+	status varchar(40) DEFAULT 'draft'::character varying NULL,
 	tags _varchar NULL,
 	created_at timestamp NOT NULL,
 	updated_at timestamp NOT NULL,
@@ -4862,21 +4942,48 @@ CREATE TABLE public.decisions (
 	approved_scope text NULL,
 	responsible varchar(300) NULL,
 	decision_date timestamp NULL,
-	business_case_id varchar(36) NULL,
+	legacy_business_case_id varchar(36) NULL,
 	decided_by varchar(200) NULL,
+	legacy_opportunity_id varchar(36) NULL,
+	decision_type varchar(50) DEFAULT 'product'::character varying NOT NULL,
+	priority varchar(30) DEFAULT 'medium'::character varying NOT NULL,
+	impact_level varchar(30) DEFAULT 'medium'::character varying NOT NULL,
+	urgency varchar(30) DEFAULT 'medium'::character varying NOT NULL,
+	alternatives_considered text NULL,
+	rationale text NULL,
+	assumptions text NULL,
+	"constraints" text NULL,
+	evidence_summary text NULL,
+	"owner" varchar(200) NULL,
+	approver varchar(200) NULL,
+	decision_forum varchar(200) NULL,
+	effective_date timestamp NULL,
+	review_date timestamp NULL,
+	expiration_date timestamp NULL,
 	opportunity_id varchar(36) NULL,
+	business_case_id varchar(36) NULL,
 	CONSTRAINT decisions_created_at_not_null NOT NULL created_at,
+	CONSTRAINT decisions_decision_type_not_null NOT NULL decision_type,
 	CONSTRAINT decisions_id_not_null NOT NULL id,
+	CONSTRAINT decisions_impact_level_not_null NOT NULL impact_level,
 	CONSTRAINT decisions_pkey PRIMARY KEY (id),
+	CONSTRAINT decisions_priority_not_null NOT NULL priority,
 	CONSTRAINT decisions_product_id_not_null NOT NULL product_id,
 	CONSTRAINT decisions_title_not_null NOT NULL title,
 	CONSTRAINT decisions_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT decisions_urgency_not_null NOT NULL urgency,
 	CONSTRAINT decisions_discovery_opportunity_id_fkey FOREIGN KEY (discovery_opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE SET NULL
 );
-CREATE INDEX idx_decisions_business_case ON public.decisions USING btree (business_case_id);
+CREATE INDEX idx_decisions_business_case ON public.decisions USING btree (legacy_business_case_id);
+CREATE INDEX idx_decisions_decision_type ON public.decisions USING btree (decision_type);
 CREATE INDEX idx_decisions_disco_opp ON public.decisions USING btree (discovery_opportunity_id);
+CREATE INDEX idx_decisions_legacy_business_case_id ON public.decisions USING btree (legacy_business_case_id);
+CREATE INDEX idx_decisions_legacy_opportunity_id ON public.decisions USING btree (legacy_opportunity_id);
 CREATE INDEX idx_decisions_opportunity ON public.decisions USING btree (discovery_opportunity_id);
-CREATE INDEX idx_decisions_opportunity_ref ON public.decisions USING btree (opportunity_id);
+CREATE INDEX idx_decisions_opportunity_ref ON public.decisions USING btree (legacy_opportunity_id);
+CREATE INDEX idx_decisions_owner ON public.decisions USING btree (owner);
+CREATE INDEX idx_decisions_review_date ON public.decisions USING btree (review_date);
+CREATE INDEX idx_decisions_status ON public.decisions USING btree (status);
 CREATE INDEX ix_decisions_product_id ON public.decisions USING btree (product_id);
 
 
@@ -4947,6 +5054,26 @@ CREATE TABLE public.discovery_business_cases (
 	updated_by int4 NULL,
 	updated_at timestamp NOT NULL,
 	is_deleted bool NOT NULL,
+	success_metrics text NULL, -- Success metrics / KPIs used to evaluate the expected outcome of the opportunity.
+	baseline text NULL, -- Current baseline used as reference before implementation.
+	target_outcome text NULL, -- Target outcome expected after implementation.
+	alternatives_considered text NULL, -- Alternative options considered during evaluation.
+	recommended_option text NULL, -- Recommended option among the evaluated alternatives.
+	why_this_option text NULL, -- Explanation of why the recommended option was selected.
+	consequence_of_inaction text NULL, -- Expected consequence of not acting on the opportunity.
+	cost_of_delay text NULL, -- Estimated cost of delay if implementation is postponed.
+	key_stakeholders text NULL, -- Key stakeholders impacted by or involved in the opportunity.
+	critical_dependencies text NULL, -- Critical dependencies that may affect feasibility or delivery.
+	dependency_readiness text NULL, -- Readiness level of critical dependencies.
+	risk_mitigation_plan text NULL, -- Mitigation plan for identified risks.
+	contingency_plan text NULL, -- Contingency actions if major risks materialize.
+	implementation_horizon varchar(120) NULL, -- Expected implementation horizon for the opportunity.
+	time_to_value varchar(120) NULL, -- Estimated time until value realization.
+	decision_rationale text NULL, -- Executive rationale supporting the final recommendation or decision.
+	evidence_strength varchar(60) NULL, -- Strength of supporting evidence behind the business case.
+	confidence_level varchar(60) NULL, -- Confidence level in the business case assumptions and expected outcomes.
+	owner_name varchar(200) NULL, -- Person accountable for the business case.
+	sponsor_name varchar(200) NULL, -- Executive sponsor associated with the business case.
 	CONSTRAINT discovery_business_cases_created_at_not_null NOT NULL created_at,
 	CONSTRAINT discovery_business_cases_id_not_null NOT NULL id,
 	CONSTRAINT discovery_business_cases_is_deleted_not_null NOT NULL is_deleted,
@@ -4960,6 +5087,29 @@ CREATE TABLE public.discovery_business_cases (
 );
 CREATE UNIQUE INDEX ix_discovery_business_cases_opportunity_id ON public.discovery_business_cases USING btree (opportunity_id);
 CREATE INDEX ix_discovery_business_cases_product_id ON public.discovery_business_cases USING btree (product_id);
+
+-- Column comments
+
+COMMENT ON COLUMN public.discovery_business_cases.success_metrics IS 'Success metrics / KPIs used to evaluate the expected outcome of the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.baseline IS 'Current baseline used as reference before implementation.';
+COMMENT ON COLUMN public.discovery_business_cases.target_outcome IS 'Target outcome expected after implementation.';
+COMMENT ON COLUMN public.discovery_business_cases.alternatives_considered IS 'Alternative options considered during evaluation.';
+COMMENT ON COLUMN public.discovery_business_cases.recommended_option IS 'Recommended option among the evaluated alternatives.';
+COMMENT ON COLUMN public.discovery_business_cases.why_this_option IS 'Explanation of why the recommended option was selected.';
+COMMENT ON COLUMN public.discovery_business_cases.consequence_of_inaction IS 'Expected consequence of not acting on the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.cost_of_delay IS 'Estimated cost of delay if implementation is postponed.';
+COMMENT ON COLUMN public.discovery_business_cases.key_stakeholders IS 'Key stakeholders impacted by or involved in the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.critical_dependencies IS 'Critical dependencies that may affect feasibility or delivery.';
+COMMENT ON COLUMN public.discovery_business_cases.dependency_readiness IS 'Readiness level of critical dependencies.';
+COMMENT ON COLUMN public.discovery_business_cases.risk_mitigation_plan IS 'Mitigation plan for identified risks.';
+COMMENT ON COLUMN public.discovery_business_cases.contingency_plan IS 'Contingency actions if major risks materialize.';
+COMMENT ON COLUMN public.discovery_business_cases.implementation_horizon IS 'Expected implementation horizon for the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.time_to_value IS 'Estimated time until value realization.';
+COMMENT ON COLUMN public.discovery_business_cases.decision_rationale IS 'Executive rationale supporting the final recommendation or decision.';
+COMMENT ON COLUMN public.discovery_business_cases.evidence_strength IS 'Strength of supporting evidence behind the business case.';
+COMMENT ON COLUMN public.discovery_business_cases.confidence_level IS 'Confidence level in the business case assumptions and expected outcomes.';
+COMMENT ON COLUMN public.discovery_business_cases.owner_name IS 'Person accountable for the business case.';
+COMMENT ON COLUMN public.discovery_business_cases.sponsor_name IS 'Executive sponsor associated with the business case.';
 
 
 -- public.discovery_experiments definition
@@ -5182,7 +5332,7 @@ CREATE TABLE public.intakes (
 	CONSTRAINT intakes_transition_sync_status_not_null NOT NULL transition_sync_status,
 	CONSTRAINT intakes_updated_at_not_null NOT NULL updated_at,
 	CONSTRAINT fk_intakes_integration_connection FOREIGN KEY (integration_connection_id) REFERENCES public.integration_connections(id) ON DELETE SET NULL,
-	CONSTRAINT fk_intakes_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE SET NULL,
+	CONSTRAINT fk_intakes_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE SET NULL,
 	CONSTRAINT fk_intakes_product FOREIGN KEY (product_id) REFERENCES public.products(product_id) ON DELETE CASCADE,
 	CONSTRAINT fk_intakes_responsible_member FOREIGN KEY (responsible_member_id) REFERENCES public.team_members(member_id) ON DELETE SET NULL,
 	CONSTRAINT fk_intakes_roadmap_item FOREIGN KEY (roadmap_item_id) REFERENCES public.roadmap_items(id) ON DELETE SET NULL
@@ -5885,6 +6035,96 @@ CREATE TABLE public.wsjf_assessment_answers (
 );
 CREATE INDEX idx_wsjf_assessment_answers_assessment ON public.wsjf_assessment_answers USING btree (assessment_id);
 CREATE UNIQUE INDEX uq_wsjf_assessment_question ON public.wsjf_assessment_answers USING btree (assessment_id, question_id);
+
+
+-- public.decision_links definition
+
+-- Drop table
+
+-- DROP TABLE public.decision_links;
+
+CREATE TABLE public.decision_links (
+	id varchar(36) NOT NULL,
+	decision_id varchar(36) NOT NULL,
+	entity_type varchar(60) NOT NULL,
+	entity_id varchar(120) NOT NULL,
+	relationship_type varchar(80) DEFAULT 'related_to'::character varying NOT NULL,
+	"label" varchar(200) NULL,
+	metadata jsonb NULL,
+	is_primary bool DEFAULT false NOT NULL,
+	created_at timestamp DEFAULT now() NOT NULL,
+	updated_at timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT decision_links_created_at_not_null NOT NULL created_at,
+	CONSTRAINT decision_links_decision_id_not_null NOT NULL decision_id,
+	CONSTRAINT decision_links_entity_id_not_null NOT NULL entity_id,
+	CONSTRAINT decision_links_entity_type_not_null NOT NULL entity_type,
+	CONSTRAINT decision_links_id_not_null NOT NULL id,
+	CONSTRAINT decision_links_is_primary_not_null NOT NULL is_primary,
+	CONSTRAINT decision_links_pkey PRIMARY KEY (id),
+	CONSTRAINT decision_links_relationship_type_not_null NOT NULL relationship_type,
+	CONSTRAINT decision_links_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT decision_links_decision_id_fkey FOREIGN KEY (decision_id) REFERENCES public.decisions(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_decision_links_decision_id ON public.decision_links USING btree (decision_id);
+CREATE INDEX idx_decision_links_entity_type_id ON public.decision_links USING btree (entity_type, entity_id);
+CREATE INDEX idx_decision_links_relationship_type ON public.decision_links USING btree (relationship_type);
+
+
+-- public.decision_reviews definition
+
+-- Drop table
+
+-- DROP TABLE public.decision_reviews;
+
+CREATE TABLE public.decision_reviews (
+	id varchar(36) NOT NULL,
+	decision_id varchar(36) NOT NULL,
+	review_type varchar(80) DEFAULT 'governance_review'::character varying NOT NULL,
+	reviewer varchar(200) NULL,
+	status varchar(80) DEFAULT 'pending'::character varying NOT NULL,
+	notes text NULL,
+	due_date timestamp NULL,
+	reviewed_at timestamp NULL,
+	created_at timestamp DEFAULT now() NOT NULL,
+	updated_at timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT decision_reviews_created_at_not_null NOT NULL created_at,
+	CONSTRAINT decision_reviews_decision_id_not_null NOT NULL decision_id,
+	CONSTRAINT decision_reviews_id_not_null NOT NULL id,
+	CONSTRAINT decision_reviews_pkey PRIMARY KEY (id),
+	CONSTRAINT decision_reviews_review_type_not_null NOT NULL review_type,
+	CONSTRAINT decision_reviews_status_not_null NOT NULL status,
+	CONSTRAINT decision_reviews_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT decision_reviews_decision_id_fkey FOREIGN KEY (decision_id) REFERENCES public.decisions(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_decision_reviews_decision_id ON public.decision_reviews USING btree (decision_id);
+CREATE INDEX idx_decision_reviews_due_date ON public.decision_reviews USING btree (due_date);
+CREATE INDEX idx_decision_reviews_status ON public.decision_reviews USING btree (status);
+
+
+-- public.decision_versions definition
+
+-- Drop table
+
+-- DROP TABLE public.decision_versions;
+
+CREATE TABLE public.decision_versions (
+	id varchar(36) NOT NULL,
+	decision_id varchar(36) NOT NULL,
+	version_number varchar(40) NOT NULL,
+	"snapshot" jsonb NOT NULL,
+	change_summary text NULL,
+	created_by varchar(200) NULL,
+	created_at timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT decision_versions_created_at_not_null NOT NULL created_at,
+	CONSTRAINT decision_versions_decision_id_not_null NOT NULL decision_id,
+	CONSTRAINT decision_versions_id_not_null NOT NULL id,
+	CONSTRAINT decision_versions_pkey PRIMARY KEY (id),
+	CONSTRAINT decision_versions_snapshot_not_null NOT NULL snapshot,
+	CONSTRAINT decision_versions_version_number_not_null NOT NULL version_number,
+	CONSTRAINT decision_versions_decision_id_fkey FOREIGN KEY (decision_id) REFERENCES public.decisions(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_decision_versions_created_at ON public.decision_versions USING btree (created_at);
+CREATE INDEX idx_decision_versions_decision_id ON public.decision_versions USING btree (decision_id);
 
 
 -- public.intake_discussion_entries definition

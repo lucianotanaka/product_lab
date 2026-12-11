@@ -169,6 +169,13 @@ class OpportunityDecisionUpdate(BaseModel):
     decided_by: Optional[str] = None
     decision_date: Optional[datetime] = None
 
+class DecisionLinkOut(BaseModel):
+    entity_type: str
+    entity_id: str
+    relationship_type: str
+    label: Optional[str] = None
+    is_primary: bool = False
+
 class OpportunityDecisionOut(BaseModel):
     id: str
     product_id: str
@@ -177,11 +184,26 @@ class OpportunityDecisionOut(BaseModel):
     decision: Optional[str] = None
     consequences: Optional[str] = None
     status: DecisionStatus
+    decision_type: str = "product"
+    priority: str = "medium"
+    impact_level: str = "medium"
+    urgency: str = "medium"
     tags: list[str] = []
-    opportunity_id: Optional[str] = None
-    business_case_id: Optional[str] = None
+    links: list[DecisionLinkOut] = []
+    legacy_business_case_id: Optional[str] = None
     decided_by: Optional[str] = None
     decision_date: Optional[datetime] = None
+    rationale: Optional[str] = None
+    owner: Optional[str] = None
+    approver: Optional[str] = None
+    decision_forum: Optional[str] = None
+    effective_date: Optional[datetime] = None
+    review_date: Optional[datetime] = None
+    expiration_date: Optional[datetime] = None
+    alternatives_considered: Optional[str] = None
+    assumptions: Optional[str] = None
+    constraints: Optional[str] = None
+    evidence_summary: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -426,20 +448,90 @@ def delete_opportunity_assessment(assessment_id: str, db: Session = Depends(get_
 
 @router.get("/opportunities/{opp_id}/decisions", response_model=list[OpportunityDecisionOut])
 def list_opportunity_decisions(opp_id: str, db: Session = Depends(get_db)):
+    from app.models.decision import DecisionLink
     _get_or_404(Opportunity, opp_id, db)
-    rows = (
+
+    # 1) decisions via legacy_opportunity_id (old way)
+    legacy_rows = (
         db.query(Decision)
-        .filter(Decision.opportunity_id == opp_id)
-        .order_by(Decision.decision_date.desc().nullslast(), Decision.created_at.desc())
+        .filter(Decision.legacy_opportunity_id == opp_id)
         .all()
     )
-    return [
-        OpportunityDecisionOut.model_validate({
-            **r.__dict__,
-            "opportunity_id": r.opportunity_id,
-        })
-        for r in rows
+    legacy_ids = {r.id for r in legacy_rows}
+
+    # 2) decisions linked via DecisionLink with entity_type="opportunity"
+    linked_decision_ids = [
+        row.decision_id
+        for row in db.query(DecisionLink)
+        .filter(DecisionLink.entity_type == "opportunity", DecisionLink.entity_id == opp_id)
+        .all()
     ]
+    linked_rows = []
+    if linked_decision_ids:
+        linked_rows = (
+            db.query(Decision)
+            .filter(Decision.id.in_(linked_decision_ids), ~Decision.id.in_(legacy_ids))
+            .all()
+        )
+
+    all_rows = list(legacy_rows) + list(linked_rows)
+    all_rows.sort(key=lambda r: (r.decision_date is None, r.decision_date, r.created_at), reverse=True)
+
+    # Build links for each decision
+    def _build_links(d: Decision):
+        links = db.query(DecisionLink).filter(DecisionLink.decision_id == d.id).all()
+        return [
+            {
+                "entity_type": lnk.entity_type.value if hasattr(lnk.entity_type, "value") else lnk.entity_type,
+                "entity_id": lnk.entity_id,
+                "relationship_type": lnk.relationship_type,
+                "label": lnk.label,
+                "is_primary": lnk.is_primary,
+            }
+            for lnk in links
+        ]
+
+    result = []
+    for r in all_rows:
+        opp_link = next(
+            (lnk for lnk in db.query(DecisionLink).filter(
+                DecisionLink.decision_id == r.id,
+                DecisionLink.entity_type == "opportunity"
+            ).all() if lnk.entity_id == opp_id),
+            None,
+        )
+        result.append(OpportunityDecisionOut(
+            id=r.id,
+            product_id=r.product_id,
+            title=r.title,
+            context=r.context,
+            decision=r.decision,
+            consequences=r.consequences,
+            status=r.status,
+            decision_type=r.decision_type if hasattr(r, "decision_type") else "product",
+            priority=r.priority if hasattr(r, "priority") else "medium",
+            impact_level=r.impact_level if hasattr(r, "impact_level") else "medium",
+            urgency=r.urgency if hasattr(r, "urgency") else "medium",
+            tags=r.tags or [],
+            links=_build_links(r),
+            legacy_business_case_id=r.legacy_business_case_id,
+            decided_by=r.decided_by,
+            decision_date=r.decision_date,
+            rationale=r.rationale,
+            owner=r.owner,
+            approver=r.approver,
+            decision_forum=r.decision_forum,
+            effective_date=r.effective_date,
+            review_date=r.review_date,
+            expiration_date=r.expiration_date,
+            alternatives_considered=r.alternatives_considered,
+            assumptions=r.assumptions,
+            constraints=r.constraints,
+            evidence_summary=r.evidence_summary,
+            created_at=r.created_at,
+            updated_at=r.updated_at,
+        ))
+    return result
 
 @router.post("/opportunities/{opp_id}/decisions", response_model=OpportunityDecisionOut, status_code=status.HTTP_201_CREATED)
 def create_opportunity_decision(opp_id: str, body: OpportunityDecisionCreate, db: Session = Depends(get_db)):
@@ -457,35 +549,90 @@ def create_opportunity_decision(opp_id: str, body: OpportunityDecisionCreate, db
         consequences=body.consequences,
         status=body.status,
         tags=body.tags,
-        opportunity_id=opp_id,
-        business_case_id=body.business_case_id,
+        legacy_opportunity_id=opp_id,
+        legacy_business_case_id=body.business_case_id,
         decided_by=body.decided_by,
         decision_date=body.decision_date,
     )
     db.add(obj)
     db.commit()
     db.refresh(obj)
-    return OpportunityDecisionOut.model_validate({
-        **obj.__dict__,
-        "opportunity_id": obj.opportunity_id,
-    })
+    return OpportunityDecisionOut(
+        id=obj.id,
+        product_id=obj.product_id,
+        title=obj.title,
+        context=obj.context,
+        decision=obj.decision,
+        consequences=obj.consequences,
+        status=obj.status,
+        decision_type=obj.decision_type if hasattr(obj, "decision_type") else "product",
+        priority=obj.priority if hasattr(obj, "priority") else "medium",
+        impact_level=obj.impact_level if hasattr(obj, "impact_level") else "medium",
+        urgency=obj.urgency if hasattr(obj, "urgency") else "medium",
+        tags=obj.tags or [],
+        links=[],
+        legacy_business_case_id=obj.legacy_business_case_id,
+        decided_by=obj.decided_by,
+        decision_date=obj.decision_date,
+        rationale=obj.rationale,
+        owner=obj.owner,
+        approver=obj.approver,
+        decision_forum=obj.decision_forum,
+        effective_date=obj.effective_date,
+        review_date=obj.review_date,
+        expiration_date=obj.expiration_date,
+        alternatives_considered=obj.alternatives_considered,
+        assumptions=obj.assumptions,
+        constraints=obj.constraints,
+        evidence_summary=obj.evidence_summary,
+        created_at=obj.created_at,
+        updated_at=obj.updated_at,
+    )
 
 @router.patch("/opportunity-decisions/{decision_id}", response_model=OpportunityDecisionOut)
 def update_opportunity_decision(decision_id: str, body: OpportunityDecisionUpdate, db: Session = Depends(get_db)):
     obj = _get_or_404(Decision, decision_id, db)
     if body.business_case_id:
         bc = db.get(DiscoveryBusinessCase, body.business_case_id)
-        if not bc or (obj.opportunity_id and bc.opportunity_id != obj.opportunity_id):
-            raise HTTPException(status_code=404, detail="Business case not found for this opportunity")
+        if not bc:
+            raise HTTPException(status_code=404, detail="Business case not found")
 
     for key, value in body.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        db_key = "legacy_business_case_id" if key == "business_case_id" else key
+        setattr(obj, db_key, value)
     db.commit()
     db.refresh(obj)
-    return OpportunityDecisionOut.model_validate({
-        **obj.__dict__,
-        "opportunity_id": obj.opportunity_id,
-    })
+    return OpportunityDecisionOut(
+        id=obj.id,
+        product_id=obj.product_id,
+        title=obj.title,
+        context=obj.context,
+        decision=obj.decision,
+        consequences=obj.consequences,
+        status=obj.status,
+        decision_type=obj.decision_type if hasattr(obj, "decision_type") else "product",
+        priority=obj.priority if hasattr(obj, "priority") else "medium",
+        impact_level=obj.impact_level if hasattr(obj, "impact_level") else "medium",
+        urgency=obj.urgency if hasattr(obj, "urgency") else "medium",
+        tags=obj.tags or [],
+        links=[],
+        legacy_business_case_id=obj.legacy_business_case_id,
+        decided_by=obj.decided_by,
+        decision_date=obj.decision_date,
+        rationale=obj.rationale,
+        owner=obj.owner,
+        approver=obj.approver,
+        decision_forum=obj.decision_forum,
+        effective_date=obj.effective_date,
+        review_date=obj.review_date,
+        expiration_date=obj.expiration_date,
+        alternatives_considered=obj.alternatives_considered,
+        assumptions=obj.assumptions,
+        constraints=obj.constraints,
+        evidence_summary=obj.evidence_summary,
+        created_at=obj.created_at,
+        updated_at=obj.updated_at,
+    )
 
 @router.delete("/opportunity-decisions/{decision_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_opportunity_decision(decision_id: str, db: Session = Depends(get_db)):
