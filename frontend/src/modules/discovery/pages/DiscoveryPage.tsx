@@ -1393,9 +1393,9 @@ export default function DiscoveryPage() {
   const [viewingDecisionId, setViewingDecisionId] = useState<string|null>(null);
   const [showDecisionForm, setShowDecisionForm] = useState(false);
   const [decisionNavIndex, setDecisionNavIndex] = useState(0);
-  const [decisionLinkEntityOptions, setDecisionLinkEntityOptions] = useState<Record<string, LinkEntityOption[]>>({});
-  const [decisionLinkRelationshipOptions, setDecisionLinkRelationshipOptions] = useState<Record<string, string[]>>({});
-  const [decisionReviewerOptions, setDecisionReviewerOptions] = useState<{ id:string; name:string; group:string }[]>([]);
+  const [decisionLinkEntityOptions] = useState<Record<string, LinkEntityOption[]>>({});
+  const [decisionLinkRelationshipOptions] = useState<Record<string, string[]>>({});
+  const [decisionReviewerOptions] = useState<{ id:string; name:string; group:string }[]>([]);
   const REVIEW_TYPES = ["governance_review", "compliance_review", "post_implementation_review", "annual_review"];
   const REVIEW_STATUSES = ["pending", "in_review", "completed", "cancelled"];
   const [editingAffectedAreaId, setEditingAffectedAreaId] = useState<string|null>(null);
@@ -2421,26 +2421,6 @@ export default function DiscoveryPage() {
       await reloadDiscoverData();
       if(selectedOpp) await loadStageCounts(selectedOpp.id);
     }catch{ setError(t("discovery.err_save")); }
-  };
-
-  const startEditDecision = (item:OppDecision)=>{
-    setEditingDecisionId(item.id);
-    setDecisionForm({
-      title:item.title||"", context:item.context||"", decision:item.decision||"", consequences:item.consequences||"",
-      status:item.status||"draft", decision_type:item.decision_type||"product", priority:item.priority||"medium",
-      impact_level:item.impact_level||"medium", urgency:item.urgency||"medium",
-      tags:Array.isArray(item.tags)?item.tags.join(", "):"",
-      decided_by:item.decided_by||"", decision_date:item.decision_date?item.decision_date.slice(0,16):"",
-      rationale:item.rationale||"", owner:item.owner||"", approver:item.approver||"",
-      decision_forum:item.decision_forum||"",
-      effective_date:item.effective_date?item.effective_date.slice(0,16):"",
-      review_date:item.review_date?item.review_date.slice(0,16):"",
-      expiration_date:item.expiration_date?item.expiration_date.slice(0,16):"",
-      alternatives_considered:item.alternatives_considered||"", assumptions:item.assumptions||"",
-      constraints:item.constraints||"", evidence_summary:item.evidence_summary||"",
-      links:item.links?.length?item.links.map(l=>({ entity_type:l.entity_type, entity_id:l.entity_id, relationship_type:l.relationship_type, label:l.label||"", is_primary:!!l.is_primary })):[{ entity_type:"opportunity", entity_id:selectedOpp?.id||"", relationship_type:"related_to", label:"", is_primary:true }],
-      reviews:item.reviews?.length?item.reviews.map(review=>({ review_type:review.review_type, reviewer:review.reviewer||"", status:review.status, notes:review.notes||"", due_date:review.due_date?review.due_date.slice(0,16):"", reviewed_at:review.reviewed_at?review.reviewed_at.slice(0,16):"" })):[{ review_type:"governance_review", reviewer:"", status:"pending", notes:"", due_date:"", reviewed_at:"" }],
-    });
   };
 
   const updateDecision = async()=>{
