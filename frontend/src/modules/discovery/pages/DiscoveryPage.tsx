@@ -1395,7 +1395,7 @@ export default function DiscoveryPage() {
   const [decisionNavIndex, setDecisionNavIndex] = useState(0);
   const [decisionLinkEntityOptions] = useState<Record<string, LinkEntityOption[]>>({});
   const [decisionLinkRelationshipOptions] = useState<Record<string, string[]>>({});
-  const [decisionReviewerOptions] = useState<{ id:string; name:string; group:string }[]>([]);
+  const [decisionReviewerOptions, setDecisionReviewerOptions] = useState<{ id:string; name:string; group:string }[]>([]);
   const REVIEW_TYPES = ["governance_review", "compliance_review", "post_implementation_review", "annual_review"];
   const REVIEW_STATUSES = ["pending", "in_review", "completed", "cancelled"];
   const [editingAffectedAreaId, setEditingAffectedAreaId] = useState<string|null>(null);
@@ -1901,6 +1901,11 @@ export default function DiscoveryPage() {
 
   useEffect(()=>{ apiGet<{total:number;items:BizArea[]}>("/business-areas?active_only=true&size=200").then(r=>setBizAreas(r.items??[])).catch(()=>setBizAreas([])); },[]);
   useEffect(()=>{ const pid=productId; if(!pid){setOppStakeholders([]);return;} apiGet<{items:OppStakeholder[]}>(`/stakeholders?product_id=${pid}&size=200`).then(r=>setOppStakeholders(r.items??[])).catch(()=>setOppStakeholders([])); },[productId]);
+  useEffect(()=>{
+    apiGet<{ id:string; name:string; group:string }[]>(`/decisions/reviewer-options${productId ? `?product_id=${productId}` : ""}`)
+      .then(setDecisionReviewerOptions)
+      .catch(()=>setDecisionReviewerOptions([]));
+  },[productId]);
 
   const handleProductChange=(id:string)=>{ localStorage.setItem("pl_product",id); setProductId(id); setSelectedOpp(null); setOppPage(1); };
   const openNewOpp=()=>{ setError(""); setOppForm({ title:"", description:"", origin:"", impacted_area_id:"", responsible_stakeholder_id:"", identified_at:"", status:"identified", priority:3 }); setOppModal("new"); };
@@ -2444,6 +2449,8 @@ export default function DiscoveryPage() {
             ],
       });
       setEditingDecisionId(null);
+      setViewingDecisionId(null);
+      setShowDecisionForm(false);
       setDecisionForm(EMPTY_DECISION);
       await reloadJourneyBusinessData();
     }catch{ setError(t("discovery.err_save")); }
@@ -2526,6 +2533,9 @@ export default function DiscoveryPage() {
               ...normalizedLinks,
             ],
       });
+      setViewingDecisionId(null);
+      setEditingDecisionId(null);
+      setShowDecisionForm(false);
       setDecisionForm(EMPTY_DECISION);
       await reloadJourneyBusinessData();
       await loadStageCounts(selectedOpp.id);
@@ -4600,7 +4610,7 @@ export default function DiscoveryPage() {
             <pre style={{ fontSize:10, color:"#7899b0", lineHeight:1.6, whiteSpace:"pre-wrap", margin:0, fontFamily:"inherit" }}>{t("discovery.decide_info_body")}</pre>
             <div style={{ marginTop:8, textAlign:"right" }}><button className="btn-icon" style={{ fontSize:8, padding:"3px 8px" }} onClick={()=>setShowDecideInfo(false)}>{t("discovery.btn_close")}</button></div>
           </div>)}
-          <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:12 }}>
+          <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:12, position:"sticky", top:0, zIndex:2, background:"rgba(6,16,27,0.96)", paddingBottom:8 }}>
             {visibleDecisionItems.length===0&&!showDecisionForm&&<div style={{ fontSize:11, color:"#556677", padding:"8px 0" }}>{t("discovery.decide_empty")}</div>}
             {visibleDecisionItems.map((d)=>{
               const isActive=!!decisionActiveId&&d.id===decisionActiveId;
@@ -4617,7 +4627,7 @@ export default function DiscoveryPage() {
             })}
           </div>
           {(showDecisionForm||editingDecisionId||(decisions.length===0&&!viewingDecisionId)||(viewingDecisionId&&activeDecisionItem))&&(<>
-            <div style={{ display:"grid", gap:12 }}>
+            <div style={{ display:"grid", gap:12, maxHeight:"calc(100vh - 430px)", overflowY:"auto", paddingRight:8 }}>
               <Fld lbl={t("discovery.decide_field_title")}><input className="mod-input" value={decisionForm.title} onChange={e=>setDecisionForm(p=>({...p,title:e.target.value}))} /></Fld>
 
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
