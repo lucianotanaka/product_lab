@@ -193,6 +193,20 @@ class CharterStatus(str, Enum):
     closed       = "closed"
 
 
+class PromotionGateStatus(str, Enum):
+    not_started = "not_started"
+    in_review = "in_review"
+    ready = "ready"
+    promoted = "promoted"
+    blocked = "blocked"
+
+
+class PromotionDecisionStatus(str, Enum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"
+
+
 # ─── Table 1: opportunities ──────────────────────────────────────────────────
 
 class Opportunity(Base):
@@ -224,6 +238,15 @@ class Opportunity(Base):
 
     created_at                 = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at                 = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    promotion_gate_status      = Column(SAE(PromotionGateStatus), default=PromotionGateStatus.not_started, nullable=False)
+    promotion_decision_status  = Column(SAE(PromotionDecisionStatus), default=PromotionDecisionStatus.pending, nullable=False)
+    promotion_ready_at         = Column(DateTime, nullable=True)
+    promotion_decided_at       = Column(DateTime, nullable=True)
+    promotion_decided_by       = Column(String(200), nullable=True)
+    promotion_notes            = Column(Text)
+    promotion_blockers         = Column(Text)
+    approved_decision_id       = Column(String(36), ForeignKey("decisions.id", ondelete="SET NULL"), nullable=True, index=True)
+    initiative_roadmap_item_id = Column(String(36), ForeignKey("roadmap_items.id", ondelete="SET NULL"), nullable=True, index=True)
 
 
 # ─── Table 1b: discovery_opportunity_areas (N:M) ─────────────────────────────
@@ -556,20 +579,29 @@ class ProjectCharter(Base):
     product_id              = Column(Integer, nullable=False, index=True)
     project_name            = Column(String(300), nullable=False)
     project_purpose         = Column(Text)
+    problem_statement       = Column(Text)
     business_objective      = Column(Text)
     objectives              = Column(Text)
+    expected_outcomes       = Column(Text)
     scope_in                = Column(Text)
     scope_out               = Column(Text)
+    out_of_scope            = Column(Text)
+    impacted_stakeholders   = Column(Text)
     success_criteria        = Column(Text)
+    success_measures        = Column(Text)
     high_level_requirements = Column(Text)
     major_deliverables      = Column(Text)
     high_level_timeline     = Column(Text)
+    execution_approach      = Column(Text)
     budget_summary          = Column(Text)
     risks_summary           = Column(Text)
+    key_dependencies        = Column(Text)
+    key_restrictions        = Column(Text)
     assumptions_constraints = Column(Text)
     sponsor_name            = Column(String(200))
     project_manager_name    = Column(String(200))
     status                  = Column(SAE(CharterStatus), default=CharterStatus.draft, nullable=False)
+    charter_completion_status = Column(String(30), default="draft", nullable=False)
     approved_by             = Column(Integer, nullable=True)
     approved_at             = Column(DateTime, nullable=True)
     created_by              = Column(Integer, nullable=True)

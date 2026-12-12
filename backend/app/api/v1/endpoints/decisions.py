@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.models.decision import Decision, DecisionLink, DecisionReview, DecisionVersion, DecisionStatus
+from app.models.decision import Decision, DecisionLink, DecisionReview, DecisionVersion, DecisionStatus, DecisionOutcome, DecisionType
 from app.schemas.common import Paginated
 from app.schemas.decision import (
     DecisionCreate,
@@ -90,6 +90,28 @@ def _safe_int(value: Optional[str]) -> Optional[int]:
         return int(value)
     except (ValueError, TypeError):
         return None
+
+
+def _normalize_promotion_payload(data: Dict[str, Any]) -> Dict[str, Any]:
+    decision_outcome = data.get("decision_outcome")
+    decision_type = data.get("decision_type")
+    tags = list(data.get("tags") or [])
+
+    if decision_outcome in {
+        DecisionOutcome.business_case_approved,
+        DecisionOutcome.business_case_rejected,
+        DecisionOutcome.initiative_approved,
+        DecisionOutcome.initiative_rejected,
+    }:
+        data["decision_type"] = DecisionType.promotion_gate
+        if decision_outcome not in tags:
+            tags.append(decision_outcome.value if hasattr(decision_outcome, "value") else str(decision_outcome))
+    elif decision_type == DecisionType.promotion_gate and decision_outcome == DecisionOutcome.general:
+        if "promotion_gate" not in tags:
+            tags.append("promotion_gate")
+
+    data["tags"] = tags
+    return data
 
 
 @router.get("/link-options")
@@ -365,7 +387,7 @@ def list_decisions(
 
 @router.post("", response_model=DecisionOut, status_code=status.HTTP_201_CREATED)
 def create_decision(body: DecisionCreate, db: Session = Depends(get_db)):
-    data = body.model_dump(exclude={"links"})
+    data = _normalize_promotion_payload(body.model_dump(exclude={"links"}))
     decision = Decision(**data)
     db.add(decision)
     db.flush()
@@ -393,7 +415,7 @@ def update_decision(id: str, body: DecisionUpdate, db: Session = Depends(get_db)
     if not obj:
         raise HTTPException(404, "Decision not found")
 
-    data = body.model_dump(exclude_unset=True, exclude={"links"})
+    data = _normalize_promotion_payload(body.model_dump(exclude_unset=True, exclude={"links"}))
     for key, value in data.items():
         setattr(obj, key, value)
 

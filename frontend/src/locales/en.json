@@ -1047,6 +1047,7 @@
     "promotion_gate_forwarding_short": "PROMOTING...",
     "promotion_gate_promote": "PROMOTE TO DEFINE",
     "promotion_gate_already_linked": "ALREADY PROMOTED",
+    "promotion_gate_guidance": "For Promotion Gate approvals, keep the decision as approved and link both the Opportunity and the related Business Case.",
     "journey_capture": "CAPTURE",
     "journey_assess": "ASSESS",
     "journey_discover": "DISCOVER",

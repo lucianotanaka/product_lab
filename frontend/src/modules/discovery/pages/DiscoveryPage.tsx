@@ -49,7 +49,7 @@ interface OppDecision {
   alternatives_considered?:string|null; assumptions?:string|null; constraints?:string|null; evidence_summary?:string|null;
   created_at:string; updated_at:string;
 }
-interface ProjectCharter { id:string; business_case_id?:string|null; opportunity_id?:string|null; roadmap_item_id?:string|null; product_id:number; project_name:string; project_purpose?:string; business_objective?:string; objectives?:string; scope_in?:string; scope_out?:string; success_criteria?:string; high_level_requirements?:string; major_deliverables?:string; high_level_timeline?:string; budget_summary?:string; risks_summary?:string; assumptions_constraints?:string; sponsor_name?:string; project_manager_name?:string; status:string; }
+interface ProjectCharter { id:string; business_case_id?:string|null; opportunity_id?:string|null; roadmap_item_id?:string|null; product_id:number; project_name:string; project_purpose?:string; problem_statement?:string; business_objective?:string; objectives?:string; expected_outcomes?:string; scope_in?:string; scope_out?:string; out_of_scope?:string; impacted_stakeholders?:string; success_criteria?:string; success_measures?:string; high_level_requirements?:string; major_deliverables?:string; high_level_timeline?:string; execution_approach?:string; budget_summary?:string; risks_summary?:string; key_dependencies?:string; key_restrictions?:string; assumptions_constraints?:string; sponsor_name?:string; project_manager_name?:string; status:string; charter_completion_status?:string; }
 interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; source_type?:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; received_at?:string; original_context?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_stakeholder_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
 interface BizArea { id:number; area_name:string; area_type:string; }
 interface OppStakeholder { stakeholder_id:number; full_name:string; position_title?:string; }
@@ -76,7 +76,7 @@ interface PhaseSkipOut { id:string; phase:string; skipped_at:string; skipped_by?
 
 const ORIGIN_KEYS = ["intake","customer_feedback","internal_analysis","market_research","stakeholder_request","support_tickets","competitive_analysis","data_analysis","team_suggestion","regulatory_compliance","user_interview","nps_survey","other"] as const;
 const EMPTY_BUSINESS_CASE = { title:"", executive_summary:"", problem_statement:"", current_scenario:"", proposed_solution:"", expected_benefits:"", strategic_alignment:"", financial_impact:"", estimated_cost:"", estimated_effort:"", risks_summary:"", dependencies_summary:"", assumptions:"", constraints:"", go_no_go_recommendation:"", success_metrics:"", baseline:"", target_outcome:"", alternatives_considered:"", recommended_option:"", why_this_option:"", consequence_of_inaction:"", cost_of_delay:"", key_stakeholders:"", critical_dependencies:"", dependency_readiness:"", risk_mitigation_plan:"", contingency_plan:"", implementation_horizon:"", time_to_value:"", decision_rationale:"", evidence_strength:"", confidence_level:"", owner_name:"", sponsor_name:"", status:"draft" };
-const EMPTY_PROJECT_CHARTER = { business_case_id:"", roadmap_item_id:"", project_name:"", project_purpose:"", business_objective:"", objectives:"", scope_in:"", scope_out:"", success_criteria:"", high_level_requirements:"", major_deliverables:"", high_level_timeline:"", budget_summary:"", risks_summary:"", assumptions_constraints:"", sponsor_name:"", project_manager_name:"", status:"draft" };
+const EMPTY_PROJECT_CHARTER = { business_case_id:"", roadmap_item_id:"", project_name:"", project_purpose:"", problem_statement:"", business_objective:"", objectives:"", expected_outcomes:"", scope_in:"", scope_out:"", out_of_scope:"", impacted_stakeholders:"", success_criteria:"", success_measures:"", high_level_requirements:"", major_deliverables:"", high_level_timeline:"", execution_approach:"", budget_summary:"", risks_summary:"", key_dependencies:"", key_restrictions:"", assumptions_constraints:"", sponsor_name:"", project_manager_name:"", status:"draft", charter_completion_status:"draft" };
 const EMPTY_DECISION = {
   title:"", context:"", decision:"", consequences:"", status:"draft",
   decision_type:"product", priority:"medium", impact_level:"medium", urgency:"medium",
@@ -1011,19 +1011,28 @@ function buildProjectCharterPrefill(params:{
 }) {
   const { selectedOpp, businessCase, problemStatement, decisions } = params;
   const approvedDecision = decisions.find(d => d.status === "approved" || d.status === "implemented");
+  const decisionSummary = [approvedDecision?.title, approvedDecision?.decision].filter(hasMeaningfulText).join("\n");
   return {
     project_name: selectedOpp?.title ?? "",
     project_purpose: businessCase?.executive_summary || problemStatement?.observed_problem || "",
+    problem_statement: businessCase?.problem_statement || problemStatement?.observed_problem || "",
     business_objective: businessCase?.go_no_go_recommendation || businessCase?.expected_benefits || approvedDecision?.decision || "",
     objectives: businessCase?.success_metrics || "",
+    expected_outcomes: businessCase?.expected_benefits || businessCase?.target_outcome || "",
     scope_in: businessCase?.proposed_solution || "",
     scope_out: businessCase?.constraints || "",
+    out_of_scope: businessCase?.alternatives_considered || "",
+    impacted_stakeholders: businessCase?.key_stakeholders || problemStatement?.who_is_affected || "",
     success_criteria: businessCase?.target_outcome || businessCase?.success_metrics || "",
+    success_measures: businessCase?.success_metrics || businessCase?.baseline || "",
     high_level_requirements: businessCase?.critical_dependencies || "",
-    major_deliverables: "",
+    major_deliverables: decisionSummary,
     high_level_timeline: businessCase?.implementation_horizon || businessCase?.time_to_value || "",
+    execution_approach: businessCase?.recommended_option || businessCase?.why_this_option || "",
     budget_summary: businessCase?.estimated_cost || "",
     risks_summary: businessCase?.risks_summary || "",
+    key_dependencies: [businessCase?.dependencies_summary, businessCase?.critical_dependencies].filter(hasMeaningfulText).join("\n"),
+    key_restrictions: businessCase?.constraints || "",
     assumptions_constraints: [businessCase?.assumptions, problemStatement?.consequence_of_inaction].filter(Boolean).join("\n"),
     sponsor_name: businessCase?.sponsor_name || selectedOpp?.sponsor_name || "",
     project_manager_name: businessCase?.owner_name || "",
@@ -1719,20 +1728,29 @@ export default function DiscoveryPage() {
         roadmap_item_id: charter.roadmap_item_id ?? "",
         project_name: charter.project_name ?? "",
         project_purpose: charter.project_purpose ?? "",
+        problem_statement: charter.problem_statement ?? "",
         business_objective: charter.business_objective ?? "",
         objectives: charter.objectives ?? "",
+        expected_outcomes: charter.expected_outcomes ?? "",
         scope_in: charter.scope_in ?? "",
         scope_out: charter.scope_out ?? "",
+        out_of_scope: charter.out_of_scope ?? "",
+        impacted_stakeholders: charter.impacted_stakeholders ?? "",
         success_criteria: charter.success_criteria ?? "",
+        success_measures: charter.success_measures ?? "",
         high_level_requirements: charter.high_level_requirements ?? "",
         major_deliverables: charter.major_deliverables ?? "",
         high_level_timeline: charter.high_level_timeline ?? "",
+        execution_approach: charter.execution_approach ?? "",
         budget_summary: charter.budget_summary ?? "",
         risks_summary: charter.risks_summary ?? "",
+        key_dependencies: charter.key_dependencies ?? "",
+        key_restrictions: charter.key_restrictions ?? "",
         assumptions_constraints: charter.assumptions_constraints ?? "",
         sponsor_name: charter.sponsor_name ?? "",
         project_manager_name: charter.project_manager_name ?? "",
         status: charter.status ?? "draft",
+        charter_completion_status: charter.charter_completion_status ?? "draft",
       } : EMPTY_PROJECT_CHARTER);
       setDecisions(ds);
       setDecisionForm(EMPTY_DECISION);
@@ -2487,7 +2505,14 @@ export default function DiscoveryPage() {
   const saveProjectCharter = async()=>{
     if(!selectedOpp || !projectCharterForm.project_name.trim()) return;
     try{
+      const prefill = buildProjectCharterPrefill({
+        selectedOpp,
+        businessCase,
+        problemStatement,
+        decisions,
+      });
       await apiPut(`/discovery/opportunities/${selectedOpp.id}/project-charter`, {
+        ...prefill,
         ...projectCharterForm,
         business_case_id: projectCharterForm.business_case_id || null,
         roadmap_item_id: projectCharterForm.roadmap_item_id || null,
@@ -2518,6 +2543,9 @@ export default function DiscoveryPage() {
     try{
       const normalizedLinks = (decisionForm.links || []).filter(link => link.entity_type && link.entity_id);
       const hasOpportunityLink = normalizedLinks.some(link => link.entity_type === "opportunity" && link.entity_id === selectedOpp.id);
+      const businessCaseLink = businessCase?.id
+        ? [{ entity_type:"business_case", entity_id:businessCase.id, relationship_type:"supports", label:businessCase.title || "", is_primary:!hasOpportunityLink }]
+        : [];
       await apiPost(`/decisions`, {
         ...decisionForm,
         product_id: String(selectedOpp.product_id),
@@ -2526,12 +2554,15 @@ export default function DiscoveryPage() {
         effective_date: decisionForm.effective_date || decisionForm.decision_date || null,
         review_date: decisionForm.review_date || null,
         expiration_date: decisionForm.expiration_date || null,
-        links: hasOpportunityLink
-          ? normalizedLinks
-          : [
-              { entity_type:"opportunity", entity_id:selectedOpp.id, relationship_type:"origin", label:selectedOpp.title||"", is_primary:true },
-              ...normalizedLinks,
-            ],
+        links: [
+          ...(hasOpportunityLink
+            ? normalizedLinks
+            : [
+                { entity_type:"opportunity", entity_id:selectedOpp.id, relationship_type:"origin", label:selectedOpp.title||"", is_primary:true },
+                ...normalizedLinks,
+              ]),
+          ...businessCaseLink.filter(link => !normalizedLinks.some(existing => existing.entity_type === link.entity_type && existing.entity_id === link.entity_id)),
+        ],
       });
       setViewingDecisionId(null);
       setEditingDecisionId(null);
@@ -2747,7 +2778,11 @@ export default function DiscoveryPage() {
     decide: isStageReady("decide"),
   };
   const promotionGateIsBlocked = !promotionGateStageReadiness.discover || !promotionGateStageReadiness.evaluate || !promotionGateStageReadiness.decide;
-  const charterHasRequiredFields = !!projectCharterForm.project_name.trim() && !!projectCharterForm.business_objective.trim();
+  const charterHasRequiredFields =
+    !!projectCharterForm.project_name.trim()
+    && !!projectCharterForm.business_objective.trim()
+    && !!projectCharterForm.scope_in.trim()
+    && !!projectCharterForm.success_criteria.trim();
   const canPromote = !promotionGateIsBlocked && !!projectCharter && charterHasRequiredFields;
 
   const exportBusinessCasePdf = useCallback(async ()=>{
@@ -4891,16 +4926,24 @@ export default function DiscoveryPage() {
           <TextAreaField label={t("project_charter_field_project_name", { defaultValue:"Project name" })} value={projectCharterForm.project_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_name:v }))} minHeight={44} />
           <Fld lbl={t("field_status", { defaultValue:"Status" })}><select className="mod-select" value={projectCharterForm.status} onChange={e=>setProjectCharterForm(p=>({ ...p, status:e.target.value }))}><option value="draft">{t("status_draft", { defaultValue:"Draft" })}</option><option value="under_review">{t("status_under_review", { defaultValue:"Under review" })}</option><option value="approved">{t("status_approved", { defaultValue:"Approved" })}</option><option value="archived">{t("status_archived", { defaultValue:"Archived" })}</option></select></Fld>
           <TextAreaField label={t("project_charter_field_project_purpose", { defaultValue:"Project purpose" })} value={projectCharterForm.project_purpose} onChange={v=>setProjectCharterForm(p=>({ ...p, project_purpose:v }))} />
+          <TextAreaField label={t("project_charter_field_problem_statement", { defaultValue:"Problem statement" })} value={projectCharterForm.problem_statement} onChange={v=>setProjectCharterForm(p=>({ ...p, problem_statement:v }))} />
           <TextAreaField label={t("project_charter_field_business_objective", { defaultValue:"Business objective" })} value={projectCharterForm.business_objective} onChange={v=>setProjectCharterForm(p=>({ ...p, business_objective:v }))} />
           <TextAreaField label={t("project_charter_field_objectives", { defaultValue:"Objectives" })} value={projectCharterForm.objectives} onChange={v=>setProjectCharterForm(p=>({ ...p, objectives:v }))} />
+          <TextAreaField label={t("project_charter_field_expected_outcomes", { defaultValue:"Expected outcomes" })} value={projectCharterForm.expected_outcomes} onChange={v=>setProjectCharterForm(p=>({ ...p, expected_outcomes:v }))} />
           <TextAreaField label={t("project_charter_field_scope_in", { defaultValue:"Scope in" })} value={projectCharterForm.scope_in} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_in:v }))} />
           <TextAreaField label={t("project_charter_field_scope_out", { defaultValue:"Scope out" })} value={projectCharterForm.scope_out} onChange={v=>setProjectCharterForm(p=>({ ...p, scope_out:v }))} />
+          <TextAreaField label={t("project_charter_field_out_of_scope", { defaultValue:"Out of scope" })} value={projectCharterForm.out_of_scope} onChange={v=>setProjectCharterForm(p=>({ ...p, out_of_scope:v }))} />
+          <TextAreaField label={t("project_charter_field_impacted_stakeholders", { defaultValue:"Impacted stakeholders" })} value={projectCharterForm.impacted_stakeholders} onChange={v=>setProjectCharterForm(p=>({ ...p, impacted_stakeholders:v }))} />
           <TextAreaField label={t("project_charter_field_success_criteria", { defaultValue:"Success criteria" })} value={projectCharterForm.success_criteria} onChange={v=>setProjectCharterForm(p=>({ ...p, success_criteria:v }))} />
+          <TextAreaField label={t("project_charter_field_success_measures", { defaultValue:"Success measures" })} value={projectCharterForm.success_measures} onChange={v=>setProjectCharterForm(p=>({ ...p, success_measures:v }))} />
           <TextAreaField label={t("project_charter_field_high_level_requirements", { defaultValue:"High level requirements" })} value={projectCharterForm.high_level_requirements} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_requirements:v }))} />
           <TextAreaField label={t("project_charter_field_major_deliverables", { defaultValue:"Major deliverables" })} value={projectCharterForm.major_deliverables} onChange={v=>setProjectCharterForm(p=>({ ...p, major_deliverables:v }))} />
           <TextAreaField label={t("project_charter_field_high_level_timeline", { defaultValue:"High level timeline" })} value={projectCharterForm.high_level_timeline} onChange={v=>setProjectCharterForm(p=>({ ...p, high_level_timeline:v }))} />
+          <TextAreaField label={t("project_charter_field_execution_approach", { defaultValue:"Execution approach" })} value={projectCharterForm.execution_approach} onChange={v=>setProjectCharterForm(p=>({ ...p, execution_approach:v }))} />
           <TextAreaField label={t("project_charter_field_budget_summary", { defaultValue:"Budget summary" })} value={projectCharterForm.budget_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, budget_summary:v }))} />
           <TextAreaField label={t("project_charter_field_risks_summary", { defaultValue:"Risks summary" })} value={projectCharterForm.risks_summary} onChange={v=>setProjectCharterForm(p=>({ ...p, risks_summary:v }))} />
+          <TextAreaField label={t("project_charter_field_key_dependencies", { defaultValue:"Key dependencies" })} value={projectCharterForm.key_dependencies} onChange={v=>setProjectCharterForm(p=>({ ...p, key_dependencies:v }))} />
+          <TextAreaField label={t("project_charter_field_key_restrictions", { defaultValue:"Key restrictions" })} value={projectCharterForm.key_restrictions} onChange={v=>setProjectCharterForm(p=>({ ...p, key_restrictions:v }))} />
           <TextAreaField label={t("project_charter_field_assumptions_constraints", { defaultValue:"Assumptions & constraints" })} value={projectCharterForm.assumptions_constraints} onChange={v=>setProjectCharterForm(p=>({ ...p, assumptions_constraints:v }))} />
           <TextAreaField label={t("project_charter_field_sponsor_name", { defaultValue:"Sponsor name" })} value={projectCharterForm.sponsor_name} onChange={v=>setProjectCharterForm(p=>({ ...p, sponsor_name:v }))} minHeight={44} />
           <TextAreaField label={t("project_charter_field_project_manager_name", { defaultValue:"Project manager name" })} value={projectCharterForm.project_manager_name} onChange={v=>setProjectCharterForm(p=>({ ...p, project_manager_name:v }))} minHeight={44} />
@@ -4923,7 +4966,7 @@ export default function DiscoveryPage() {
           )}
           <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"10px 12px",background:"rgba(0,212,255,0.03)",border:"1px solid rgba(0,212,255,0.12)",borderRadius:3 }}>
             <div style={{ fontSize:11,color:canPromote?"#c8dce8":"#7899b0",lineHeight:1.5 }}>
-              {!canPromote&&!promotionGateIsBlocked?(!projectCharter?"⚠ Salve o Project Charter antes de formalizar.":"⚠ Preencha Nome e Objetivo de Negócio no Project Charter."):"Ao formalizar, a oportunidade será promovida a iniciativa e estará pronta para a fase de Definição."}
+              {!canPromote&&!promotionGateIsBlocked?(!projectCharter?"⚠ Salve o Lean Project Charter antes de formalizar.":"⚠ Preencha Nome, Objetivo de Negócio, Escopo In e Critério de Sucesso no Lean Project Charter."):"Ao formalizar, a oportunidade será promovida a iniciativa e estará pronta para a fase de Definição."}
             </div>
             <button className="btn-save" onClick={forwardToRoadmap} disabled={!canPromote}
               style={canPromote?{ background:"rgba(0,255,136,0.12)",border:"1px solid rgba(0,255,136,0.5)",color:"#00ff88",whiteSpace:"nowrap" }:{ whiteSpace:"nowrap" }}>

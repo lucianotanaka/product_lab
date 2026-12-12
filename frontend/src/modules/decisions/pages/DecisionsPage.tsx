@@ -41,15 +41,16 @@ interface DecisionReview {
 }
 
 interface Decision {
-  id: string;
-  product_id: string;
-  title: string;
-  context?: string;
-  decision?: string;
-  consequences?: string;
-  status: string;
-  decision_type: string;
-  priority: string;
+    id: string;
+    product_id: string;
+    title: string;
+    context?: string;
+    decision?: string;
+    consequences?: string;
+    status: string;
+    decision_type: string;
+    decision_outcome?: string;
+    priority: string;
   impact_level: string;
   urgency: string;
   tags: string[];
@@ -102,6 +103,7 @@ const EMPTY = {
   consequences: "",
   status: "draft",
   decision_type: "product",
+  decision_outcome: "general",
   priority: "medium",
   impact_level: "medium",
   urgency: "medium",
@@ -204,6 +206,12 @@ export default function DecisionsPage() {
     return translated === key ? value.toUpperCase() : translated;
   };
 
+  const decisionOutcomeLabel = (value: string) => {
+    const key = `decisions.decision_outcome_${value}`;
+    const translated = t(key);
+    return translated === key ? value.replace(/_/g, " ").toUpperCase() : translated;
+  };
+
   const load = async (p = page, pid = productId) => {
     setLoading(true);
     setError("");
@@ -249,13 +257,17 @@ export default function DecisionsPage() {
   );
 
   const statusRequiresApprovalFields = ["approved", "implemented"].includes(form.status);
+  const isPromotionGateOutcome = ["business_case_approved", "business_case_rejected", "initiative_approved", "initiative_rejected"].includes(form.decision_outcome || "general");
   const hasDecisionDate = !!form.decision_date?.trim();
   const hasEffectiveDateOrFallback = !!(form.effective_date?.trim() || form.decision_date?.trim());
   const hasApprover = !!form.approver?.trim();
+  const hasBusinessCaseLink = form.links.some((link) => link.entity_type === "business_case" && !!link.entity_id.trim());
+  const hasOpportunityLink = form.links.some((link) => link.entity_type === "opportunity" && !!link.entity_id.trim());
   const isSaveDisabled =
     saving ||
     !form.title.trim() ||
-    (statusRequiresApprovalFields && (!hasDecisionDate || !hasEffectiveDateOrFallback || !hasApprover));
+    (statusRequiresApprovalFields && (!hasDecisionDate || !hasEffectiveDateOrFallback || !hasApprover)) ||
+    (isPromotionGateOutcome && (!hasOpportunityLink || !hasBusinessCaseLink));
 
   const handleProductChange = (id: string) => {
     localStorage.setItem("pl_product", id);
@@ -276,6 +288,7 @@ export default function DecisionsPage() {
       consequences: item.consequences ?? "",
       status: item.status,
       decision_type: item.decision_type,
+      decision_outcome: item.decision_outcome ?? "general",
       priority: item.priority,
       impact_level: item.impact_level,
       urgency: item.urgency,
@@ -604,7 +617,7 @@ export default function DecisionsPage() {
                 <div className="mod-field">
                   <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_decision_type")}<InfoHint text={t("decisions.help_field_decision_type")} /></label>
                   <select className="mod-select" value={form.decision_type} onChange={(e) => setForm((prev) => ({ ...prev, decision_type: e.target.value }))}>
-                    {["strategic", "tactical", "operational", "architecture", "product", "process", "financial", "compliance", "technology"].map((type) => (
+                    {["strategic", "tactical", "operational", "architecture", "product", "process", "financial", "compliance", "technology", "promotion_gate"].map((type) => (
                       <option key={type} value={type}>
                         {decisionTypeLabel(type)}
                       </option>
@@ -612,6 +625,32 @@ export default function DecisionsPage() {
                   </select>
                 </div>
               </div>
+
+              <div className="mod-field">
+                <label className="mod-field__label" style={{ display:"flex", alignItems:"center" }}>{t("decisions.field_decision_outcome", { defaultValue:"Decision outcome" })}<InfoHint text={t("decisions.help_field_decision_outcome", { defaultValue:"Use promotion outcomes to formalize Business Case or Initiative approvals." })} /></label>
+                <select
+                  className="mod-select"
+                  value={form.decision_outcome}
+                  onChange={(e) => setForm((prev) => ({
+                    ...prev,
+                    decision_outcome: e.target.value,
+                    decision_type: e.target.value === "general" ? prev.decision_type : "promotion_gate",
+                    status: e.target.value === "general" ? prev.status : "approved",
+                  }))}
+                >
+                  {["general", "business_case_approved", "business_case_rejected", "initiative_approved", "initiative_rejected"].map((outcome) => (
+                    <option key={outcome} value={outcome}>
+                      {decisionOutcomeLabel(outcome)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {isPromotionGateOutcome && (
+                <div style={{ marginBottom:12, padding:"10px 12px", border:"1px solid rgba(0,212,255,0.2)", background:"rgba(0,212,255,0.05)", color:"#9ccfe8", fontSize:11, lineHeight:1.5 }}>
+                  {t("decisions.promotion_gate_guidance", { defaultValue:"For Promotion Gate approvals, keep the decision approved and link both the Opportunity and the related Business Case." })}
+                </div>
+              )}
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
                 <div className="mod-field">

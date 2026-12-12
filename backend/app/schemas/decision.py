@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
-from app.models.decision import DecisionLinkType, DecisionPriority, DecisionStatus, DecisionType
+from app.models.decision import DecisionLinkType, DecisionOutcome, DecisionPriority, DecisionStatus, DecisionType
 
 
 class DecisionLinkBase(BaseModel):
@@ -93,6 +93,7 @@ class DecisionCreate(BaseModel):
     consequences: Optional[str] = None
     status: DecisionStatus = DecisionStatus.draft
     decision_type: DecisionType = DecisionType.product
+    decision_outcome: DecisionOutcome = DecisionOutcome.general
     priority: DecisionPriority = DecisionPriority.medium
     impact_level: DecisionPriority = DecisionPriority.medium
     urgency: DecisionPriority = DecisionPriority.medium
@@ -120,6 +121,7 @@ class DecisionUpdate(BaseModel):
     consequences: Optional[str] = None
     status: Optional[DecisionStatus] = None
     decision_type: Optional[DecisionType] = None
+    decision_outcome: Optional[DecisionOutcome] = None
     priority: Optional[DecisionPriority] = None
     impact_level: Optional[DecisionPriority] = None
     urgency: Optional[DecisionPriority] = None
@@ -149,6 +151,7 @@ class DecisionOut(BaseModel):
     consequences: Optional[str] = None
     status: DecisionStatus
     decision_type: DecisionType
+    decision_outcome: DecisionOutcome
     priority: DecisionPriority
     impact_level: DecisionPriority
     urgency: DecisionPriority

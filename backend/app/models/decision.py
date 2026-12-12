@@ -31,6 +31,15 @@ class DecisionType(str, Enum):
     financial = "financial"
     compliance = "compliance"
     technology = "technology"
+    promotion_gate = "promotion_gate"
+
+
+class DecisionOutcome(str, Enum):
+    general = "general"
+    business_case_approved = "business_case_approved"
+    business_case_rejected = "business_case_rejected"
+    initiative_approved = "initiative_approved"
+    initiative_rejected = "initiative_rejected"
 
 
 class DecisionPriority(str, Enum):
@@ -127,6 +136,16 @@ class Decision(Base):
     approver = Column(String(200), nullable=True)
     decision_forum = Column(String(200), nullable=True)
     decided_by = Column(String(200), nullable=True)
+    decision_outcome = Column(
+        SAE(
+            DecisionOutcome,
+            name="decision_outcome",
+            values_callable=lambda enum_cls: [item.value for item in enum_cls],
+        ),
+        default=DecisionOutcome.general,
+        nullable=False,
+        index=True,
+    )
 
     decision_date = Column(DateTime, nullable=True)
     effective_date = Column(DateTime, nullable=True)
