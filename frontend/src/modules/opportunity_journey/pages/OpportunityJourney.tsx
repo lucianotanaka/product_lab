@@ -52,7 +52,7 @@ interface OppDecision {
   created_at:string; updated_at:string;
 }
 interface ProjectCharter { id:string; business_case_id?:string|null; opportunity_id?:string|null; roadmap_item_id?:string|null; product_id:number; project_name:string; project_purpose?:string; problem_statement?:string; business_objective?:string; objectives?:string; expected_outcomes?:string; scope_in?:string; scope_out?:string; out_of_scope?:string; impacted_stakeholders?:string; success_criteria?:string; success_measures?:string; high_level_requirements?:string; major_deliverables?:string; high_level_timeline?:string; execution_approach?:string; budget_summary?:string; risks_summary?:string; key_dependencies?:string; key_restrictions?:string; assumptions_constraints?:string; sponsor_name?:string; project_manager_name?:string; status:string; charter_completion_status?:string; }
-interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; source_type?:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; received_at?:string; original_context?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_stakeholder_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
+interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; source_type?:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; received_at?:string; original_context?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_po_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
 interface BizArea { id:number; area_name:string; area_type:string; }
 interface OppStakeholder {
   stakeholder_id:number;
@@ -616,14 +616,15 @@ function OppDetailModal({ opp, initialMode, onClose, onSaved, bizAreas, oppStake
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<"view"|"edit">(initialMode);
-  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:opp.origin??"", impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority });
+  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:opp.origin??"", impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_po_id:opp.responsible_po_id?String(opp.responsible_po_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
+  const poOptions = oppStakeholders;
 
   const save = async () => {
     if (!form.title.trim()) return;
     setSaving(true); setErr("");
-    const body = { ...form, identified_at:form.identified_at||null, description:form.description||null, origin:form.origin||null, impacted_area_id:form.impacted_area_id?Number(form.impacted_area_id):null, responsible_stakeholder_id:form.responsible_stakeholder_id?Number(form.responsible_stakeholder_id):null };
+    const body = { ...form, identified_at:form.identified_at||null, description:form.description||null, origin:form.origin||null, impacted_area_id:form.impacted_area_id?Number(form.impacted_area_id):null, responsible_po_id:form.responsible_po_id?Number(form.responsible_po_id):null };
     try {
       const updated = await apiPatch<Opp>(`/opportunities/opportunities/${opp.id}`, body);
       onSaved(updated); onClose();
@@ -675,7 +676,7 @@ function OppDetailModal({ opp, initialMode, onClose, onSaved, bizAreas, oppStake
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
                 <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={form.origin} onChange={e=>setForm(p=>({...p,origin:e.target.value}))}><option value="">—</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{t(`discovery.origin_${k}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={form.impacted_area_id} onChange={e=>setForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
-                <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={form.responsible_stakeholder_id} onChange={e=>setForm(p=>({...p,responsible_stakeholder_id:e.target.value}))}><option value="">—</option>{oppStakeholders.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
+                <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={form.responsible_po_id} onChange={e=>setForm(p=>({...p,responsible_po_id:e.target.value}))}><option value="">—</option>{poOptions.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={form.identified_at} onChange={e=>setForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
                 <Fld lbl={t("discovery.field_status")}><select className="mod-select" value={form.status} onChange={e=>setForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_priority")}><div className="influence-grid">{[1,2,3,4,5].map(n=><button key={n} type="button" className={`influence-btn ${form.priority===n?"influence-btn--active":""}`} onClick={()=>setForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>
@@ -695,14 +696,14 @@ function OppDetailModal({ opp, initialMode, onClose, onSaved, bizAreas, oppStake
   );
 }
 
-function OppInlineForm({ opp, bizAreas, oppStakeholders, onSaved, saveRef }:{ opp:Opp; bizAreas:BizArea[]; oppStakeholders:OppStakeholder[]; onSaved:(o:Opp)=>void; saveRef?:React.MutableRefObject<(()=>Promise<void>)|null> }) {
+function OppInlineForm({ opp, bizAreas, poOptions, onSaved, saveRef }:{ opp:Opp; bizAreas:BizArea[]; poOptions:{ stakeholder_id:number; full_name:string; position_title?:string }[]; onSaved:(o:Opp)=>void; saveRef?:React.MutableRefObject<(()=>Promise<void>)|null> }) {
   const { t } = useTranslation();
   const intakeOrigin = hasIntakeOrigin(opp);
   const normalizedOrigin = intakeOrigin ? "intake" : (opp.origin ?? "");
-  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:normalizedOrigin, impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority });
-  useEffect(()=>{ setForm({ title:opp.title, description:opp.description??"", origin:hasIntakeOrigin(opp) ? "intake" : (opp.origin ?? ""), impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority }); },[opp.id, opp.origin, opp.impacted_area_id, opp.responsible_stakeholder_id, opp.identified_at, opp.status, opp.priority]);
+  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:normalizedOrigin, impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_po_id:opp.responsible_po_id?String(opp.responsible_po_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority });
+  useEffect(()=>{ setForm({ title:opp.title, description:opp.description??"", origin:hasIntakeOrigin(opp) ? "intake" : (opp.origin ?? ""), impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_po_id:opp.responsible_po_id?String(opp.responsible_po_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority }); },[opp.id, opp.origin, opp.impacted_area_id, opp.responsible_po_id, opp.identified_at, opp.status, opp.priority]);
   const save = useCallback(async()=>{
-    const body = { ...form, origin:intakeOrigin ? "intake" : (form.origin||null), identified_at:form.identified_at||null, description:form.description||null, impacted_area_id:form.impacted_area_id?Number(form.impacted_area_id):null, responsible_stakeholder_id:form.responsible_stakeholder_id?Number(form.responsible_stakeholder_id):null };
+    const body = { ...form, origin:intakeOrigin ? "intake" : (form.origin||null), identified_at:form.identified_at||null, description:form.description||null, impacted_area_id:form.impacted_area_id?Number(form.impacted_area_id):null, responsible_po_id:form.responsible_po_id?Number(form.responsible_po_id):null };
     const updated = await apiPatch<Opp>(`/opportunities/opportunities/${opp.id}`, body);
     onSaved(updated);
   },[form, intakeOrigin, opp.id, onSaved]);
@@ -713,9 +714,8 @@ function OppInlineForm({ opp, bizAreas, oppStakeholders, onSaved, saveRef }:{ op
       <Fld lbl={t("discovery.field_title")}><input className="mod-input" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} /></Fld>
       <Fld lbl={t("discovery.field_description")}><textarea className="mod-textarea" style={{ minHeight:64 }} value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))} /></Fld>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-        <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={form.origin} disabled={intakeOrigin} onChange={e=>setForm(p=>({...p,origin:e.target.value}))}><option value="">—</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{k==="intake" ? "Intake" : t(`discovery.origin_${k}`, { defaultValue:k })}</option>)}</select></Fld>
         <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={form.impacted_area_id} onChange={e=>setForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
-        <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={form.responsible_stakeholder_id} onChange={e=>setForm(p=>({...p,responsible_stakeholder_id:e.target.value}))}><option value="">—</option>{oppStakeholders.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
+        <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={form.responsible_po_id} onChange={e=>setForm(p=>({...p,responsible_po_id:e.target.value}))}><option value="">—</option>{poOptions.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
         <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={form.identified_at} onChange={e=>setForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
         <Fld lbl={t("discovery.field_status")}><select className="mod-select" value={form.status} onChange={e=>setForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
         <Fld lbl={t("discovery.field_priority")}><div style={{ display:"flex", gap:4 }}>{[1,2,3,4,5].map(n=><button key={n} type="button" style={{ padding:"2px 8px", cursor:"pointer", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, background:form.priority===n?"#1a4a6b":"transparent", border:"1px solid "+(form.priority===n?"#2d7aad":"rgba(0,212,255,0.2)"), color:form.priority===n?"#e0f0ff":"#7899b0", borderRadius:2 }} onClick={()=>setForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>
@@ -726,9 +726,9 @@ function OppInlineForm({ opp, bizAreas, oppStakeholders, onSaved, saveRef }:{ op
 
 interface AreaLeaderStakeholder { stakeholder_id: number; full_name: string; position_title?: string; areas: { area_name: string; leadership_level?: string }[]; }
 
-function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; sources:OppSource[]; onReload:()=>Promise<void>|void; saveRef?:React.MutableRefObject<(()=>Promise<void>)|null> }) {
+function TabSources({ oppId, sources, onReload, saveRef, oppStakeholders }:{ oppId:string; sources:OppSource[]; onReload:()=>Promise<void>|void; saveRef?:React.MutableRefObject<(()=>Promise<void>)|null>; oppStakeholders:OppStakeholder[] }) {
   const { t } = useTranslation();
-  const SOURCE_TYPES = ["stakeholder_request","customer_feedback","data_analysis","market_research","consultant_discovery","external_demand_system","workshop","regulatory_requirement","internal_analysis","other"];
+  const SOURCE_TYPES = ["intake","stakeholder_request","customer_feedback","data_analysis","market_research","consultant_discovery","external_demand_system","workshop","regulatory_requirement","internal_analysis","support_tickets","competitive_analysis","team_suggestion","regulatory_compliance","user_interview","nps_survey","other"];
   const primary = sources.find(s=>s.is_primary) ?? sources[0] ?? null;
   const intakeLocked = primary?.source_type === "external_demand_system" && primary?.source_system === "azure_devops" && !!primary?.external_reference;
   const EMPTY = { source_type:"other", source_system:"", external_reference:"", external_url:"", requester_reference:"", requester_name:"", sponsor_reference:"", sponsor_name:"", received_at:"", original_context:"", is_primary:true };
@@ -756,6 +756,15 @@ function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; source
 
   useEffect(()=>{ if(saveRef) saveRef.current = save; },[save, saveRef]);
 
+  const handleRequesterSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const selectedId = e.target.value;
+    if (!selectedId) { setForm(p=>({...p, requester_name:"", requester_reference:""})); return; }
+    const stakeholder = oppStakeholders.find(s=>String(s.stakeholder_id)===selectedId);
+    if (stakeholder) {
+      setForm(p=>({...p, requester_name:stakeholder.full_name, requester_reference:String(stakeholder.stakeholder_id)}));
+    }
+  };
+
   const handleSponsorSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const selectedId = e.target.value;
     if (!selectedId) { setForm(p=>({...p, sponsor_name:"", sponsor_reference:""})); return; }
@@ -765,6 +774,7 @@ function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; source
     }
   };
 
+  const selectedRequesterId = oppStakeholders.find(s=>s.full_name===form.requester_name)?.stakeholder_id ?? (form.requester_reference && !isNaN(Number(form.requester_reference)) ? Number(form.requester_reference) : "");
   const selectedSponsorId = areaLeaders.find(l=>l.full_name===form.sponsor_name)?.stakeholder_id ?? (form.sponsor_reference && !isNaN(Number(form.sponsor_reference)) ? Number(form.sponsor_reference) : "");
 
   return (
@@ -773,37 +783,64 @@ function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; source
         <span className="mod-header__eyebrow" style={{ fontSize:10 }}>{t("discovery.sources_title")}</span>
         {primary && <span style={{ fontSize:8, letterSpacing:1, padding:"1px 5px", border:"1px solid rgba(0,212,255,0.3)", color:"#7899b0" }}>{t("discovery.editing_primary_source")}</span>}
       </div>
-      <Fld lbl={t("discovery.source_field_type")}><select className="mod-select" value={form.source_type} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_type:e.target.value}))}>{SOURCE_TYPES.map(v=><option key={v} value={v}>{t(`discovery.source_type_${v}`,{defaultValue:v.replace(/_/g," ").toUpperCase()})}</option>)}</select></Fld>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-        <Fld lbl={t("discovery.source_field_system")}><input className="mod-input" value={form.source_system} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_system:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_external_reference")}><input className="mod-input" value={form.external_reference} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_reference:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_requester_name")}><input className="mod-input" value={form.requester_name} onChange={e=>setForm(p=>({...p,requester_name:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_received_at")}><input className="mod-input" type="datetime-local" value={form.received_at} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,received_at:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.source_field_sponsor_name")} help={areaLeaders.length === 0 ? t("discovery.sponsor_no_leaders_hint","Nenhum líder de área cadastrado") : undefined}>
-          <select
-            className="mod-select"
-            value={String(selectedSponsorId)}
-            onChange={handleSponsorSelect}
-          >
-            <option value="">— {t("discovery.source_field_sponsor_name")} —</option>
-            {areaLeaders.map(leader=>{
-              const areaNames = leader.areas?.slice(0,2).map(a=>a.area_name).join(", ") ?? "";
-              return (
-                <option key={leader.stakeholder_id} value={String(leader.stakeholder_id)}>
-                  {leader.full_name}{areaNames ? ` · ${areaNames}` : ""}{leader.position_title ? ` (${leader.position_title})` : ""}
+      <div style={{ display:"grid", gap:16 }}>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+          <Fld lbl={t("discovery.source_field_type")}><select className="mod-select" value={form.source_type} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_type:e.target.value}))}>{SOURCE_TYPES.map(v=><option key={v} value={v}>{t(`discovery.source_type_${v}`,{defaultValue:v.replace(/_/g," ").toUpperCase()})}</option>)}</select></Fld>
+          <Fld lbl={t("discovery.source_field_received_at")}><input className="mod-input" type="datetime-local" value={form.received_at} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,received_at:e.target.value}))} /></Fld>
+        </div>
+
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+          <Fld lbl={t("discovery.source_field_requester_name")}>
+            <select
+              className="mod-select"
+              value={String(selectedRequesterId)}
+              onChange={handleRequesterSelect}
+            >
+              <option value="">— {t("discovery.source_field_requester_name")} —</option>
+              {oppStakeholders.map(stakeholder=>(
+                <option key={stakeholder.stakeholder_id} value={String(stakeholder.stakeholder_id)}>
+                  {stakeholder.full_name}{stakeholder.position_title ? ` (${stakeholder.position_title})` : ""}
                 </option>
-              );
-            })}
-          </select>
-        </Fld>
-        {form.sponsor_name && !areaLeaders.find(l=>l.full_name===form.sponsor_name) && (
-          <Fld lbl={t("discovery.source_field_sponsor_name") + " (legado)"}>
-            <input className="mod-input" value={form.sponsor_name} readOnly disabled style={{ color:"#7899b0", fontStyle:"italic" }} />
+              ))}
+            </select>
           </Fld>
+          <Fld lbl={t("discovery.source_field_sponsor_name")} help={areaLeaders.length === 0 ? t("discovery.sponsor_no_leaders_hint","Nenhum líder de área cadastrado") : undefined}>
+            <select
+              className="mod-select"
+              value={String(selectedSponsorId)}
+              onChange={handleSponsorSelect}
+            >
+              <option value="">— {t("discovery.source_field_sponsor_name")} —</option>
+              {areaLeaders.map(leader=>{
+                const areaNames = leader.areas?.slice(0,2).map(a=>a.area_name).join(", ") ?? "";
+                return (
+                  <option key={leader.stakeholder_id} value={String(leader.stakeholder_id)}>
+                    {leader.full_name}{areaNames ? ` · ${areaNames}` : ""}{leader.position_title ? ` (${leader.position_title})` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </Fld>
+        </div>
+
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"0 16px" }}>
+          <Fld lbl={t("discovery.source_field_external_url")}><input className="mod-input" value={form.external_url} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_url:e.target.value}))} /></Fld>
+          <Fld lbl={t("discovery.source_field_external_reference")}><input className="mod-input" value={form.external_reference} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_reference:e.target.value}))} /></Fld>
+          <Fld lbl={t("discovery.source_field_system")}><input className="mod-input" value={form.source_system} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_system:e.target.value}))} /></Fld>
+        </div>
+
+        <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:"0 16px" }}>
+          <Fld lbl={t("discovery.source_field_context")}><textarea className="mod-textarea" value={form.original_context} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,original_context:e.target.value}))} /></Fld>
+        </div>
+
+        {form.sponsor_name && !areaLeaders.find(l=>l.full_name===form.sponsor_name) && (
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+            <Fld lbl={t("discovery.source_field_sponsor_name") + " (legado)"}>
+              <input className="mod-input" value={form.sponsor_name} readOnly disabled style={{ color:"#7899b0", fontStyle:"italic" }} />
+            </Fld>
+          </div>
         )}
       </div>
-      <Fld lbl={t("discovery.source_field_external_url")}><input className="mod-input" value={form.external_url} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_url:e.target.value}))} /></Fld>
-      <Fld lbl={t("discovery.source_field_context")}><textarea className="mod-textarea" value={form.original_context} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,original_context:e.target.value}))} /></Fld>
     </div>
   );
 }
@@ -899,10 +936,15 @@ export default function OpportunityJourney() {
   const sourceSaveRef = useRef<(() => Promise<void>) | null>(null);
   const detailSaveRef = useRef<(() => Promise<void>) | null>(null);
   const oppPageSize = 8;
-  const [oppForm, setOppForm]=useState({ title:"", description:"", origin:"", impacted_area_id:"", responsible_stakeholder_id:"", identified_at:"", status:"identified", priority:3 });
+  const [oppForm, setOppForm]=useState({ title:"", description:"", origin:"", impacted_area_id:"", responsible_po_id:"", identified_at:"", status:"identified", priority:3 });
   const [mainTab, setMainTab]=useState<"opportunity"|"journey">(()=>{
     const savedTab = localStorage.getItem(journeyDetailTabStorageKey);
     return savedTab === "journey" ? "journey" : "opportunity";
+  });
+  const opportunitySubtabStorageKey = routeOppId ? `pl_opportunity_journey_opportunity_subtab:${routeOppId}` : "pl_opportunity_journey_opportunity_subtab";
+  const [opportunitySubtab, setOpportunitySubtab] = useState<"details"|"source">(()=>{
+    const savedSubtab = localStorage.getItem(opportunitySubtabStorageKey);
+    return savedSubtab === "source" ? "source" : "details";
   });
   const [activeDiscoverSection, setActiveDiscoverSection] = useState<DiscoverSection>(()=>{
     const savedSection = localStorage.getItem(journeyDiscoverSectionStorageKey);
@@ -946,6 +988,11 @@ export default function OpportunityJourney() {
   },[journeyStageStorageKey]);
 
   useEffect(()=>{
+    const savedSubtab = localStorage.getItem(opportunitySubtabStorageKey);
+    setOpportunitySubtab(savedSubtab === "source" ? "source" : "details");
+  },[opportunitySubtabStorageKey]);
+
+  useEffect(()=>{
     const savedSection = localStorage.getItem(journeyDiscoverSectionStorageKey);
     setActiveDiscoverSection(savedSection === "learn" || savedSection === "explore" || savedSection === "experiment" || savedSection === "validate" ? savedSection : "understand");
   },[journeyDiscoverSectionStorageKey]);
@@ -957,6 +1004,10 @@ export default function OpportunityJourney() {
   useEffect(()=>{
     localStorage.setItem(journeyStageStorageKey, viewStage);
   },[journeyStageStorageKey, viewStage]);
+
+  useEffect(()=>{
+    localStorage.setItem(opportunitySubtabStorageKey, opportunitySubtab);
+  },[opportunitySubtabStorageKey, opportunitySubtab]);
 
   useEffect(()=>{
     localStorage.setItem(journeyDiscoverSectionStorageKey, activeDiscoverSection);
@@ -1428,10 +1479,10 @@ export default function OpportunityJourney() {
   },[productId]);
 
   const handleProductChange=(id:string)=>{ localStorage.setItem("pl_product",id); setProductId(id); setSelectedOpp(null); setOppPage(1); };
-  const openNewOpp=()=>{ setError(""); setOppForm({ title:"", description:"", origin:"", impacted_area_id:"", responsible_stakeholder_id:"", identified_at:"", status:"identified", priority:3 }); setOppModal("new"); };
+  const openNewOpp=()=>{ setError(""); setOppForm({ title:"", description:"", origin:"", impacted_area_id:"", responsible_po_id:"", identified_at:"", status:"identified", priority:3 }); setOppModal("new"); };
   const saveNewOpp=async()=>{
     if(!oppForm.title.trim())return; setSaving(true);
-    const body={ ...oppForm, identified_at:oppForm.identified_at||null, description:oppForm.description||null, origin:oppForm.origin||null, impacted_area_id:oppForm.impacted_area_id?Number(oppForm.impacted_area_id):null, responsible_stakeholder_id:oppForm.responsible_stakeholder_id?Number(oppForm.responsible_stakeholder_id):null };
+    const body={ ...oppForm, identified_at:oppForm.identified_at||null, description:oppForm.description||null, origin:oppForm.origin||null, impacted_area_id:oppForm.impacted_area_id?Number(oppForm.impacted_area_id):null, responsible_po_id:oppForm.responsible_po_id?Number(oppForm.responsible_po_id):null };
     try{ const created=await apiPost<Opp>("/opportunities/opportunities",{...body,product_id:Number(productId)}); await loadOpps(); setSelectedOpp(created); setViewStage("discover"); setOppModal(null); }
     catch{ setError(t("discovery.err_save")); }finally{ setSaving(false); }
   };
@@ -2578,19 +2629,32 @@ export default function OpportunityJourney() {
             </div>
 
             <div style={{ position:"relative", border:`1px solid ${bdr}`, borderRadius:3, background:"rgba(0,212,255,0.01)" }}>
-              <div style={{ overflowY:"auto", maxHeight:"calc(100vh - 340px)", padding:"0 4px 72px 0", display:"flex", flexDirection:"column", gap:14 }}>
-                <StageSection title={t("discovery.sources_title")} subtitle={t("discovery.assess_sources_subtitle")}>
-                  <TabSources oppId={selectedOpp.id} sources={sources} onReload={reloadAssessData} saveRef={sourceSaveRef} />
-                </StageSection>
+              <div style={{ display:"flex", gap:0, padding:"0 14px", borderBottom:"1px solid rgba(0,212,255,0.12)" }}>
+                <button style={tabBtnStyle(opportunitySubtab==="details")} onClick={()=>setOpportunitySubtab("details")}>
+                  {t("discovery.tab_detail", { defaultValue:"DETAIL" })}
+                </button>
+                <button style={tabBtnStyle(opportunitySubtab==="source")} onClick={()=>setOpportunitySubtab("source")}>
+                  {t("discovery.tab_source", { defaultValue:"SOURCE" })}
+                </button>
+              </div>
 
-                <StageSection title={t("discovery.opportunity_details_title")} subtitle={t("discovery.opportunity_details_subtitle")}>
-                  <OppInlineForm opp={selectedOpp} bizAreas={bizAreas} oppStakeholders={oppStakeholders} onSaved={(updated)=>{ setSelectedOpp(updated); setOpps(p=>p.map(o=>o.id===updated.id?updated:o)); }} saveRef={detailSaveRef} />
-                </StageSection>
+              <div style={{ overflowY:"auto", maxHeight:"calc(100vh - 340px)", padding:"14px 4px 72px 0", display:"flex", flexDirection:"column", gap:14 }}>
+                {opportunitySubtab==="details" && (
+                  <StageSection title={t("discovery.opportunity_details_title")} subtitle={t("discovery.opportunity_details_subtitle")}>
+                    <OppInlineForm opp={selectedOpp} bizAreas={bizAreas} poOptions={poOptions} onSaved={(updated)=>{ setSelectedOpp(updated); setOpps(p=>p.map(o=>o.id===updated.id?updated:o)); }} saveRef={detailSaveRef} />
+                  </StageSection>
+                )}
+
+                {opportunitySubtab==="source" && (
+                  <StageSection title={t("discovery.sources_title")} subtitle={t("discovery.assess_sources_subtitle")}>
+                    <TabSources oppId={selectedOpp.id} sources={sources} onReload={reloadAssessData} saveRef={sourceSaveRef} oppStakeholders={oppStakeholders} />
+                  </StageSection>
+                )}
               </div>
 
               <div style={{ position:"sticky", bottom:0, zIndex:5, display:"flex", justifyContent:"flex-end", alignItems:"center", gap:10, padding:"10px 14px", background:"linear-gradient(180deg, rgba(10,25,41,0.2), rgba(10,25,41,0.96))", borderTop:"1px solid rgba(0,212,255,0.12)" }}>
                 {oppSaved && <span style={{ fontSize:10, color:"#00ff88" }}>✓</span>}
-                <button className="btn-save" onClick={handleSaveOpportunity} disabled={oppSaving}>{oppSaving ? t("discovery.btn_saving") : t("discovery.problem_btn_save","SAVE")}</button>
+                <button className="btn-save" onClick={handleSaveOpportunity} disabled={oppSaving}>{oppSaving ? t("discovery.btn_saving") : t("discovery.btn_save")}</button>
               </div>
             </div>
           </div>
@@ -3226,7 +3290,7 @@ export default function OpportunityJourney() {
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
                 <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={oppForm.origin} onChange={e=>setOppForm(p=>({...p,origin:e.target.value}))}><option value="">— {t("discovery.placeholder_origin")} —</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{t(`discovery.origin_${k}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={oppForm.impacted_area_id} onChange={e=>setOppForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
-                <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={oppForm.responsible_stakeholder_id} onChange={e=>setOppForm(p=>({...p,responsible_stakeholder_id:e.target.value}))}><option value="">—</option>{oppStakeholders.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
+                <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={oppForm.responsible_po_id} onChange={e=>setOppForm(p=>({...p,responsible_po_id:e.target.value}))}><option value="">—</option>{poOptions.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={toDateInputValue(oppForm.identified_at)} onChange={e=>setOppForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
                 <Fld lbl={t("discovery.field_status")}><select className="mod-select" value={oppForm.status} onChange={e=>setOppForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_priority")}><div className="influence-grid">{[1,2,3,4,5].map(n=><button key={n} type="button" className={`influence-btn ${oppForm.priority===n?"influence-btn--active":""}`} onClick={()=>setOppForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>

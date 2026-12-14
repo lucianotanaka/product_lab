@@ -643,6 +643,8 @@
     "tab_overview": "OPPORTUNITY",
     "tab_opportunity": "OPPORTUNITY",
     "tab_journey": "JOURNEY",
+    "tab_detail": "DETAIL",
+    "tab_source": "SOURCE",
     "tab_assess": "ASSESS",
     "tab_discover": "DISCOVER",
     "tab_evaluate": "EVALUATE",

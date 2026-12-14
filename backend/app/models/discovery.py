@@ -54,16 +54,23 @@ class OpportunityAssessmentRecommendation(str, Enum):
 
 
 class OpportunitySourceType(str, Enum):
-    stakeholder_request = "stakeholder_request"
-    customer_feedback   = "customer_feedback"
-    data_analysis       = "data_analysis"
-    market_research     = "market_research"
-    consultant_discovery = "consultant_discovery"
+    intake                = "intake"
+    stakeholder_request   = "stakeholder_request"
+    customer_feedback     = "customer_feedback"
+    data_analysis         = "data_analysis"
+    market_research       = "market_research"
+    consultant_discovery  = "consultant_discovery"
     external_demand_system = "external_demand_system"
-    workshop            = "workshop"
+    workshop              = "workshop"
     regulatory_requirement = "regulatory_requirement"
-    internal_analysis   = "internal_analysis"
-    other               = "other"
+    internal_analysis     = "internal_analysis"
+    support_tickets       = "support_tickets"
+    competitive_analysis  = "competitive_analysis"
+    team_suggestion       = "team_suggestion"
+    regulatory_compliance = "regulatory_compliance"
+    user_interview        = "user_interview"
+    nps_survey            = "nps_survey"
+    other                 = "other"
 
 
 class ResearchType(str, Enum):
@@ -218,7 +225,7 @@ class Opportunity(Base):
     title                      = Column(String(300), nullable=False)
     description                = Column(Text)
     impacted_area_id           = Column(Integer, nullable=True, index=True)
-    responsible_stakeholder_id = Column(Integer, nullable=True, index=True)
+    responsible_po_id          = Column(Integer, nullable=True, index=True)
     identified_at              = Column(Date, nullable=True)
     status                     = Column(SAE(OpportunityStatus), default=OpportunityStatus.identified, nullable=False)
     journey_stage              = Column(SAE(OpportunityJourneyStage), default=OpportunityJourneyStage.intake, nullable=False)

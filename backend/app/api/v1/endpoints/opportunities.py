@@ -43,13 +43,13 @@ def _resolve_area_name(area_id: int, db: Session) -> Optional[str]:
         return None
 
 
-def _resolve_responsible_name(stakeholder_id: Optional[int], db: Session) -> Optional[str]:
-    if not stakeholder_id:
+def _resolve_responsible_name(responsible_po_id: Optional[int], db: Session) -> Optional[str]:
+    if not responsible_po_id:
         return None
     try:
         from app.models.stakeholder import Stakeholder
 
-        stk = db.get(Stakeholder, stakeholder_id)
+        stk = db.get(Stakeholder, responsible_po_id)
         return stk.full_name if stk else None
     except Exception:
         return None
@@ -226,7 +226,7 @@ class OpportunityCreate(BaseModel):
     received_at: Optional[datetime] = None
     original_context: Optional[str] = None
     impacted_area_id: Optional[int] = None
-    responsible_stakeholder_id: Optional[int] = None
+    responsible_po_id: Optional[int] = None
     identified_at: Optional[date] = None
     status: OpportunityStatus = OpportunityStatus.identified
     journey_stage: Optional[OpportunityJourneyStage] = None
@@ -248,7 +248,7 @@ class OpportunityUpdate(BaseModel):
     received_at: Optional[datetime] = None
     original_context: Optional[str] = None
     impacted_area_id: Optional[int] = None
-    responsible_stakeholder_id: Optional[int] = None
+    responsible_po_id: Optional[int] = None
     identified_at: Optional[date] = None
     status: Optional[OpportunityStatus] = None
     journey_stage: Optional[OpportunityJourneyStage] = None
@@ -283,7 +283,7 @@ class OpportunityOut(BaseModel):
     original_context: Optional[str] = None
     impacted_area_id: Optional[int] = None
     impacted_area_name: Optional[str] = None
-    responsible_stakeholder_id: Optional[int] = None
+    responsible_po_id: Optional[int] = None
     responsible_name: Optional[str] = None
     identified_at: Optional[date] = None
     status: OpportunityStatus
@@ -338,8 +338,8 @@ def _enrich_opportunity(opp: Opportunity, db: Session) -> OpportunityOut:
         original_context=opp.original_context,
         impacted_area_id=opp.impacted_area_id,
         impacted_area_name=_resolve_area_name(opp.impacted_area_id, db) if opp.impacted_area_id else None,
-        responsible_stakeholder_id=opp.responsible_stakeholder_id,
-        responsible_name=_resolve_responsible_name(opp.responsible_stakeholder_id, db),
+        responsible_po_id=opp.responsible_po_id,
+        responsible_name=_resolve_responsible_name(opp.responsible_po_id, db),
         identified_at=opp.identified_at,
         status=opp.status,
         journey_stage=opp.journey_stage or _default_journey_stage_for_status(opp.status),
