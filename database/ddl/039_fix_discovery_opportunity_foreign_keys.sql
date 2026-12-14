@@ -30,6 +30,9 @@ ALTER TABLE project_charters
     FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL;
 
 ALTER TABLE discovery_jtbd
+    DROP CONSTRAINT IF EXISTS fk_disco_jtbd_opportunity;
+
+ALTER TABLE discovery_jtbd
     DROP CONSTRAINT IF EXISTS discovery_jtbd_opportunity_id_fkey;
 
 ALTER TABLE discovery_jtbd
