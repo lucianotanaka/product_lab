@@ -132,6 +132,7 @@ interface AffectedAreaFormState {
 }
 
 interface JTBDFormState {
+  name: string;
   description: string;
   job_type: string;
   priority: number;
@@ -740,17 +741,17 @@ function JTBDCard({
 
   const jtbdJobTypes = [
     {
-      value: "functional",
+      value: "principal",
       label: t("discovery.understand_jtbd_type_functional"),
       hint: t("discovery.understand_jtbd_hint_functional"),
     },
     {
-      value: "emotional",
+      value: "secondary",
       label: t("discovery.understand_jtbd_type_emotional"),
       hint: t("discovery.understand_jtbd_hint_emotional"),
     },
     {
-      value: "social",
+      value: "secondary",
       label: t("discovery.understand_jtbd_type_social"),
       hint: t("discovery.understand_jtbd_hint_social"),
     },
@@ -770,7 +771,7 @@ function JTBDCard({
   const activeItem = items[safeIndex];
   const effectiveIsEditing = editingId || !!activeItem;
   const formTitle = activeItem
-    ? `${t("discovery.understand_affected_area_editing_prefix")} ${((activeItem.description || "JTBD").substring(0, 40)).toUpperCase()}${(activeItem.description || "").length > 40 ? "…" : ""}`
+    ? `${t("discovery.understand_affected_area_editing_prefix")} ${((activeItem.name || activeItem.title || "JTBD").substring(0, 40)).toUpperCase()}${((activeItem.name || activeItem.title || "").length > 40) ? "…" : ""}`
     : t("discovery.understand_jtbd_new");
 
   return (
@@ -1008,6 +1009,19 @@ function JTBDCard({
         </div>
 
         <div style={{ marginBottom: 12 }}>
+          <Fld
+            lbl={t("discovery.field_title", { defaultValue: "NAME" })}
+            info={t("discovery.understand_jtbd_name_info_body", { defaultValue: "Informe um nome curto para identificar rapidamente este JTBD." })}
+          >
+            <input
+              className="mod-input"
+              value={form.name}
+              onChange={(e) => onChangeForm({ name: e.target.value })}
+            />
+          </Fld>
+        </div>
+
+        <div style={{ marginBottom: 12 }}>
           <TextAreaField
             label={t("discovery.jtbd_field_description")}
             info={t("discovery.understand_jtbd_description_info_body")}
@@ -1061,8 +1075,8 @@ function JTBDCard({
                 DEL
               </button>
             )}
-            {(effectiveIsEditing || form.description.trim()) && (
-              <button className="btn-save" onClick={onSave} disabled={!form.description.trim()}>
+            {(effectiveIsEditing || form.name.trim() || form.description.trim()) && (
+              <button className="btn-save" onClick={onSave} disabled={!form.name.trim() || !form.description.trim()}>
                 {activeItem ? t("discovery.understand_save_changes") : t("discovery.understand_add_jtbd")}
               </button>
             )}
@@ -1981,8 +1995,9 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                     onSelectItem={(item) => {
                       setEditingJTBDId(item.id);
                       setJtbdForm({
+                        name: item.name || item.title || "",
                         description: item.description || "",
-                        job_type: (item as unknown as { job_type?: string }).job_type || "functional",
+                        job_type: (item as unknown as { job_type?: string }).job_type || "principal",
                         priority: item.priority || 3,
                         frequency: (item as unknown as { frequency?: string }).frequency || "",
                         context: item.content || "",

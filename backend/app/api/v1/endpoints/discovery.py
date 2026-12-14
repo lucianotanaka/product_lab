@@ -227,7 +227,7 @@ def generate_vpc_from_discovery(opp_id: str, db: Session = Depends(get_db)):
             product_id=str(opp.product_id),
             canvas_id=canvas_id,
             type="job",
-            name=j.description[:150] if j.description else None,
+            name=j.name[:150] if j.name else (j.description[:150] if j.description else None),
             content=j.description or "",
             priority=j.priority,
         )
@@ -288,6 +288,7 @@ def generate_vpc_from_discovery(opp_id: str, db: Session = Depends(get_db)):
 class JTBDCreate(BaseModel):
     product_id: int
     opportunity_id: Optional[str] = None
+    name: str
     description: str
     job_type: JobType = JobType.principal
     priority: int = Field(default=3, ge=1, le=5)
@@ -298,6 +299,7 @@ class JTBDCreate(BaseModel):
     vpc_item_id: Optional[str] = None
 
 class JTBDUpdate(BaseModel):
+    name: Optional[str] = None
     description: Optional[str] = None
     job_type: Optional[JobType] = None
     priority: Optional[int] = Field(default=None, ge=1, le=5)
@@ -309,7 +311,7 @@ class JTBDUpdate(BaseModel):
 
 class JTBDOut(BaseModel):
     id: str; product_id: int; opportunity_id: Optional[str] = None
-    description: str; job_type: JobType; priority: int
+    name: str; description: str; job_type: JobType; priority: int
     frequency: Optional[str] = None; context: Optional[str] = None
     expected_result: Optional[str] = None
     impacted_area_id: Optional[int] = None
@@ -321,7 +323,7 @@ class JTBDOut(BaseModel):
 def _enrich_jtbd(j: DiscoveryJTBD, db: Session) -> JTBDOut:
     return JTBDOut(
         id=j.id, product_id=j.product_id, opportunity_id=j.opportunity_id,
-        description=j.description, job_type=j.job_type, priority=j.priority,
+        name=j.name, description=j.description, job_type=j.job_type, priority=j.priority,
         frequency=j.frequency, context=j.context, expected_result=j.expected_result,
         impacted_area_id=j.impacted_area_id,
         impacted_area_name=_resolve_area_name(j.impacted_area_id, db) if j.impacted_area_id else None,

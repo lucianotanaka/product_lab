@@ -311,6 +311,7 @@ class DiscoveryJTBD(Base):
     id               = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     product_id       = Column(Integer, nullable=False, index=True)
     opportunity_id   = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=True, index=True)
+    name             = Column(String(200), nullable=False)
     description      = Column(Text, nullable=False)
     job_type         = Column(SAE(JobType), default=JobType.principal, nullable=False)
     priority         = Column(Integer, default=3)

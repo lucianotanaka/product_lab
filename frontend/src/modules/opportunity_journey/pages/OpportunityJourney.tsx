@@ -97,7 +97,7 @@ const EMPTY_DECISION: DecisionFormState = {
   reviews:[{ review_type:"governance_review", reviewer:"", status:"pending", notes:"", due_date:"", reviewed_at:"" }]
 };
 const EMPTY_PROBLEM_FORM = { observed_problem:"", who_is_affected:"", current_impact:"", available_evidence:"", consequence_of_inaction:"" };
-const EMPTY_JTBD_FORM = { description:"", job_type:"functional", priority:3, frequency:"", context:"", expected_result:"", impacted_area_id:"" };
+const EMPTY_JTBD_FORM = { name:"", description:"", job_type:"principal", priority:3, frequency:"", context:"", expected_result:"", impacted_area_id:"" };
 const EMPTY_RESEARCH_FORM = { research_type:"interview", template_id:"", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
 const EMPTY_SESSION_QUESTION_FORM = { question:"", section:"during", sort_order:"0", hint:"", save_to_template:false, is_required:false };
 const EMPTY_INSIGHT_FORM = { insight:"", research_id:"", affected_audience:"", impact:"medium", observed_frequency:"", confidence:"medium", product_implication:"" };
@@ -1565,6 +1565,7 @@ export default function OpportunityJourney() {
     try{
       await apiPost(`/discovery/opportunities/${selectedOpp.id}/jtbd`, {
         product_id: Number(selectedOpp.product_id),
+        name: jtbdForm.name,
         description: jtbdForm.description,
         job_type: jtbdForm.job_type,
         priority: Number(jtbdForm.priority),
@@ -1757,6 +1758,7 @@ export default function OpportunityJourney() {
     if(!editingJTBDId || !jtbdForm.description.trim()) return;
     try{
       await apiPatch(`/discovery/jtbd/${editingJTBDId}`, {
+        name: jtbdForm.name,
         description: jtbdForm.description,
         job_type: jtbdForm.job_type,
         priority: Number(jtbdForm.priority),
