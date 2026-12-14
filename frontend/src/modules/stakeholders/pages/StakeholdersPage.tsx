@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ModuleLayout from "../../../shared/components/ModuleLayout";
-import { apiDelete, apiGet } from "../../../shared/services/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../../../shared/services/api";
 import type { Paginated } from "../../../shared/services/api";
 
 interface StakeholderProduct {
@@ -50,6 +50,21 @@ interface BusinessAreaOption {
   area_color?: string;
 }
 
+interface CompanyOption {
+  company_id: number;
+  company_name: string;
+  is_active?: boolean;
+}
+
+interface StakeholderForm {
+  full_name: string;
+  position_title: string;
+  company_id: string;
+  email: string;
+  notes: string;
+  is_active: boolean;
+}
+
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 const TCOLORS: Record<string, string> = {
   STRATEGIC: "#c084fc",
@@ -57,6 +72,15 @@ const TCOLORS: Record<string, string> = {
   SUPPORT: "#00ff88",
   TECHNOLOGY: "#00e5cc",
   COMMERCIAL: "#ff9900",
+};
+
+const EMPTY_FORM: StakeholderForm = {
+  full_name: "",
+  position_title: "",
+  company_id: "",
+  email: "",
+  notes: "",
+  is_active: true,
 };
 
 const quadrant = (influence: number, interest: number) => {
@@ -84,11 +108,21 @@ export default function StakeholdersPage() {
 
   const pid = productId ? parseInt(productId, 10) : undefined;
   const [areas, setAreas] = useState<BusinessAreaOption[]>([]);
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+
+  const [modal, setModal] = useState<"create" | "edit" | null>(null);
+  const [editing, setEditing] = useState<Stakeholder | null>(null);
+  const [form, setForm] = useState<StakeholderForm>({ ...EMPTY_FORM });
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     apiGet<{ total?: number; items?: BusinessAreaOption[] }>("/business-areas?active_only=true&size=200")
       .then((r) => setAreas(r.items ?? []))
       .catch(() => setAreas([]));
+
+    apiGet<Paginated<CompanyOption>>("/companies?page=1&size=200")
+      .then((r) => setCompanies((r.items ?? []).filter((company) => company.is_active !== false)))
+      .catch(() => setCompanies([]));
   }, []);
 
   const load = async (targetPage = page, overrideProductId?: number | null) => {
@@ -126,6 +160,67 @@ export default function StakeholdersPage() {
   useEffect(() => {
     load(page);
   }, [page]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ ...EMPTY_FORM });
+    setError("");
+    setModal("create");
+  };
+
+  const openEdit = (item: Stakeholder) => {
+    setEditing(item);
+    setForm({
+      full_name: item.full_name ?? "",
+      position_title: item.position_title ?? "",
+      company_id: item.company_id ? String(item.company_id) : "",
+      email: item.email ?? "",
+      notes: item.notes ?? "",
+      is_active: item.is_active,
+    });
+    setError("");
+    setModal("edit");
+  };
+
+  const closeModal = () => {
+    setModal(null);
+    setEditing(null);
+    setForm({ ...EMPTY_FORM });
+  };
+
+  const handleSave = async () => {
+    if (!form.full_name.trim()) {
+      setError(t("stakeholders.err_save"));
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      const payload = {
+        full_name: form.full_name.trim(),
+        position_title: form.position_title.trim() || null,
+        company_id: form.company_id ? Number(form.company_id) : null,
+        email: form.email.trim() || null,
+        notes: form.notes.trim() || null,
+        is_active: form.is_active,
+      };
+
+      if (modal === "create") {
+        await apiPost("/stakeholders", payload);
+      } else if (editing) {
+        await apiPatch(`/stakeholders/${editing.stakeholder_id}`, payload);
+      }
+
+      closeModal();
+      load(modal === "create" ? 1 : page);
+      if (modal === "create") setPage(1);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : t("stakeholders.err_save"));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleDelete = async (id: number) => {
     if (!confirm(t("stakeholders.confirm_delete"))) return;
@@ -186,11 +281,7 @@ export default function StakeholdersPage() {
         </div>
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <button
-            className="btn-add"
-            type="button"
-            onClick={() => setError(t("stakeholders.msg_edit_unavailable"))}
-          >
+          <button className="btn-add" type="button" onClick={openCreate}>
             {t("stakeholders.btn_new")}
           </button>
         </div>
@@ -337,7 +428,7 @@ export default function StakeholdersPage() {
                         <button
                           className="btn-icon"
                           type="button"
-                          onClick={() => setError(t("stakeholders.msg_edit_unavailable"))}
+                          onClick={() => openEdit(item)}
                         >
                           {t("stakeholders.btn_edit")}
                         </button>
@@ -397,6 +488,104 @@ export default function StakeholdersPage() {
           </div>
         )}
       </div>
+
+      {modal && (
+        <div className="mod-overlay" onClick={closeModal}>
+          <div className="mod-modal" style={{ maxWidth: 720, width: "95vw" }} onClick={(e) => e.stopPropagation()}>
+            <div className="mod-modal__header">
+              <div>
+                <span className="mod-modal__eyebrow">// STAKEHOLDER //</span>
+                <h3 className="mod-modal__title">
+                  {modal === "create" ? t("stakeholders.modal_new") : t("stakeholders.modal_edit")} <span>STAKEHOLDER</span>
+                </h3>
+              </div>
+              <button className="mod-modal__close" onClick={closeModal}>✕</button>
+            </div>
+
+            <div className="mod-modal__body">
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label className="mod-label">{t("stakeholders.field_full_name")}</label>
+                  <input
+                    className="mod-input"
+                    value={form.full_name}
+                    onChange={(e) => setForm((current) => ({ ...current, full_name: e.target.value }))}
+                    placeholder={t("stakeholders.placeholder_full_name")}
+                  />
+                </div>
+
+                <div>
+                  <label className="mod-label">{t("stakeholders.field_position")}</label>
+                  <input
+                    className="mod-input"
+                    value={form.position_title}
+                    onChange={(e) => setForm((current) => ({ ...current, position_title: e.target.value }))}
+                    placeholder={t("stakeholders.placeholder_position")}
+                  />
+                </div>
+
+                <div>
+                  <label className="mod-label">{t("stakeholders.field_company")}</label>
+                  <select
+                    className="mod-select"
+                    value={form.company_id}
+                    onChange={(e) => setForm((current) => ({ ...current, company_id: e.target.value }))}
+                  >
+                    <option value="">{t("stakeholders.select_company")}</option>
+                    {companies.map((company) => (
+                      <option key={company.company_id} value={String(company.company_id)}>
+                        {company.company_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label className="mod-label">{t("stakeholders.field_email")}</label>
+                  <input
+                    className="mod-input"
+                    value={form.email}
+                    onChange={(e) => setForm((current) => ({ ...current, email: e.target.value }))}
+                    placeholder={t("stakeholders.placeholder_email")}
+                  />
+                </div>
+
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label className="mod-label">{t("stakeholders.field_notes")}</label>
+                  <textarea
+                    className="mod-input"
+                    rows={5}
+                    value={form.notes}
+                    onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
+                    placeholder={t("stakeholders.placeholder_notes")}
+                  />
+                </div>
+
+                <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 8 }}>
+                  <input
+                    id="stakeholder-active"
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(e) => setForm((current) => ({ ...current, is_active: e.target.checked }))}
+                  />
+                  <label htmlFor="stakeholder-active" className="mod-label" style={{ margin: 0 }}>
+                    {t("stakeholders.col_status")}
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="mod-modal__footer">
+              <button className="btn-cancel" onClick={closeModal}>
+                {t("stakeholders.btn_cancel")}
+              </button>
+              <button className="btn-save" onClick={handleSave} disabled={saving || !form.full_name.trim()}>
+                {saving ? t("stakeholders.btn_saving") : t("stakeholders.btn_save")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </ModuleLayout>
   );
 }
