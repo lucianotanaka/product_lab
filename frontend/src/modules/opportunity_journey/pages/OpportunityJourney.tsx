@@ -54,7 +54,14 @@ interface OppDecision {
 interface ProjectCharter { id:string; business_case_id?:string|null; opportunity_id?:string|null; roadmap_item_id?:string|null; product_id:number; project_name:string; project_purpose?:string; problem_statement?:string; business_objective?:string; objectives?:string; expected_outcomes?:string; scope_in?:string; scope_out?:string; out_of_scope?:string; impacted_stakeholders?:string; success_criteria?:string; success_measures?:string; high_level_requirements?:string; major_deliverables?:string; high_level_timeline?:string; execution_approach?:string; budget_summary?:string; risks_summary?:string; key_dependencies?:string; key_restrictions?:string; assumptions_constraints?:string; sponsor_name?:string; project_manager_name?:string; status:string; charter_completion_status?:string; }
 interface Opp { id:string; product_id:number; title:string; description?:string; origin?:string; source_type?:string; source_system?:string; external_reference?:string; external_url?:string; requester_reference?:string; requester_name?:string; sponsor_reference?:string; sponsor_name?:string; received_at?:string; original_context?:string; impacted_area_id?:number; impacted_area_name?:string; impacted_areas?:OppArea[]; responsible_stakeholder_id?:number; responsible_name?:string; identified_at?:string; status:string; journey_stage?:string; lifecycle_status?:string; priority:number; primary_source?:OppSource|null; latest_assessment?:OppAssessmentSummary|null; created_at:string; updated_at:string; }
 interface BizArea { id:number; area_name:string; area_type:string; }
-interface OppStakeholder { stakeholder_id:number; full_name:string; position_title?:string; }
+interface OppStakeholder {
+  stakeholder_id:number;
+  full_name:string;
+  position_title?:string;
+  products?: Array<{ product_id:number; role?:string|null }>;
+}
+interface TeamMemberProduct { id:number; member_id:number; product_id:number; role?:string|null; start_date?:string; end_date?:string; is_active:boolean; }
+interface TeamMember { member_id:number; full_name:string; email?:string; resource_type:string; department?:string; company?:string; is_active:boolean; products?:TeamMemberProduct[]; }
 interface BusinessCase { id:string; opportunity_id:string; product_id:number; title:string; executive_summary?:string; problem_statement?:string; current_scenario?:string; proposed_solution?:string; expected_benefits?:string; strategic_alignment?:string; financial_impact?:string; estimated_cost?:string; estimated_effort?:string; risks_summary?:string; dependencies_summary?:string; assumptions?:string; constraints?:string; go_no_go_recommendation?:string; success_metrics?:string; baseline?:string; target_outcome?:string; alternatives_considered?:string; recommended_option?:string; why_this_option?:string; consequence_of_inaction?:string; cost_of_delay?:string; key_stakeholders?:string; critical_dependencies?:string; dependency_readiness?:string; risk_mitigation_plan?:string; contingency_plan?:string; implementation_horizon?:string; time_to_value?:string; decision_rationale?:string; evidence_strength?:string; confidence_level?:string; owner_name?:string; sponsor_name?:string; status:string; }
 interface ProblemAffectedArea { id:string; problem_statement_id:string; area_id:number; area_name?:string; impact_type:string; description?:string; created_at?:string; }
 interface DiscoveryProblemStatement { id:string; observed_problem?:string; who_is_affected?:string; current_impact?:string; available_evidence?:string; consequence_of_inaction?:string; affected_areas?:ProblemAffectedArea[]; }
@@ -300,32 +307,195 @@ function buildProjectCharterPrefill(params:{
   businessCase: BusinessCase | null;
   problemStatement: DiscoveryProblemStatement | null;
   decisions: OppDecision[];
+  jtbdItems: DiscoveryItem[];
+  researchItems: DiscoveryItem[];
+  insightItems: DiscoveryItem[];
+  solutionItems: DiscoveryItem[];
+  assumptionItems: DiscoveryItem[];
+  experimentItems: DiscoveryItem[];
+  metricItems: DiscoveryItem[];
 }) {
-  const { selectedOpp, businessCase, problemStatement, decisions } = params;
+  const {
+    selectedOpp,
+    businessCase,
+    problemStatement,
+    decisions,
+    jtbdItems,
+    researchItems,
+    insightItems,
+    solutionItems,
+    assumptionItems,
+    experimentItems,
+    metricItems,
+  } = params;
+
   const approvedDecision = decisions.find(d => d.status === "approved" || d.status === "implemented");
-  const decisionSummary = [approvedDecision?.title, approvedDecision?.decision].filter(hasMeaningfulText).join("\n");
+
+  const decisionSummary = [approvedDecision?.title, approvedDecision?.decision]
+    .filter(hasMeaningfulText)
+    .join("\n");
+
+  const jtbdLines = jtbdItems
+    .map(item => [
+      item.description,
+      (item as unknown as { context?: string }).context,
+      (item as unknown as { expected_result?: string }).expected_result,
+    ].filter(hasMeaningfulText).join(" | "))
+    .filter(hasMeaningfulText);
+
+  const researchSummaryLines = researchItems
+    .map(item => [
+      item.summary,
+      (item as unknown as { objective?: string }).objective,
+      (item as unknown as { findings?: string }).findings,
+    ].filter(hasMeaningfulText).join(" | "))
+    .filter(hasMeaningfulText);
+
+  const insightLines = insightItems
+    .map(item => item.insight || item.title || item.description || "")
+    .filter(hasMeaningfulText);
+
+  const solutionIdeaLines = solutionItems
+    .map(item => item.idea || item.title || "")
+    .filter(hasMeaningfulText);
+
+  const solutionBenefitLines = solutionItems
+    .map(item => (item as unknown as { expected_benefit?: string }).expected_benefit || "")
+    .filter(hasMeaningfulText);
+
+  const solutionDependencyLines = solutionItems
+    .map(item => (item as unknown as { dependencies?: string }).dependencies || "")
+    .filter(hasMeaningfulText);
+
+  const assumptionLines = assumptionItems
+    .map(item => item.hypothesis || item.title || "")
+    .filter(hasMeaningfulText);
+
+  const experimentLines = experimentItems
+    .map(item => [
+      (item as unknown as { method?: string }).method,
+      (item as unknown as { success_criteria?: string }).success_criteria,
+      (item as unknown as { next_action?: string }).next_action,
+      (item as unknown as { conclusion?: string }).conclusion,
+    ].filter(hasMeaningfulText).join(" | "))
+    .filter(hasMeaningfulText);
+
+  const metricLines = metricItems
+    .map(item => [
+      item.metric || item.metric_name || item.title || "",
+      (item as unknown as { target?: string }).target || "",
+      (item as unknown as { baseline?: string }).baseline || "",
+      (item as unknown as { responsible?: string }).responsible || "",
+    ].filter(hasMeaningfulText).join(" | "))
+    .filter(hasMeaningfulText);
+
+  const linkedRiskLines = solutionItems
+    .flatMap(item => (item.linked_risks ?? []).map(risk => risk.title || risk.description || ""))
+    .filter(hasMeaningfulText);
+
+  const uniqueRiskLines = Array.from(new Set(linkedRiskLines));
+
+  const impactedStakeholderLines = [
+    businessCase?.key_stakeholders,
+    problemStatement?.who_is_affected,
+    ...insightLines,
+  ].filter(hasMeaningfulText);
+
   return {
     project_name: selectedOpp?.title ?? "",
-    project_purpose: businessCase?.executive_summary || problemStatement?.observed_problem || "",
-    problem_statement: businessCase?.problem_statement || problemStatement?.observed_problem || "",
-    business_objective: businessCase?.go_no_go_recommendation || businessCase?.expected_benefits || approvedDecision?.decision || "",
-    objectives: businessCase?.success_metrics || "",
-    expected_outcomes: businessCase?.expected_benefits || businessCase?.target_outcome || "",
-    scope_in: businessCase?.proposed_solution || "",
-    scope_out: businessCase?.constraints || "",
-    out_of_scope: businessCase?.alternatives_considered || "",
-    impacted_stakeholders: businessCase?.key_stakeholders || problemStatement?.who_is_affected || "",
-    success_criteria: businessCase?.target_outcome || businessCase?.success_metrics || "",
-    success_measures: businessCase?.success_metrics || businessCase?.baseline || "",
-    high_level_requirements: businessCase?.critical_dependencies || "",
-    major_deliverables: decisionSummary,
-    high_level_timeline: businessCase?.implementation_horizon || businessCase?.time_to_value || "",
-    execution_approach: businessCase?.recommended_option || businessCase?.why_this_option || "",
-    budget_summary: businessCase?.estimated_cost || "",
-    risks_summary: businessCase?.risks_summary || "",
-    key_dependencies: [businessCase?.dependencies_summary, businessCase?.critical_dependencies].filter(hasMeaningfulText).join("\n"),
-    key_restrictions: businessCase?.constraints || "",
-    assumptions_constraints: [businessCase?.assumptions, problemStatement?.consequence_of_inaction].filter(Boolean).join("\n"),
+    project_purpose: [
+      businessCase?.executive_summary,
+      problemStatement?.observed_problem,
+      insightLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    problem_statement: [
+      businessCase?.problem_statement,
+      problemStatement?.observed_problem,
+      problemStatement?.current_impact,
+    ].filter(hasMeaningfulText).join("\n\n"),
+    business_objective: [
+      businessCase?.go_no_go_recommendation,
+      businessCase?.expected_benefits,
+      approvedDecision?.decision,
+      solutionBenefitLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    objectives: [
+      businessCase?.success_metrics,
+      jtbdLines.join("\n"),
+      researchSummaryLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    expected_outcomes: [
+      businessCase?.expected_benefits,
+      businessCase?.target_outcome,
+      solutionBenefitLines.join("\n"),
+      metricLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    scope_in: [
+      businessCase?.proposed_solution,
+      solutionIdeaLines.join("\n"),
+      decisionSummary,
+    ].filter(hasMeaningfulText).join("\n\n"),
+    scope_out: [
+      businessCase?.constraints,
+      problemStatement?.consequence_of_inaction,
+    ].filter(hasMeaningfulText).join("\n\n"),
+    out_of_scope: [
+      businessCase?.alternatives_considered,
+    ].filter(hasMeaningfulText).join("\n\n"),
+    impacted_stakeholders: impactedStakeholderLines.join("\n"),
+    success_criteria: [
+      businessCase?.target_outcome,
+      businessCase?.success_metrics,
+      experimentLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    success_measures: [
+      businessCase?.success_metrics,
+      businessCase?.baseline,
+      metricLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    high_level_requirements: [
+      businessCase?.critical_dependencies,
+      jtbdLines.join("\n"),
+      solutionIdeaLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    major_deliverables: [
+      decisionSummary,
+      solutionIdeaLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    high_level_timeline: [
+      businessCase?.implementation_horizon,
+      businessCase?.time_to_value,
+      experimentLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    execution_approach: [
+      businessCase?.recommended_option,
+      businessCase?.why_this_option,
+      researchSummaryLines.join("\n"),
+      experimentLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    budget_summary: [
+      businessCase?.estimated_cost,
+      businessCase?.estimated_effort,
+      businessCase?.financial_impact,
+      businessCase?.cost_of_delay,
+    ].filter(hasMeaningfulText).join("\n\n"),
+    risks_summary: [
+      businessCase?.risks_summary,
+      uniqueRiskLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    key_dependencies: [
+      businessCase?.dependencies_summary,
+      businessCase?.critical_dependencies,
+      solutionDependencyLines.join("\n"),
+    ].filter(hasMeaningfulText).join("\n\n"),
+    key_restrictions: [
+      businessCase?.constraints,
+    ].filter(hasMeaningfulText).join("\n\n"),
+    assumptions_constraints: [
+      businessCase?.assumptions,
+      assumptionLines.join("\n"),
+      problemStatement?.consequence_of_inaction,
+    ].filter(hasMeaningfulText).join("\n\n"),
     sponsor_name: businessCase?.sponsor_name || selectedOpp?.sponsor_name || "",
     project_manager_name: businessCase?.owner_name || "",
   };
@@ -638,6 +808,7 @@ export default function OpportunityJourney() {
   const [opps, setOpps]=useState<Opp[]>([]);
   const [bizAreas, setBizAreas]=useState<BizArea[]>([]);
   const [oppStakeholders, setOppStakeholders]=useState<OppStakeholder[]>([]);
+  const [teamMembers, setTeamMembers]=useState<TeamMember[]>([]);
   const [selectedOpp, setSelectedOpp]=useState<Opp|null>(null);
   const [viewStage, setViewStage]=useState<ViewStage>(() => {
     const savedStage = localStorage.getItem(journeyStageStorageKey);
@@ -1167,7 +1338,19 @@ export default function OpportunityJourney() {
 
   useEffect(()=>{
     if (!selectedOpp || projectCharter) return;
-    const prefill = buildProjectCharterPrefill({ selectedOpp, businessCase, problemStatement, decisions });
+    const prefill = buildProjectCharterPrefill({
+      selectedOpp,
+      businessCase,
+      problemStatement,
+      decisions,
+      jtbdItems,
+      researchItems,
+      insightItems,
+      solutionItems,
+      assumptionItems,
+      experimentItems,
+      metricItems,
+    });
     setProjectCharterForm(current => ({
       ...current,
       project_name: (current.project_name || "").trim() ? current.project_name : prefill.project_name,
@@ -1185,7 +1368,20 @@ export default function OpportunityJourney() {
       project_manager_name: (current.project_manager_name || "").trim() ? current.project_manager_name : prefill.project_manager_name,
     }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[selectedOpp?.id, projectCharter?.id, businessCase?.id, problemStatement?.id]);
+  },[
+    selectedOpp?.id,
+    projectCharter?.id,
+    businessCase?.id,
+    problemStatement?.id,
+    decisions,
+    jtbdItems,
+    researchItems,
+    insightItems,
+    solutionItems,
+    assumptionItems,
+    experimentItems,
+    metricItems,
+  ]);
 
   useEffect(()=>{
     if(!routeOppId || opps.length===0) return;
@@ -1211,6 +1407,7 @@ export default function OpportunityJourney() {
 
   useEffect(()=>{ apiGet<{total:number;items:BizArea[]}>("/business-areas?active_only=true&size=200").then(r=>setBizAreas(r.items??[])).catch(()=>setBizAreas([])); },[]);
   useEffect(()=>{ const pid=productId; if(!pid){setOppStakeholders([]);return;} apiGet<{items:OppStakeholder[]}>(`/stakeholders?product_id=${pid}&size=200`).then(r=>setOppStakeholders(r.items??[])).catch(()=>setOppStakeholders([])); },[productId]);
+  useEffect(()=>{ const pid=productId; if(!pid){setTeamMembers([]);return;} apiGet<TeamMember[]>(`/team-members/by-product/${pid}`).then(setTeamMembers).catch(()=>setTeamMembers([])); },[productId]);
   useEffect(()=>{
     apiGet<{ id:string; name:string; group:string }[]>(`/decisions/reviewer-options${productId ? `?product_id=${productId}` : ""}`)
       .then(setDecisionReviewerOptions)
@@ -1789,6 +1986,13 @@ export default function OpportunityJourney() {
         businessCase,
         problemStatement,
         decisions,
+        jtbdItems,
+        researchItems,
+        insightItems,
+        solutionItems,
+        assumptionItems,
+        experimentItems,
+        metricItems,
       });
       await apiPut(`/discovery/opportunities/${selectedOpp.id}/project-charter`, {
         ...prefill,
@@ -2056,6 +2260,38 @@ export default function OpportunityJourney() {
     decide: isStageReady("decide"),
   };
   const promotionGateIsBlocked = !promotionGateStageReadiness.discover || !promotionGateStageReadiness.evaluate || !promotionGateStageReadiness.decide;
+  const poOptions = teamMembers
+    .filter(member => {
+      const productRole = String(member.products?.find((p) => p.product_id === Number(productId))?.role || "").toLowerCase();
+      return productRole === "po" || productRole === "product owner";
+    })
+    .map(member => ({
+      stakeholder_id: member.member_id,
+      full_name: member.full_name,
+      position_title: member.products?.find((p) => p.product_id === Number(productId))?.role || member.resource_type,
+    }));
+  const sponsorOptions = [
+    ...oppStakeholders
+      .filter(stakeholder =>
+        String(stakeholder.position_title || "").toLowerCase().includes("manager")
+      )
+      .map(stakeholder => ({
+        stakeholder_id: stakeholder.stakeholder_id,
+        full_name: stakeholder.full_name,
+        position_title: stakeholder.position_title,
+      })),
+    ...teamMembers
+      .filter(member => {
+        const productRole = String(member.products?.find((p) => p.product_id === Number(productId))?.role || "").toLowerCase();
+        const resourceType = String(member.resource_type || "").toLowerCase();
+        return productRole.includes("manager") || resourceType.includes("manager");
+      })
+      .map(member => ({
+        stakeholder_id: member.member_id,
+        full_name: member.full_name,
+        position_title: member.products?.find((p) => p.product_id === Number(productId))?.role || member.resource_type,
+      })),
+  ].filter((option, index, array) => array.findIndex((item) => item.full_name === option.full_name) === index);
   const charterHasRequiredFields =
     !!projectCharterForm.project_name.trim()
     && !!projectCharterForm.business_objective.trim()
@@ -2386,7 +2622,7 @@ export default function OpportunityJourney() {
                   </button>
                 )
               ) : (
-                !phaseSkips[viewStage] && (
+                viewStage !== "promotion_gate" && !phaseSkips[viewStage] && (
                   <button
                     onClick={()=>{ setSkipModal({ phase:viewStage, mode:"skip" }); setSkipReason(""); }}
                     title="Mark this phase as not required for this opportunity"
@@ -2803,6 +3039,8 @@ export default function OpportunityJourney() {
                   charterHasRequiredFields={charterHasRequiredFields}
                   canPromote={canPromote}
                   promotionGateIsBlocked={promotionGateIsBlocked}
+                  poOptions={poOptions}
+                  sponsorOptions={sponsorOptions}
                   saveProjectCharter={saveProjectCharter}
                   forwardToRoadmap={forwardToRoadmap}
                 />

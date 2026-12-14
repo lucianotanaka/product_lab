@@ -315,6 +315,7 @@ def run_migrations():
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS definition_of_done TEXT"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS assigned_to_member_id INTEGER"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS management_owner_member_id INTEGER"))
+        conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS opportunity_id VARCHAR(36)"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS business_rules TEXT"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS start_sprint_id INTEGER"))
         conn.execute(text("ALTER TABLE backlog_items ADD COLUMN IF NOT EXISTS end_sprint_id INTEGER"))

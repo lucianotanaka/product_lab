@@ -116,6 +116,15 @@ CREATE TYPE public.decision_link_type AS ENUM (
 	'product',
 	'custom');
 
+-- DROP TYPE public.decision_outcome;
+
+CREATE TYPE public.decision_outcome AS ENUM (
+	'general',
+	'business_case_approved',
+	'business_case_rejected',
+	'initiative_approved',
+	'initiative_rejected');
+
 -- DROP TYPE public.decision_priority;
 
 CREATE TYPE public.decision_priority AS ENUM (
@@ -467,6 +476,22 @@ CREATE TYPE public.productstatus AS ENUM (
 	'active',
 	'draft',
 	'archived');
+
+-- DROP TYPE public.promotiondecisionstatus;
+
+CREATE TYPE public.promotiondecisionstatus AS ENUM (
+	'pending',
+	'approved',
+	'rejected');
+
+-- DROP TYPE public.promotiongatestatus;
+
+CREATE TYPE public.promotiongatestatus AS ENUM (
+	'not_started',
+	'in_review',
+	'ready',
+	'promoted',
+	'blocked');
 
 -- DROP TYPE public.reliability_level;
 
@@ -1540,6 +1565,7 @@ CREATE TABLE public.backlog_items (
 	ado_work_item_type varchar(100) NULL,
 	enabler_type varchar(100) NULL,
 	management_owner_member_id int4 NULL,
+	opportunity_id varchar(36) NULL,
 	CONSTRAINT backlog_items_item_id_not_null NOT NULL item_id,
 	CONSTRAINT backlog_items_pkey PRIMARY KEY (item_id)
 );
@@ -4871,7 +4897,9 @@ CREATE TABLE public.decisions (
 	expiration_date timestamp NULL,
 	opportunity_id varchar(36) NULL,
 	business_case_id varchar(36) NULL,
+	decision_outcome varchar(50) DEFAULT 'general'::character varying NOT NULL,
 	CONSTRAINT decisions_created_at_not_null NOT NULL created_at,
+	CONSTRAINT decisions_decision_outcome_not_null NOT NULL decision_outcome,
 	CONSTRAINT decisions_decision_type_not_null NOT NULL decision_type,
 	CONSTRAINT decisions_id_not_null NOT NULL id,
 	CONSTRAINT decisions_impact_level_not_null NOT NULL impact_level,
@@ -4884,6 +4912,7 @@ CREATE TABLE public.decisions (
 	CONSTRAINT decisions_discovery_opportunity_id_fkey FOREIGN KEY (discovery_opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE SET NULL
 );
 CREATE INDEX idx_decisions_business_case ON public.decisions USING btree (legacy_business_case_id);
+CREATE INDEX idx_decisions_decision_outcome ON public.decisions USING btree (decision_outcome);
 CREATE INDEX idx_decisions_decision_type ON public.decisions USING btree (decision_type);
 CREATE INDEX idx_decisions_disco_opp ON public.decisions USING btree (discovery_opportunity_id);
 CREATE INDEX idx_decisions_legacy_business_case_id ON public.decisions USING btree (legacy_business_case_id);
@@ -5525,7 +5554,6 @@ CREATE TABLE public.project_charters (
 	is_deleted bool NOT NULL,
 	problem_statement text NULL,
 	expected_outcomes text NULL,
-	impacted_stakeholders text NULL,
 	key_dependencies text NULL,
 	key_restrictions text NULL,
 	out_of_scope text NULL,

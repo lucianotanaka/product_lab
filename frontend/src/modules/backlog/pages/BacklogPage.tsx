@@ -85,9 +85,15 @@ const sc = (s: string) => SC[s] ?? "#7899b0";
 const SPRINT_SC: Record<string, string> = { planned: "#7899b0", active: "#00d4ff", completed: "#00ff88", cancelled: "#ff6b6b" };
 const ssc = (s: string) => SPRINT_SC[s] ?? "#7899b0";
 const DIM = "#7899b0";
+const BACKLOG_PAGE_SIZE_STORAGE_KEY = "pl_backlog_rows_per_page";
 
 export default function BacklogPage() {
   const { t } = useTranslation();
+  const teamRoles = [
+    ...TEAM_ROLES,
+    t("backlog.team_role_area_manager", { defaultValue: "Area Manager" }),
+    t("backlog.team_role_adoption", { defaultValue: "Adoption" }),
+  ];
   const location = useLocation();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"items" | "sprints" | "team" | "network">("items");
@@ -100,7 +106,11 @@ export default function BacklogPage() {
   const [items, setItems] = useState<BacklogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(() => {
+    const stored = localStorage.getItem(BACKLOG_PAGE_SIZE_STORAGE_KEY);
+    const parsed = stored ? parseInt(stored, 10) : NaN;
+    return [5, 10, 20, 50].includes(parsed) ? parsed : 5;
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [modal, setModal] = useState<"create" | "edit" | null>(null);
@@ -116,6 +126,10 @@ export default function BacklogPage() {
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [sprintLoading, setSprintLoading] = useState(false);
   const [sprintError, setSprintError] = useState("");
+  const [sprintsPage, setSprintsPage] = useState(1);
+  const [sprintsPageSize, setSprintsPageSize] = useState(5);
+  const [teamPage, setTeamPage] = useState(1);
+  const [teamPageSize, setTeamPageSize] = useState(5);
   const [sprintModal, setSprintModal] = useState<"create" | "edit" | null>(null);
   const [sprintForm, setSprintForm] = useState({ ...EMPTY_SPRINT });
   const [editingSprint, setEditingSprint] = useState<Sprint | null>(null);
@@ -338,6 +352,10 @@ export default function BacklogPage() {
   useEffect(() => { load(1); setPage(1); }, [productId, filterStatus, filterTypeId, filterSprintId, pageSize]);
   useEffect(() => { load(); }, [page]);
 
+  useEffect(() => {
+    localStorage.setItem(BACKLOG_PAGE_SIZE_STORAGE_KEY, String(pageSize));
+  }, [pageSize]);
+
   const handleProductChange = (id: string) => { localStorage.setItem("pl_product", id); setProductId(id); };
 
   useEffect(() => {
@@ -541,6 +559,14 @@ export default function BacklogPage() {
     catch (e: unknown) { setSprintError(e instanceof Error ? e.message : t("backlog.spr_err_delete")); }
   };
 
+  const paginatedSprints = sprints.slice((sprintsPage - 1) * sprintsPageSize, sprintsPage * sprintsPageSize);
+  const sprintsTotalPages = Math.max(1, Math.ceil(sprints.length / sprintsPageSize));
+  const paginatedTeamMembers = teamMembers.slice((teamPage - 1) * teamPageSize, teamPage * teamPageSize);
+  const teamTotalPages = Math.max(1, Math.ceil(teamMembers.length / teamPageSize));
+
+  useEffect(() => { setSprintsPage(1); }, [sprintsPageSize, sprints.length]);
+  useEffect(() => { setTeamPage(1); }, [teamPageSize, teamMembers.length]);
+
   const tabStyle = (active: boolean) => ({
     padding: "8px 20px", fontSize: 11, letterSpacing: 2, fontWeight: 700, cursor: "pointer",
     border: "none", background: "transparent",
@@ -667,7 +693,7 @@ export default function BacklogPage() {
                   <span style={{ fontSize: 10, color: DIM }}>Rows per page</span>
                   <select
                     className="mod-select"
-                    style={{ width: 110, fontSize: 10, padding: "8px 26px 8px 10px" }}
+                    style={{ width: 140, fontSize: 10, padding: "8px 26px 8px 10px" }}
                     value={pageSize}
                     onChange={e => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}
                   >
@@ -999,7 +1025,7 @@ export default function BacklogPage() {
                 <th>{t("backlog.spr_col_dates")}</th><th></th>
               </tr></thead>
               <tbody>
-                {teamMembers.map(m => {
+                {paginatedTeamMembers.map(m => {
                   const assoc = m.products?.find(p => p.product_id === pid);
                   return (
                     <tr key={m.member_id}>
@@ -1017,6 +1043,31 @@ export default function BacklogPage() {
                 })}
               </tbody>
             </table>
+          )}
+          {teamMembers.length > 0 && (
+            <div className="mod-pagination" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <span>{(teamPage-1)*teamPageSize+1}–{Math.min(teamPage*teamPageSize,teamMembers.length)} {t("backlog.pagination_of")} {teamMembers.length}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 10, color: DIM }}>Rows per page</span>
+                  <select
+                    className="mod-select"
+                    style={{ width: 140, fontSize: 10, padding: "8px 26px 8px 10px" }}
+                    value={teamPageSize}
+                    onChange={e => { setTeamPageSize(parseInt(e.target.value, 10)); setTeamPage(1); }}
+                  >
+                    {[5, 10, 20, 50].map(size => (
+                      <option key={size} value={size}>{size} / page</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="mod-pagination__btns" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 10, color: DIM }}>Page {teamPage} of {teamTotalPages}</span>
+                <button className="btn-page" disabled={teamPage===1} onClick={() => setTeamPage(p=>p-1)}>{t("backlog.btn_prev")}</button>
+                <button className="btn-page" disabled={teamPage>=teamTotalPages} onClick={() => setTeamPage(p=>p+1)}>{t("backlog.btn_next")}</button>
+              </div>
+            </div>
           )}
         </div>
       </>)}
@@ -1048,7 +1099,7 @@ export default function BacklogPage() {
                 <th>{t("backlog.spr_col_velocity")}</th><th></th>
               </tr></thead>
               <tbody>
-                {sprints.map(s => {
+                {paginatedSprints.map(s => {
                   const color = ssc(s.status);
                   const pct = s.capacity && s.velocity ? Math.round((s.velocity/s.capacity)*100) : null;
                   return (
@@ -1070,6 +1121,31 @@ export default function BacklogPage() {
                 })}
               </tbody>
             </table>
+          )}
+          {sprints.length > 0 && (
+            <div className="mod-pagination" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <span>{(sprintsPage-1)*sprintsPageSize+1}–{Math.min(sprintsPage*sprintsPageSize,sprints.length)} {t("backlog.pagination_of")} {sprints.length}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 10, color: DIM }}>Rows per page</span>
+                  <select
+                    className="mod-select"
+                    style={{ width: 140, fontSize: 10, padding: "8px 26px 8px 10px" }}
+                    value={sprintsPageSize}
+                    onChange={e => { setSprintsPageSize(parseInt(e.target.value, 10)); setSprintsPage(1); }}
+                  >
+                    {[5, 10, 20, 50].map(size => (
+                      <option key={size} value={size}>{size} / page</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="mod-pagination__btns" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 10, color: DIM }}>Page {sprintsPage} of {sprintsTotalPages}</span>
+                <button className="btn-page" disabled={sprintsPage===1} onClick={() => setSprintsPage(p=>p-1)}>{t("backlog.btn_prev")}</button>
+                <button className="btn-page" disabled={sprintsPage>=sprintsTotalPages} onClick={() => setSprintsPage(p=>p+1)}>{t("backlog.btn_next")}</button>
+              </div>
+            </div>
           )}
         </div>
       </>)}
@@ -1594,7 +1670,7 @@ export default function BacklogPage() {
                     <label className="mod-field__label">{t("backlog.team_col_role")}</label>
                     <select className="mod-select" value={linkRole} onChange={e => setLinkRole(e.target.value)}>
                       <option value="">— {t("backlog.team_select_role")} —</option>
-                      {TEAM_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                      {teamRoles.map(r => <option key={r} value={r}>{r}</option>)}
                     </select>
                   </div>
                   <div className="mod-field-row" style={{ marginTop: 6 }}>
@@ -1645,7 +1721,7 @@ export default function BacklogPage() {
                     <label className="mod-field__label">{t("backlog.team_col_role")}</label>
                     <select className="mod-select" value={teamForm.role} onChange={e => setTeamForm(f=>({...f,role:e.target.value}))}>
                       <option value="">— {t("backlog.team_select_role")} —</option>
-                      {TEAM_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                      {teamRoles.map(r => <option key={r} value={r}>{r}</option>)}
                     </select>
                   </div>
                   <div className="mod-field-row" style={{ marginTop: 6 }}>
