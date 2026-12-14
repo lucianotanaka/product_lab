@@ -433,14 +433,14 @@ export default function StakeholdersPage() {
                     <td>
                       <div className="row-actions">
                         <button className="btn-icon" type="button" onClick={() => openEdit(item)}>
-                          {t("stakeholders.btn_edit")}
+                          EDIT
                         </button>
                         <button
                           className="btn-icon btn-icon--danger"
                           type="button"
                           onClick={() => handleDelete(item.stakeholder_id)}
                         >
-                          {t("stakeholders.btn_del")}
+                          DEL
                         </button>
                       </div>
                     </td>
