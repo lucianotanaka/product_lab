@@ -1,12 +1,15 @@
 from typing import Optional, List
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
 from app.models.stakeholder import Stakeholder, StakeholderProduct
 from app.repositories.base import BaseRepository
 from app.schemas.common import Paginated
 from pydantic import BaseModel, Field
-from datetime import datetime
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
@@ -131,40 +134,92 @@ def _enrich(s: Stakeholder, db: Session) -> StakeholderOut:
 
 @router.get("", response_model=Paginated)
 def list_stakeholders(
-    page: int = 1, size: int = 20,
+    page: int = 1,
+    size: int = 20,
     product_id: Optional[int] = None,
     company_id: Optional[int] = None,
+    area_id: Optional[int] = None,
     leaders_only: bool = False,
+    search: Optional[str] = None,
+    is_active: Optional[bool] = None,
     db: Session = Depends(get_db)
 ):
     from app.models.company import CompanyAreaMember
+
     q = db.query(Stakeholder)
+
     if product_id is not None:
-        q = q.join(StakeholderProduct,
-                   (StakeholderProduct.stakeholder_id == Stakeholder.stakeholder_id) &
-                   (StakeholderProduct.product_id == product_id))
+        q = q.join(
+            StakeholderProduct,
+            (StakeholderProduct.stakeholder_id == Stakeholder.stakeholder_id) &
+            (StakeholderProduct.product_id == product_id)
+        )
+
     if company_id is not None:
         q = q.filter(Stakeholder.company_id == company_id)
+
+    if area_id is not None:
+        area_subq = (
+            db.query(CompanyAreaMember.stakeholder_id)
+            .filter(
+                CompanyAreaMember.business_area_id == area_id,
+                CompanyAreaMember.is_active.is_(True),
+            )
+            .distinct()
+            .subquery()
+        )
+        q = q.filter(
+            Stakeholder.stakeholder_id.in_(
+                db.query(area_subq.c.stakeholder_id)
+            )
+        )
+
+    if is_active is not None:
+        q = q.filter(Stakeholder.is_active == is_active)
+
+    if search:
+        term = f"%{search.strip()}%"
+        if term != "%%":
+            q = q.filter(
+                or_(
+                    Stakeholder.full_name.ilike(term),
+                    Stakeholder.position_title.ilike(term),
+                    Stakeholder.email.ilike(term),
+                    Stakeholder.notes.ilike(term),
+                )
+            )
+
     if leaders_only:
-        # Filter stakeholders that are current area leaders (leadership_level IS NOT NULL)
         leader_subq = (
             db.query(CompanyAreaMember.stakeholder_id)
-              .filter(
-                  CompanyAreaMember.leadership_level != None,
-                  CompanyAreaMember.is_current == True,
-                  CompanyAreaMember.is_active == True,
-              )
-              .distinct()
-              .subquery()
+            .filter(
+                CompanyAreaMember.leadership_level.isnot(None),
+                CompanyAreaMember.is_current.is_(True),
+                CompanyAreaMember.is_active.is_(True),
+            )
+            .distinct()
+            .subquery()
         )
-        q = q.filter(Stakeholder.stakeholder_id.in_(
-            db.query(leader_subq.c.stakeholder_id)
-        ))
+        q = q.filter(
+            Stakeholder.stakeholder_id.in_(
+                db.query(leader_subq.c.stakeholder_id)
+            )
+        )
+
+    q = q.distinct()
     total = q.count()
-    items = q.order_by(Stakeholder.full_name)\
-              .offset((page - 1) * size).limit(size).all()
-    return {"total": total, "page": page, "size": size,
-            "items": [_enrich(s, db) for s in items]}
+    items = (
+        q.order_by(Stakeholder.full_name)
+        .offset((page - 1) * size)
+        .limit(size)
+        .all()
+    )
+    return {
+        "total": total,
+        "page": page,
+        "size": size,
+        "items": [_enrich(s, db) for s in items],
+    }
 
 
 @router.post("", response_model=StakeholderOut, status_code=status.HTTP_201_CREATED)
