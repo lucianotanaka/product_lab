@@ -79,7 +79,6 @@ interface LinkedRiskItem {
 }
 interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; frequency?:string; created_at?:string; linked_risks?:LinkedRiskItem[]; }
 interface JTBDDisplayItem extends DiscoveryItem { title?:string; status?:string; description?:string; }
-interface AffectedAreaDisplayItem extends DiscoveryItem { title?:string; status?:string; description?:string; }
 interface ResearchTemplateSummary { id:string; research_type:string; name:string; description?:string|null; objective?:string|null; when_to_use?:string|null; expected_outputs?:string|null; opening_script?:string|null; reference?:string|null; version?:string; is_active?:boolean; sort_order?:number; }
 interface ResearchAnswerOut { id:string; research_id:string; question_id?:string|null; custom_question?:string|null; answer?:string|null; status:string; section?:string|null; question_text?:string|null; hint?:string|null; question_type?:string|null; sort_order?:number|null; }
 interface VpcCanvasSummary { id:string; name:string; description?:string; opportunity_id?:string|null; created_at?:string; }
