@@ -27,18 +27,18 @@ interface OppDecisionLink {
   entity_type:string;
   entity_id:string;
   relationship_type:string;
-  label?:string;
-  is_primary?:boolean;
+  label:string;
+  is_primary:boolean;
 }
 
 interface OppDecisionReview {
   id?:string;
   review_type:string;
-  reviewer?:string|null;
+  reviewer:string;
   status:string;
-  notes?:string|null;
-  due_date?:string|null;
-  reviewed_at?:string|null;
+  notes:string;
+  due_date:string;
+  reviewed_at:string;
 }
 
 interface OppDecision {
@@ -671,8 +671,8 @@ function OppDetailModal({ opp, initialMode, onClose, onSaved, bizAreas, oppStake
             </div>
           ) : (
             <div>
-              <Fld lbl={t("discovery.field_title")}><input className="mod-input" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} /></Fld>
-              <Fld lbl={t("discovery.field_description")}><textarea className="mod-textarea" style={{ minHeight:64 }} value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))} /></Fld>
+      <Fld lbl={t("discovery.field_title")} info={t("discovery.field_title_info_body","Informe um título curto, claro e orientado ao problema ou oportunidade identificada.")}><input className="mod-input" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} /></Fld>
+      <Fld lbl={t("discovery.field_description")} info={t("discovery.field_description_info_body","Descreva o contexto, a necessidade e os principais sinais que ajudam a entender esta oportunidade.")}><textarea className="mod-textarea" style={{ minHeight:64 }} value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))} /></Fld>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
                 <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={form.origin} onChange={e=>setForm(p=>({...p,origin:e.target.value}))}><option value="">—</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{t(`discovery.origin_${k}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={form.impacted_area_id} onChange={e=>setForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
@@ -711,14 +711,14 @@ function OppInlineForm({ opp, bizAreas, poOptions, onSaved, saveRef }:{ opp:Opp;
 
   return (
     <div>
-      <Fld lbl={t("discovery.field_title")}><input className="mod-input" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} /></Fld>
-      <Fld lbl={t("discovery.field_description")}><textarea className="mod-textarea" style={{ minHeight:64 }} value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))} /></Fld>
+      <Fld lbl={t("discovery.field_title")} info={t("discovery.field_title_info_body","Informe um título curto, claro e orientado ao problema ou oportunidade identificada.")}><input className="mod-input" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} /></Fld>
+      <Fld lbl={t("discovery.field_description")} info={t("discovery.field_description_info_body","Descreva o contexto, a necessidade e os principais sinais que ajudam a entender esta oportunidade.")}><textarea className="mod-textarea" style={{ minHeight:64 }} value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))} /></Fld>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-        <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={form.impacted_area_id} onChange={e=>setForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
-        <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={form.responsible_po_id} onChange={e=>setForm(p=>({...p,responsible_po_id:e.target.value}))}><option value="">—</option>{poOptions.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
-        <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={form.identified_at} onChange={e=>setForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
-        <Fld lbl={t("discovery.field_status")}><select className="mod-select" value={form.status} onChange={e=>setForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
-        <Fld lbl={t("discovery.field_priority")}><div style={{ display:"flex", gap:4 }}>{[1,2,3,4,5].map(n=><button key={n} type="button" style={{ padding:"2px 8px", cursor:"pointer", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, background:form.priority===n?"#1a4a6b":"transparent", border:"1px solid "+(form.priority===n?"#2d7aad":"rgba(0,212,255,0.2)"), color:form.priority===n?"#e0f0ff":"#7899b0", borderRadius:2 }} onClick={()=>setForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>
+        <Fld lbl={t("discovery.field_impacted_area")} info={t("discovery.field_impacted_area_info_body","Selecione a principal área de negócio ou público mais diretamente impactado por esta oportunidade.")}><select className="mod-select" value={form.impacted_area_id} onChange={e=>setForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
+        <Fld lbl={t("discovery.field_responsible")} info={t("discovery.field_responsible_info_body","Defina o Product Owner responsável por conduzir o tratamento e evolução desta oportunidade.")}><select className="mod-select" value={form.responsible_po_id} onChange={e=>setForm(p=>({...p,responsible_po_id:e.target.value}))}><option value="">—</option>{poOptions.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
+        <Fld lbl={t("discovery.field_identified_at")} info={t("discovery.field_identified_at_info_body","Registre a data em que a oportunidade foi identificada pela primeira vez.")}><input className="mod-input" type="date" value={form.identified_at} onChange={e=>setForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
+        <Fld lbl={t("discovery.field_status")} info={t("discovery.field_status_info_body","Indique o estado atual da oportunidade dentro do fluxo de Opportunity Journey.")}><select className="mod-select" value={form.status} onChange={e=>setForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
+        <Fld lbl={t("discovery.field_priority")} info={t("discovery.field_priority_info_body","Classifique a prioridade relativa desta oportunidade para apoiar triagem, foco e sequenciamento.")}><div style={{ display:"flex", gap:4 }}>{[1,2,3,4,5].map(n=><button key={n} type="button" style={{ padding:"2px 8px", cursor:"pointer", fontFamily:"var(--font-mono,monospace)", fontSize:9, letterSpacing:1, background:form.priority===n?"#1a4a6b":"transparent", border:"1px solid "+(form.priority===n?"#2d7aad":"rgba(0,212,255,0.2)"), color:form.priority===n?"#e0f0ff":"#7899b0", borderRadius:2 }} onClick={()=>setForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>
       </div>
     </div>
   );
@@ -785,12 +785,12 @@ function TabSources({ oppId, sources, onReload, saveRef, oppStakeholders }:{ opp
       </div>
       <div style={{ display:"grid", gap:16 }}>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-          <Fld lbl={t("discovery.source_field_type")}><select className="mod-select" value={form.source_type} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_type:e.target.value}))}>{SOURCE_TYPES.map(v=><option key={v} value={v}>{t(`discovery.source_type_${v}`,{defaultValue:v.replace(/_/g," ").toUpperCase()})}</option>)}</select></Fld>
-          <Fld lbl={t("discovery.source_field_received_at")}><input className="mod-input" type="datetime-local" value={form.received_at} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,received_at:e.target.value}))} /></Fld>
+          <Fld lbl={t("discovery.source_field_type")} info={t("discovery.source_field_type_info_body","Classifique a origem principal desta oportunidade para facilitar rastreabilidade, análise e priorização futura.")}><select className="mod-select" value={form.source_type} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_type:e.target.value}))}>{SOURCE_TYPES.map(v=><option key={v} value={v}>{t(`discovery.source_type_${v}`,{defaultValue:v.replace(/_/g," ").toUpperCase()})}</option>)}</select></Fld>
+          <Fld lbl={t("discovery.source_field_received_at")} info={t("discovery.source_field_received_at_info_body","Registre quando a demanda, sinal ou oportunidade foi recebida para manter contexto temporal da origem.")}><input className="mod-input" type="datetime-local" value={form.received_at} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,received_at:e.target.value}))} /></Fld>
         </div>
 
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-          <Fld lbl={t("discovery.source_field_requester_name")}>
+          <Fld lbl={t("discovery.source_field_requester_name")} info={t("discovery.source_field_requester_name_info_body","Selecione quem formalizou ou encaminhou a demanda para esta oportunidade.")}>
             <select
               className="mod-select"
               value={String(selectedRequesterId)}
@@ -804,7 +804,7 @@ function TabSources({ oppId, sources, onReload, saveRef, oppStakeholders }:{ opp
               ))}
             </select>
           </Fld>
-          <Fld lbl={t("discovery.source_field_sponsor_name")} help={areaLeaders.length === 0 ? t("discovery.sponsor_no_leaders_hint","Nenhum líder de área cadastrado") : undefined}>
+          <Fld lbl={t("discovery.source_field_sponsor_name")} info={t("discovery.source_field_sponsor_name_info_body","Indique o patrocinador de negócio ou liderança que apoia esta oportunidade.")} help={areaLeaders.length === 0 ? t("discovery.sponsor_no_leaders_hint","Nenhum líder de área cadastrado") : undefined}>
             <select
               className="mod-select"
               value={String(selectedSponsorId)}
@@ -824,22 +824,14 @@ function TabSources({ oppId, sources, onReload, saveRef, oppStakeholders }:{ opp
         </div>
 
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"0 16px" }}>
-          <Fld lbl={t("discovery.source_field_external_url")}><input className="mod-input" value={form.external_url} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_url:e.target.value}))} /></Fld>
-          <Fld lbl={t("discovery.source_field_external_reference")}><input className="mod-input" value={form.external_reference} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_reference:e.target.value}))} /></Fld>
-          <Fld lbl={t("discovery.source_field_system")}><input className="mod-input" value={form.source_system} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_system:e.target.value}))} /></Fld>
+          <Fld lbl={t("discovery.source_field_external_url")} info={t("discovery.source_field_external_url_info_body","Informe o link externo da origem quando a demanda estiver registrada em sistema, portal, ticket ou documento.")}><input className="mod-input" value={form.external_url} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_url:e.target.value}))} /></Fld>
+          <Fld lbl={t("discovery.source_field_external_reference")} info={t("discovery.source_field_external_reference_info_body","Registre o identificador externo da demanda para manter rastreabilidade com o sistema de origem.")}><input className="mod-input" value={form.external_reference} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,external_reference:e.target.value}))} /></Fld>
+          <Fld lbl={t("discovery.source_field_system")} info={t("discovery.source_field_system_info_body","Identifique o sistema externo ou canal onde a demanda foi originalmente registrada.")}><input className="mod-input" value={form.source_system} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,source_system:e.target.value}))} /></Fld>
         </div>
 
         <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:"0 16px" }}>
-          <Fld lbl={t("discovery.source_field_context")}><textarea className="mod-textarea" value={form.original_context} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,original_context:e.target.value}))} /></Fld>
+          <Fld lbl={t("discovery.source_field_context")} info={t("discovery.source_field_context_info_body","Descreva o contexto original da solicitação, necessidade ou sinal que deu origem à oportunidade.")}><textarea className="mod-textarea" value={form.original_context} disabled={intakeLocked} onChange={e=>setForm(p=>({...p,original_context:e.target.value}))} /></Fld>
         </div>
-
-        {form.sponsor_name && !areaLeaders.find(l=>l.full_name===form.sponsor_name) && (
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-            <Fld lbl={t("discovery.source_field_sponsor_name") + " (legado)"}>
-              <input className="mod-input" value={form.sponsor_name} readOnly disabled style={{ color:"#7899b0", fontStyle:"italic" }} />
-            </Fld>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -2971,21 +2963,7 @@ export default function OpportunityJourney() {
                   oppStakeholders={oppStakeholders}
                   decisionLinkEntityOptions={decisionLinkEntityOptions}
                   decisionLinkRelationshipOptions={decisionLinkRelationshipOptions}
-                  decisions={decisions.map((decision) => ({
-                    ...decision,
-                    links: (decision.links || []).map((link) => ({
-                      ...link,
-                      label: link.label || "",
-                      is_primary: !!link.is_primary,
-                    })),
-                    reviews: (decision.reviews || []).map((review) => ({
-                      ...review,
-                      reviewer: review.reviewer || "",
-                      notes: review.notes || "",
-                      due_date: review.due_date || "",
-                      reviewed_at: review.reviewed_at || "",
-                    })),
-                  }))}
+                  decisions={decisions}
                   decisionForm={decisionForm}
                   setDecisionForm={setDecisionForm}
                   viewingDecisionId={viewingDecisionId}
@@ -3014,7 +2992,39 @@ export default function OpportunityJourney() {
               {viewStage === "promotion_gate" && (
                 <OpportunityPromotionGate
                   selectedOpp={selectedOpp}
-                  projectCharter={projectCharter}
+                  projectCharter={projectCharter ? {
+                    id: projectCharter.id,
+                    business_case_id: projectCharter.business_case_id,
+                    opportunity_id: projectCharter.opportunity_id,
+                    roadmap_item_id: projectCharter.roadmap_item_id,
+                    product_id: projectCharter.product_id,
+                    project_name: projectCharter.project_name,
+                    project_purpose: projectCharter.project_purpose,
+                    problem_statement: projectCharter.problem_statement,
+                    business_objective: projectCharter.business_objective,
+                    objectives: projectCharter.objectives,
+                    expected_outcomes: projectCharter.expected_outcomes,
+                    scope_in: projectCharter.scope_in,
+                    scope_out: projectCharter.scope_out,
+                    out_of_scope: projectCharter.out_of_scope,
+                    benefited_areas: (projectCharter as unknown as { benefited_areas?: string }).benefited_areas,
+                    key_stakeholders: (projectCharter as unknown as { key_stakeholders?: string }).key_stakeholders ?? projectCharter.impacted_stakeholders,
+                    success_criteria: projectCharter.success_criteria,
+                    success_measures: projectCharter.success_measures,
+                    high_level_requirements: projectCharter.high_level_requirements,
+                    major_deliverables: projectCharter.major_deliverables,
+                    high_level_timeline: projectCharter.high_level_timeline,
+                    execution_approach: projectCharter.execution_approach,
+                    budget_summary: projectCharter.budget_summary,
+                    risks_summary: projectCharter.risks_summary,
+                    key_dependencies: projectCharter.key_dependencies,
+                    key_restrictions: projectCharter.key_restrictions,
+                    assumptions_constraints: projectCharter.assumptions_constraints,
+                    sponsor_name: projectCharter.sponsor_name,
+                    project_manager_name: projectCharter.project_manager_name,
+                    status: projectCharter.status,
+                    charter_completion_status: projectCharter.charter_completion_status,
+                  } : null}
                   projectCharterForm={{
                     business_case_id: projectCharterForm.business_case_id,
                     roadmap_item_id: projectCharterForm.roadmap_item_id,
@@ -3027,8 +3037,8 @@ export default function OpportunityJourney() {
                     scope_in: projectCharterForm.scope_in,
                     scope_out: projectCharterForm.scope_out,
                     out_of_scope: projectCharterForm.out_of_scope,
-                    benefited_areas: "",
-                    key_stakeholders: projectCharterForm.impacted_stakeholders,
+                    benefited_areas: (projectCharterForm as unknown as { benefited_areas?: string }).benefited_areas ?? "",
+                    key_stakeholders: (projectCharterForm as unknown as { key_stakeholders?: string }).key_stakeholders ?? projectCharterForm.impacted_stakeholders,
                     success_criteria: projectCharterForm.success_criteria,
                     success_measures: projectCharterForm.success_measures,
                     high_level_requirements: projectCharterForm.high_level_requirements,
@@ -3045,74 +3055,7 @@ export default function OpportunityJourney() {
                     status: projectCharterForm.status,
                     charter_completion_status: projectCharterForm.charter_completion_status,
                   }}
-                  setProjectCharterForm={(value) => {
-                    setProjectCharterForm((current) => {
-                      const next =
-                        typeof value === "function"
-                          ? value({
-                              business_case_id: current.business_case_id,
-                              roadmap_item_id: current.roadmap_item_id,
-                              project_name: current.project_name,
-                              project_purpose: current.project_purpose,
-                              problem_statement: current.problem_statement,
-                              business_objective: current.business_objective,
-                              objectives: current.objectives,
-                              expected_outcomes: current.expected_outcomes,
-                              scope_in: current.scope_in,
-                              scope_out: current.scope_out,
-                              out_of_scope: current.out_of_scope,
-                              benefited_areas: "",
-                              key_stakeholders: current.impacted_stakeholders,
-                              success_criteria: current.success_criteria,
-                              success_measures: current.success_measures,
-                              high_level_requirements: current.high_level_requirements,
-                              major_deliverables: current.major_deliverables,
-                              high_level_timeline: current.high_level_timeline,
-                              execution_approach: current.execution_approach,
-                              budget_summary: current.budget_summary,
-                              risks_summary: current.risks_summary,
-                              key_dependencies: current.key_dependencies,
-                              key_restrictions: current.key_restrictions,
-                              assumptions_constraints: current.assumptions_constraints,
-                              sponsor_name: current.sponsor_name,
-                              project_manager_name: current.project_manager_name,
-                              status: current.status,
-                              charter_completion_status: current.charter_completion_status,
-                            })
-                          : value;
-
-                      return {
-                        ...current,
-                        business_case_id: next.business_case_id,
-                        roadmap_item_id: next.roadmap_item_id,
-                        project_name: next.project_name,
-                        project_purpose: next.project_purpose,
-                        problem_statement: next.problem_statement,
-                        business_objective: next.business_objective,
-                        objectives: next.objectives,
-                        expected_outcomes: next.expected_outcomes,
-                        scope_in: next.scope_in,
-                        scope_out: next.scope_out,
-                        out_of_scope: next.out_of_scope,
-                        impacted_stakeholders: next.key_stakeholders,
-                        success_criteria: next.success_criteria,
-                        success_measures: next.success_measures,
-                        high_level_requirements: next.high_level_requirements,
-                        major_deliverables: next.major_deliverables,
-                        high_level_timeline: next.high_level_timeline,
-                        execution_approach: next.execution_approach,
-                        budget_summary: next.budget_summary,
-                        risks_summary: next.risks_summary,
-                        key_dependencies: next.key_dependencies,
-                        key_restrictions: next.key_restrictions,
-                        assumptions_constraints: next.assumptions_constraints,
-                        sponsor_name: next.sponsor_name,
-                        project_manager_name: next.project_manager_name,
-                        status: next.status,
-                        charter_completion_status: next.charter_completion_status,
-                      };
-                    });
-                  }}
+                  setProjectCharterForm={setProjectCharterForm as React.Dispatch<React.SetStateAction<any>>}
                   charterHasRequiredFields={charterHasRequiredFields}
                   canPromote={canPromote}
                   promotionGateIsBlocked={promotionGateIsBlocked}
@@ -3123,72 +3066,156 @@ export default function OpportunityJourney() {
                 />
               )}
             </div>
-            <div style={{ marginTop:12, padding:"10px 12px", border:`1px solid ${bdr}`, background:"rgba(0,212,255,0.03)", color:"#7899b0", fontSize:11 }}>
-              {t("discovery.value_canvas_process_mapping_independent_hint")}
+          </div>
+        )}
+
+        {oppModal === "new" && (
+          <div className="mod-overlay" onClick={()=>setOppModal(null)}>
+            <div className="mod-modal" onClick={e=>e.stopPropagation()}>
+              <div className="mod-modal__header">
+                <div>
+                  <span className="mod-modal__eyebrow">{t("discovery.eyebrow")}</span>
+                  <h3 className="mod-modal__title">{t("discovery.modal_new_opp_title")}</h3>
+                </div>
+                <button className="mod-modal__close" onClick={()=>setOppModal(null)}>✕</button>
+              </div>
+              <div className="mod-modal__body">
+              <Fld lbl={t("discovery.field_title")} info={t("discovery.field_title_info_body","Informe um título curto, claro e orientado ao problema ou oportunidade identificada.")}><input className="mod-input" value={oppForm.title} onChange={e=>setOppForm(p=>({...p,title:e.target.value}))} /></Fld>
+              <Fld lbl={t("discovery.field_description")} info={t("discovery.field_description_info_body","Descreva o contexto, a necessidade e os principais sinais que ajudam a entender esta oportunidade.")}><textarea className="mod-textarea" value={oppForm.description} onChange={e=>setOppForm(p=>({...p,description:e.target.value}))} /></Fld>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+                  <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={oppForm.origin} onChange={e=>setOppForm(p=>({...p,origin:e.target.value}))}><option value="">—</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{t(`discovery.origin_${k}`)}</option>)}</select></Fld>
+                  <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={oppForm.impacted_area_id} onChange={e=>setOppForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
+                  <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={oppForm.responsible_po_id} onChange={e=>setOppForm(p=>({...p,responsible_po_id:e.target.value}))}><option value="">—</option>{poOptions.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
+                  <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={oppForm.identified_at} onChange={e=>setOppForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
+                  <Fld lbl={t("discovery.field_status")}><select className="mod-select" value={oppForm.status} onChange={e=>setOppForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
+                  <Fld lbl={t("discovery.field_priority")}><div className="influence-grid">{[1,2,3,4,5].map(n=><button key={n} type="button" className={`influence-btn ${oppForm.priority===n?"influence-btn--active":""}`} onClick={()=>setOppForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>
+                </div>
+              </div>
+              <div className="mod-modal__footer">
+                <button className="btn-cancel" onClick={()=>setOppModal(null)}>{t("discovery.btn_cancel")}</button>
+                <button className="btn-save" onClick={saveNewOpp} disabled={saving || !productId}>{saving?t("discovery.btn_saving"):t("discovery.btn_save")}</button>
+              </div>
             </div>
           </div>
         )}
 
-        {detailModal&&(
+        {detailModal && (
           <OppDetailModal
             opp={detailModal.opp}
             initialMode={detailModal.mode}
             onClose={()=>setDetailModal(null)}
-            onSaved={(updated)=>{ setSelectedOpp(updated); setOpps(p=>p.map(o=>o.id===updated.id?updated:o)); setDetailModal(null); }}
+            onSaved={(updated)=>{
+              setOpps(p=>p.map(o=>o.id===updated.id?updated:o));
+              if(selectedOpp?.id===updated.id) setSelectedOpp(updated);
+            }}
             bizAreas={bizAreas}
             oppStakeholders={oppStakeholders}
           />
         )}
 
-        {skipModal && (
-          <div className="mod-overlay" onClick={()=>setSkipModal(null)}>
-            <div className="mod-modal" style={{ maxWidth:480 }} onClick={e=>e.stopPropagation()}>
+        {skipModal && selectedOpp && (
+          <div className="mod-overlay" onClick={()=>!skipSaving&&setSkipModal(null)}>
+            <div className="mod-modal" style={{ maxWidth:560 }} onClick={e=>e.stopPropagation()}>
               <div className="mod-modal__header">
                 <div>
-                  <span className="mod-modal__eyebrow">{t("discovery.phase_management_eyebrow")}</span>
+                  <span className="mod-modal__eyebrow">{t("discovery.skip_modal_eyebrow", { defaultValue:"PHASE CONTROL" })}</span>
                   <h3 className="mod-modal__title">
-                    {skipModal.mode==="skip" ? t("discovery.phase_skip_title") : t("discovery.phase_revert_title")}
+                    {skipModal.mode==="skip"
+                      ? t("discovery.skip_modal_title_skip", { defaultValue:"MARK PHASE AS NOT REQUIRED" })
+                      : t("discovery.skip_modal_title_revert", { defaultValue:"REVERT PHASE SKIP" })}
                   </h3>
                 </div>
-                <button className="mod-modal__close" onClick={()=>setSkipModal(null)}>✕</button>
+                <button className="mod-modal__close" onClick={()=>!skipSaving&&setSkipModal(null)}>✕</button>
               </div>
               <div className="mod-modal__body">
-                <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.6, marginBottom:14 }}>
-                  {skipModal.mode==="skip"
-                    ? `The phase "${formatStageLabel(t, skipModal.phase as ViewStage)}" will be marked as not required for this opportunity. It will appear visually dimmed in the journey, and you can revert this at any time.`
-                    : `The phase "${formatStageLabel(t, skipModal.phase as ViewStage)}" will be restored as required. The team will need to complete it before moving forward.`
-                  }
-                </div>
-                {skipModal.mode==="skip" && (
-                  <div className="mod-field">
-                    <label className="mod-field__label">{t("discovery.phase_skip_reason")}</label>
-                    <textarea
-                      className="mod-textarea"
-                      style={{ minHeight:64 }}
-                      value={skipReason}
-                      placeholder={t("discovery.phase_skip_reason_placeholder")}
-                      onChange={e=>setSkipReason(e.target.value)}
-                    />
+                {skipModal.mode==="skip" ? (
+                  <>
+                    <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.6, marginBottom:12 }}>
+                      {skipModal.phase === "discover"
+                        ? t("discovery.skip_modal_group_message", { defaultValue:"This will mark the entire DISCOVER group as not required for this opportunity. Use this only when discovery activities do not add value for the current context." })
+                        : t("discovery.skip_modal_message", { defaultValue:"Provide a short justification for why this phase is not required for the current opportunity." })}
+                    </div>
+                    <Fld lbl={t("discovery.skip_modal_reason_label", { defaultValue:"Justification" })}>
+                      <textarea
+                        className="mod-textarea"
+                        style={{ minHeight:110 }}
+                        value={skipReason}
+                        onChange={e=>setSkipReason(e.target.value)}
+                        placeholder={t("discovery.skip_modal_reason_placeholder", { defaultValue:"Explain why this phase can be skipped..." })}
+                      />
+                    </Fld>
+                  </>
+                ) : (
+                  <div style={{ fontSize:11, color:"#7899b0", lineHeight:1.6 }}>
+                    {t("discovery.skip_modal_revert_message", { defaultValue:"This will re-activate the phase in the journey and remove the skip mark. Continue?" })}
                   </div>
                 )}
               </div>
               <div className="mod-modal__footer">
-                <button className="btn-cancel" onClick={()=>setSkipModal(null)}>{t("discovery.btn_cancel")}</button>
+                <button className="btn-cancel" onClick={()=>setSkipModal(null)} disabled={skipSaving}>{t("discovery.btn_cancel")}</button>
                 <button
                   className="btn-save"
-                  disabled={skipSaving}
-                  style={skipModal.mode==="revert" ? { background:"rgba(255,70,100,0.12)", border:"1px solid rgba(255,70,100,0.4)", color:"#ff7788" } : {}}
+                  disabled={skipSaving || (skipModal.mode==="skip" && !skipReason.trim())}
                   onClick={async()=>{
-                    if(!selectedOpp) return;
-                    setSkipSaving(true);
                     try{
+                      setSkipSaving(true);
                       if(skipModal.mode==="skip"){
-                        await apiPost(`/opportunities/opportunities/${selectedOpp.id}/phase-skips`, { phase:skipModal.phase, reason:skipReason||null });
+                        await apiPost(`/opportunities/opportunities/${selectedOpp.id}/phase-skips`, { phase: skipModal.phase, reason: skipReason.trim() });
+                        const nextPhaseSkips = { ...phaseSkips, [skipModal.phase]: { id:"tmp", phase: skipModal.phase, skipped_at:new Date().toISOString(), reason: skipReason.trim() } as PhaseSkipOut };
+                        setPhaseSkips(nextPhaseSkips);
+                        setSkipModal(null);
+                        setSkipReason("");
+
+                        if(skipModal.phase === "discover"){
+                          const sectionMap: DiscoverSection[] = ["understand", "learn", "explore", "experiment", "validate"];
+                          const discoverProgress = selectedOpp ? await Promise.allSettled(
+                            sectionMap.map(async (section) => {
+                              const [problem, jtbd, research, insights, assumptions, solutions, experiments, metrics, canvases] = await Promise.all([
+                                apiGet<DiscoveryProblemStatement | null>(`/discovery/opportunities/${selectedOpp.id}/problem-statement`).catch(()=>null),
+                                apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/jtbd`).catch(()=>({ items:[] })),
+                                apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/research`).catch(()=>({ items:[] })),
+                                apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/insights`).catch(()=>({ items:[] })),
+                                apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/assumptions`).catch(()=>({ items:[] })),
+                                apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/solution-ideas`).catch(()=>({ items:[] })),
+                                apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/experiments`).catch(()=>({ items:[] })),
+                                apiGet<{items?:DiscoveryItem[]} | DiscoveryItem[]>(`/discovery/opportunities/${selectedOpp.id}/success-metrics`).catch(()=>({ items:[] })),
+                                apiGet<VpcCanvasSummary[]>(`/vpc/canvas?opportunity_id=${selectedOpp.id}`).catch(()=>[]),
+                              ]);
+                              const normalizeList = (data:{items?:DiscoveryItem[]} | DiscoveryItem[]) => Array.isArray(data) ? data : (data.items ?? []);
+                              const assumptionsList = normalizeList(assumptions);
+                              const experimentsList = normalizeList(experiments);
+                              const experimentationStatus = getExperimentationStatus(assumptionsList, experimentsList);
+                              const status = getDiscoverSectionStatus(section, {
+                                problemStatement: problem,
+                                jtbdItems: normalizeList(jtbd),
+                                researchItems: normalizeList(research),
+                                insightItems: normalizeList(insights),
+                                solutionItems: normalizeList(solutions),
+                                vpcCanvases: Array.isArray(canvases) ? canvases : [],
+                                metricItems: normalizeList(metrics),
+                                experimentationStatus,
+                                phaseSkips: nextPhaseSkips,
+                              });
+                              return { section, status };
+                            })
+                          ) : [];
+                          const discoverStatuses = discoverProgress
+                            .filter(result => result.status === "fulfilled")
+                            .map(result => result.value.status);
+                          const completeCount = discoverStatuses.filter(status => status==="complete").length;
+                          const partialCount = discoverStatuses.filter(status => status==="partial").length;
+                          const discoverStatus:TabStatus = completeCount>0 ? (partialCount>0 || completeCount<discoverStatuses.length ? "partial" : "complete") : partialCount>0 ? "partial" : "empty";
+                          setTabHasContent(prev => ({ ...prev, discover: discoverStatus }));
+                        } else {
+                          setTabHasContent(prev => ({ ...prev, [skipModal.phase]: "complete" }));
+                        }
                       } else {
-                        await apiDelete(`/opportunities/opportunities/${selectedOpp.id}/phase-skips/${skipModal.phase}`);
+                        const phase = skipModal.phase;
+                        await apiDelete(`/opportunities/opportunities/${selectedOpp.id}/phase-skips/${phase}`);
+                        await reloadPhaseSkips();
+                        await loadStageCounts(selectedOpp.id);
+                        setSkipModal(null);
                       }
-                      await reloadPhaseSkips();
-                      setSkipModal(null);
                     }catch{
                       setError(t("discovery.err_save"));
                     }finally{
@@ -3196,7 +3223,11 @@ export default function OpportunityJourney() {
                     }
                   }}
                 >
-                  {skipSaving ? t("discovery.btn_saving") : (skipModal.mode==="skip" ? t("discovery.phase_skip_confirm") : t("discovery.phase_revert_confirm"))}
+                  {skipSaving
+                    ? t("discovery.btn_saving")
+                    : skipModal.mode==="skip"
+                      ? t("discovery.phase_skip_btn_confirm", { defaultValue:"CONFIRM" })
+                      : t("discovery.phase_skip_btn_revert", { defaultValue:"REVERT SKIP" })}
                 </button>
               </div>
             </div>
@@ -3211,105 +3242,89 @@ export default function OpportunityJourney() {
       <div className="mod-header">
         <div className="mod-header__left">
           <span className="mod-header__eyebrow">{t("discovery.eyebrow")}</span>
-          <h1 className="mod-header__title">{t("discovery.opportunity_journey_title")}</h1>
-          <p style={{ margin:"6px 0 0", fontSize:11, color:"#7899b0", lineHeight:1.5 }}>{t("discovery.page_intro")}</p>
-          {productId&&<p className="mod-header__meta">{opps.length} {t("discovery.sidebar_title").toLowerCase()}</p>}
+          <h1 className="mod-header__title">{t("discovery.title")}</h1>
         </div>
-        <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-          {productId&&<button className="btn-add" onClick={openNewOpp}>{t("discovery.btn_new_opp")}</button>}
+        <div style={{ display:"flex", gap:8 }}>
+          <button className="btn-save" onClick={openNewOpp} disabled={!productId}>{t("discovery.new_opportunity")}</button>
         </div>
       </div>
-      {error&&<div className="mod-error">⚠ {error}</div>}
-      {!productId&&<div className="mod-empty"><div className="mod-empty__icon">◎</div><div className="mod-empty__title">{t("discovery.no_product")}</div></div>}
 
-      {productId&&opps.length===0&&(
-        <div className="mod-empty"><div className="mod-empty__icon">◎</div><div className="mod-empty__title">{t("discovery.sidebar_empty")}</div><div className="mod-empty__sub">{t("discovery.sidebar_empty_sub")}</div></div>
-      )}
-      {productId&&opps.length>0&&(
-        <div>
-          <div className="mod-table-wrap" style={{ marginBottom:10, overflowX:"auto", border:`1px solid ${bdr}`, borderRadius:3 }}>
-            <table className="mod-table" style={{ tableLayout:"fixed", width:"100%" }}>
-              <thead><tr>
-                <th style={{ width:18 }}></th>
-                <th style={{ width:"48%" }}>{t("discovery.field_title")}</th>
-                <th style={{ width:"14%", textAlign:"center" }}>{t("discovery.capture_source_label")}</th>
-                <th style={{ width:"12%", textAlign:"center" }}>{t("discovery.capture_journey_stage_label")}</th>
-                <th style={{ width:"10%", textAlign:"center" }}>{t("discovery.capture_lifecycle_label")}</th>
-                <th style={{ width:"4%", textAlign:"center" }}>P</th>
-                <th style={{ width:"12%", textAlign:"center", fontSize:8, letterSpacing:1 }}>{t("discovery.capture_readiness_label")}</th>
-              </tr></thead>
-              <tbody>
-                {pagedOpps.map(o=>{
-                  const isActive=selectedOpp?.id===o.id; const sc=statusColor(o.status);
-                  return <tr key={o.id} style={{ cursor:"pointer", background:isActive?`${sc}12`:"transparent", borderLeft:isActive?`3px solid ${sc}`:"3px solid transparent", transition:"background 0.15s" }} onClick={()=>{ setSelectedOpp(o); setViewStage(JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(o)]); navigate(`/modules/opportunity-journey/${o.id}`); }}>
-                    <td style={{ padding:"0 6px" }}><div style={{ width:8, height:8, borderRadius:"50%", background:isActive?sc:"rgba(120,153,176,0.25)", boxShadow:isActive?`0 0 8px ${sc}88`:"none", transition:"all 0.2s" }} /></td>
-                    <td style={{ overflow:"hidden" }}>
-                      <strong style={{ display:"block", fontSize:12, color:isActive?"#e0eaff":"#c8dce8", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{o.title}</strong>
-                      {o.identified_at&&<div style={{ fontSize:9, color:"#556677", marginTop:1 }}>{o.identified_at}</div>}
-                    </td>
-                    <td style={{ color:"#7899b0", fontSize:10, textAlign:"center", wordBreak:"break-word" }}>
-                      {o.source_type
-                        ? t(`discovery.source_type_${o.source_type}`, { defaultValue:o.source_type.replace(/_/g," ").toUpperCase() })
-                        : (o.origin ? t(`discovery.origin_${o.origin}`, { defaultValue:o.origin }) : "—")}
-                    </td>
-                    <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(getDisplayedJourneyStage(o) ?? "discover")}44`, color:statusColor(getDisplayedJourneyStage(o) ?? "discover"), background:`${statusColor(getDisplayedJourneyStage(o) ?? "discover")}0d` }}>{formatStageLabel(t, JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(o)])}</span></td>
-                    <td style={{ whiteSpace:"nowrap", textAlign:"center" }}><span style={{ fontSize:9, letterSpacing:1, padding:"2px 7px", borderRadius:2, border:`1px solid ${statusColor(o.lifecycle_status ?? "active")}44`, color:statusColor(o.lifecycle_status ?? "active"), background:`${statusColor(o.lifecycle_status ?? "active")}0d` }}>{(o.lifecycle_status ?? "active").replace(/_/g," ").toUpperCase()}</span></td>
-                    <td style={{ textAlign:"center", color:isActive?"#e0eaff":"#7899b0", fontSize:12, fontWeight:700 }}>{o.priority}</td>
-                    <td style={{ textAlign:"center", fontSize:9, color:"#7899b0", wordBreak:"break-word" }}>{o.latest_assessment?.recommendation ? o.latest_assessment.recommendation.replace(/_/g," ").toUpperCase() : t("discovery.readiness_not_assessed")}</td>
-                  </tr>;
-                })}
-              </tbody>
-            </table>
-          </div>
+      {error && <div className="mod-error" style={{ marginBottom:12 }}>⚠ {error}</div>}
 
-          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, marginBottom:16, fontSize:10, color:"#7899b0" }}>
-            <span>
-              {((oppPage - 1) * oppPageSize) + 1}-{Math.min(oppPage * oppPageSize, opps.length)} / {opps.length}
-            </span>
-            <div style={{ display:"flex", gap:8, alignItems:"center" }}>
-              <button className="btn-icon" style={{ fontSize:9, padding:"4px 8px" }} disabled={oppPage===1} onClick={()=>setOppPage(p=>Math.max(1,p-1))}>
-                {t("backlog.btn_prev")}
-              </button>
-              <span style={{ minWidth:70, textAlign:"center" }}>{oppPage} {t("backlog.pagination_of")} {totalOppPages}</span>
-              <button className="btn-icon" style={{ fontSize:9, padding:"4px 8px" }} disabled={oppPage===totalOppPages} onClick={()=>setOppPage(p=>Math.min(totalOppPages,p+1))}>
-                {t("backlog.btn_next")}
-              </button>
-            </div>
-          </div>
+      <div style={{ border:`1px solid ${bdr}`, borderRadius:3, overflow:"hidden" }}>
+        <table className="mod-table">
+          <thead>
+            <tr>
+              <th>{t("discovery.field_title")}</th>
+              <th>{t("discovery.field_origin")}</th>
+              <th>{t("discovery.field_status")}</th>
+              <th>{t("discovery.field_priority")}</th>
+              <th>{t("discovery.current_stage_label")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pagedOpps.length === 0 ? (
+              <tr><td colSpan={5} style={{ textAlign:"center", color:"#7899b0" }}>—</td></tr>
+            ) : pagedOpps.map(opp=>(
+              <tr key={opp.id} style={{ cursor:"pointer" }} onClick={()=>navigate(`/modules/opportunity-journey/${opp.id}`)}>
+                <td>{opp.title}</td>
+                <td>{opp.origin ? t(`discovery.origin_${opp.origin}`, { defaultValue:opp.origin }) : "—"}</td>
+                <td><Badge v={opp.status} /></td>
+                <td>P{opp.priority}</td>
+                <td>{formatStageLabel(t, JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(opp)])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
+      {totalOppPages > 1 && (
+        <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:12 }}>
+          <button className="btn-icon" onClick={()=>setOppPage(p=>Math.max(1,p-1))} disabled={oppPage===1}>{t("backlog.btn_prev")}</button>
+          <span style={{ fontSize:11, color:"#7899b0", alignSelf:"center" }}>{oppPage}/{totalOppPages}</span>
+          <button className="btn-icon" onClick={()=>setOppPage(p=>Math.min(totalOppPages,p+1))} disabled={oppPage===totalOppPages}>{t("backlog.btn_next")}</button>
         </div>
       )}
 
-      {oppModal==="new"&&(
+      {oppModal === "new" && (
         <div className="mod-overlay" onClick={()=>setOppModal(null)}>
-          <div className="mod-modal" style={{ maxWidth:780 }} onClick={e=>e.stopPropagation()}>
-            <div className="mod-modal__header"><div><span className="mod-modal__eyebrow">// OPPORTUNITY JOURNEY //</span><h3 className="mod-modal__title">{t("discovery.modal_new_opp")} <span>{t("discovery.modal_opp_subtitle")}</span></h3></div><button className="mod-modal__close" onClick={()=>setOppModal(null)}>✕</button></div>
-            <div className="mod-modal__body" style={{ overflowY:"auto", maxHeight:"70vh" }}>
-              <Fld lbl={t("discovery.field_title")}><input className="mod-input" value={oppForm.title} onChange={e=>setOppForm(p=>({...p,title:e.target.value}))} placeholder={t("discovery.placeholder_title")} /></Fld>
-              <Fld lbl={t("discovery.field_description")}><textarea className="mod-textarea" style={{ minHeight:64 }} value={oppForm.description} onChange={e=>setOppForm(p=>({...p,description:e.target.value}))} placeholder={t("discovery.placeholder_description")} /></Fld>
+          <div className="mod-modal" onClick={e=>e.stopPropagation()}>
+            <div className="mod-modal__header">
+              <div>
+                <span className="mod-modal__eyebrow">{t("discovery.eyebrow")}</span>
+                <h3 className="mod-modal__title">{t("discovery.modal_new_opp_title")}</h3>
+              </div>
+              <button className="mod-modal__close" onClick={()=>setOppModal(null)}>✕</button>
+            </div>
+            <div className="mod-modal__body">
+              <Fld lbl={t("discovery.field_title")}><input className="mod-input" value={oppForm.title} onChange={e=>setOppForm(p=>({...p,title:e.target.value}))} /></Fld>
+              <Fld lbl={t("discovery.field_description")}><textarea className="mod-textarea" value={oppForm.description} onChange={e=>setOppForm(p=>({...p,description:e.target.value}))} /></Fld>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
-                <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={oppForm.origin} onChange={e=>setOppForm(p=>({...p,origin:e.target.value}))}><option value="">— {t("discovery.placeholder_origin")} —</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{t(`discovery.origin_${k}`)}</option>)}</select></Fld>
+                <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={oppForm.origin} onChange={e=>setOppForm(p=>({...p,origin:e.target.value}))}><option value="">—</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{t(`discovery.origin_${k}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={oppForm.impacted_area_id} onChange={e=>setOppForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={oppForm.responsible_po_id} onChange={e=>setOppForm(p=>({...p,responsible_po_id:e.target.value}))}><option value="">—</option>{poOptions.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
-                <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={toDateInputValue(oppForm.identified_at)} onChange={e=>setOppForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
+                <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={oppForm.identified_at} onChange={e=>setOppForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
                 <Fld lbl={t("discovery.field_status")}><select className="mod-select" value={oppForm.status} onChange={e=>setOppForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_priority")}><div className="influence-grid">{[1,2,3,4,5].map(n=><button key={n} type="button" className={`influence-btn ${oppForm.priority===n?"influence-btn--active":""}`} onClick={()=>setOppForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>
               </div>
             </div>
             <div className="mod-modal__footer">
               <button className="btn-cancel" onClick={()=>setOppModal(null)}>{t("discovery.btn_cancel")}</button>
-              <button className="btn-save" onClick={saveNewOpp} disabled={saving}>{saving?t("discovery.btn_saving"):t("discovery.btn_save")}</button>
+              <button className="btn-save" onClick={saveNewOpp} disabled={saving || !productId}>{saving?t("discovery.btn_saving"):t("discovery.btn_save")}</button>
             </div>
           </div>
         </div>
       )}
 
-      {detailModal&&(
+      {detailModal && (
         <OppDetailModal
           opp={detailModal.opp}
           initialMode={detailModal.mode}
           onClose={()=>setDetailModal(null)}
-          onSaved={(updated)=>{ setSelectedOpp(updated); setOpps(p=>p.map(o=>o.id===updated.id?updated:o)); setDetailModal(null); }}
+          onSaved={(updated)=>{
+            setOpps(p=>p.map(o=>o.id===updated.id?updated:o));
+            if(selectedOpp?.id===updated.id) setSelectedOpp(updated);
+          }}
           bizAreas={bizAreas}
           oppStakeholders={oppStakeholders}
         />

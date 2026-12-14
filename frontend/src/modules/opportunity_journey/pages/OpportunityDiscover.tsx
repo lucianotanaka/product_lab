@@ -1299,6 +1299,7 @@ function getDiscoverSectionStatus(
 
 export function OpportunityDiscover(props: OpportunityDiscoverProps) {
   const { t } = useTranslation();
+  const [activeUnderstandTab, setActiveUnderstandTab] = React.useState<"problem_statement" | "affected_areas" | "jtbd">("problem_statement");
   const {
     activeDiscoverSection,
     setActiveDiscoverSection,
@@ -1588,6 +1589,19 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
   const insightActiveId = viewingInsightId || editingInsightId;
   const discoverSkip = phaseSkips.discover ?? null;
   const activeDiscoverSectionSkip = getDiscoverSectionSkip(phaseSkips, activeDiscoverSection);
+  const understandTabButtonStyle = (active: boolean): React.CSSProperties => ({
+    fontSize: 9,
+    padding: "7px 12px",
+    cursor: "pointer",
+    letterSpacing: 1,
+    fontFamily: "var(--font-mono,monospace)",
+    borderRadius: 2,
+    border: `1px solid ${active ? "#2d7aad" : "rgba(0,212,255,0.18)"}`,
+    background: active ? "#1a4a6b" : "transparent",
+    color: active ? "#e0f0ff" : "#7899b0",
+    fontWeight: active ? 700 : 400,
+    transition: "all 0.15s",
+  });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -1795,8 +1809,6 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
 
       <div
         style={{
-          maxHeight: "calc(100vh - 280px)",
-          overflowY: "auto",
           paddingRight: 8,
           opacity: discoverSkip ? 0.65 : 1,
           pointerEvents: discoverSkip ? "none" : "auto",
@@ -1810,122 +1822,167 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div
                 style={{
-                  border: "1px solid rgba(0,212,255,0.10)",
-                  background: "rgba(0,212,255,0.015)",
-                  padding: 14,
-                  borderRadius: 3,
+                  display: "flex",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  paddingBottom: 4,
                 }}
               >
-                <div style={{ fontSize: 10, color: "#00d4ff", letterSpacing: 1, marginBottom: 10 }}>
-                  {t("discovery.problem_title")}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12, marginTop: 12 }}>
-                  <TextAreaField
-                    label={t("discovery.problem_observed")}
-                    info={understandProblemObservedInfoText}
-                    value={problemForm.observed_problem}
-                    onChange={(value) =>
-                      setProblemForm((current) => ({ ...current, observed_problem: value }))
-                    }
-                  />
-                  <TextAreaField
-                    label={t("discovery.problem_who")}
-                    info={understandProblemWhoInfoText}
-                    value={problemForm.who_is_affected}
-                    onChange={(value) =>
-                      setProblemForm((current) => ({ ...current, who_is_affected: value }))
-                    }
-                  />
-                  <TextAreaField
-                    label={t("discovery.problem_impact")}
-                    info={understandProblemImpactInfoText}
-                    value={problemForm.current_impact}
-                    onChange={(value) =>
-                      setProblemForm((current) => ({ ...current, current_impact: value }))
-                    }
-                  />
-                  <TextAreaField
-                    label={t("discovery.problem_evidence")}
-                    info={understandProblemEvidenceInfoText}
-                    value={problemForm.available_evidence}
-                    onChange={(value) =>
-                      setProblemForm((current) => ({ ...current, available_evidence: value }))
-                    }
-                  />
-                  <TextAreaField
-                    label={t("discovery.problem_consequence")}
-                    info={understandProblemConsequenceInfoText}
-                    value={problemForm.consequence_of_inaction}
-                    onChange={(value) =>
-                      setProblemForm((current) => ({
-                        ...current,
-                        consequence_of_inaction: value,
-                      }))
-                    }
-                  />
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    alignItems: "center",
-                    gap: 12,
-                    marginTop: 12,
-                    flexWrap: "wrap",
-                  }}
+                <button
+                  type="button"
+                  style={understandTabButtonStyle(activeUnderstandTab === "problem_statement")}
+                  onClick={() => setActiveUnderstandTab("problem_statement")}
                 >
-                  <button
-                    className="btn-save"
-                    onClick={() => void saveProblemStatement()}
-                    disabled={!canSaveProblemStatement}
-                  >
-                    {t("discovery.problem_btn_save")}
-                  </button>
-                </div>
+                  {t("discovery.problem_title")}
+                </button>
+                <button
+                  type="button"
+                  style={understandTabButtonStyle(activeUnderstandTab === "affected_areas")}
+                  onClick={() => setActiveUnderstandTab("affected_areas")}
+                >
+                  {t("discovery.understand_affected_areas_title")}
+                </button>
+                <button
+                  type="button"
+                  style={understandTabButtonStyle(activeUnderstandTab === "jtbd")}
+                  onClick={() => setActiveUnderstandTab("jtbd")}
+                >
+                  {t("discovery.tab_jtbd")}
+                </button>
               </div>
 
-              <AffectedAreasCard
-                problem={problemStatement}
-                form={affectedAreaForm}
-                hasPersistedProblemStatement={hasPersistedProblemStatement}
-                bizAreas={bizAreas}
-                isEditing={!!editingAffectedAreaId}
-                onStartAdd={() => {
-                  setAffectedAreaForm(EMPTY_AFFECTED_AREA_FORM);
+              <div
+                style={{
+                  maxHeight: "calc(100vh - 420px)",
+                  overflowY: "auto",
+                  paddingRight: 6,
                 }}
-                onSelectArea={startEditAffectedArea}
-                onDeleteArea={(area) => void deleteAffectedArea(area)}
-                onChangeForm={(next) => setAffectedAreaForm((current) => ({ ...current, ...next }))}
-                onSave={() => void saveAffectedArea()}
-              />
+              >
+                {activeUnderstandTab === "problem_statement" && (
+                  <div
+                    style={{
+                      border: "1px solid rgba(0,212,255,0.10)",
+                      background: "rgba(0,212,255,0.015)",
+                      padding: 14,
+                      borderRadius: 3,
+                    }}
+                  >
+                  <div style={{ fontSize: 10, color: "#00d4ff", letterSpacing: 1, marginBottom: 10 }}>
+                    {t("discovery.problem_title")}
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12, marginTop: 12 }}>
+                    <TextAreaField
+                      label={t("discovery.problem_observed")}
+                      info={understandProblemObservedInfoText}
+                      value={problemForm.observed_problem}
+                      onChange={(value) =>
+                        setProblemForm((current) => ({ ...current, observed_problem: value }))
+                      }
+                    />
+                    <TextAreaField
+                      label={t("discovery.problem_who")}
+                      info={understandProblemWhoInfoText}
+                      value={problemForm.who_is_affected}
+                      onChange={(value) =>
+                        setProblemForm((current) => ({ ...current, who_is_affected: value }))
+                      }
+                    />
+                    <TextAreaField
+                      label={t("discovery.problem_impact")}
+                      info={understandProblemImpactInfoText}
+                      value={problemForm.current_impact}
+                      onChange={(value) =>
+                        setProblemForm((current) => ({ ...current, current_impact: value }))
+                      }
+                    />
+                    <TextAreaField
+                      label={t("discovery.problem_evidence")}
+                      info={understandProblemEvidenceInfoText}
+                      value={problemForm.available_evidence}
+                      onChange={(value) =>
+                        setProblemForm((current) => ({ ...current, available_evidence: value }))
+                      }
+                    />
+                    <TextAreaField
+                      label={t("discovery.problem_consequence")}
+                      info={understandProblemConsequenceInfoText}
+                      value={problemForm.consequence_of_inaction}
+                      onChange={(value) =>
+                        setProblemForm((current) => ({
+                          ...current,
+                          consequence_of_inaction: value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "flex-end",
+                      alignItems: "center",
+                      gap: 12,
+                      marginTop: 12,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <button
+                      className="btn-save"
+                      onClick={() => void saveProblemStatement()}
+                      disabled={!canSaveProblemStatement}
+                    >
+                      {t("discovery.problem_btn_save")}
+                    </button>
+                  </div>
+                </div>
+              )}
 
-              <JTBDCard
-                items={jtbdItems}
-                form={jtbdForm}
-                editingId={editingJTBDId}
-                onChangeForm={(next) => setJtbdForm((current) => ({ ...current, ...next }))}
-                onSave={() => void (editingJTBDId ? saveJTBD() : createJTBD())}
-                onDelete={(item) => void deleteJTBD(item)}
-                onSelectItem={(item) => {
-                  setEditingJTBDId(item.id);
-                  setJtbdForm({
-                    description: item.description || "",
-                    job_type: (item as unknown as { job_type?: string }).job_type || "functional",
-                    priority: item.priority || 3,
-                    frequency: (item as unknown as { frequency?: string }).frequency || "",
-                    context: item.content || "",
-                    expected_result:
-                      (item as unknown as { expected_result?: string }).expected_result || "",
-                    impacted_area_id: String(
-                      (item as unknown as { impacted_area_id?: number }).impacted_area_id || "",
-                    ),
-                  });
-                }}
-                onStartAdd={() => {
-                  setEditingJTBDId(null);
-                  setJtbdForm(EMPTY_JTBD_FORM);
-                }}
-              />
+              {activeUnderstandTab === "affected_areas" && (
+                <AffectedAreasCard
+                  problem={problemStatement}
+                  form={affectedAreaForm}
+                  hasPersistedProblemStatement={hasPersistedProblemStatement}
+                  bizAreas={bizAreas}
+                  isEditing={!!editingAffectedAreaId}
+                  onStartAdd={() => {
+                    setAffectedAreaForm(EMPTY_AFFECTED_AREA_FORM);
+                  }}
+                  onSelectArea={startEditAffectedArea}
+                  onDeleteArea={(area) => void deleteAffectedArea(area)}
+                  onChangeForm={(next) => setAffectedAreaForm((current) => ({ ...current, ...next }))}
+                  onSave={() => void saveAffectedArea()}
+                />
+              )}
+
+                {activeUnderstandTab === "jtbd" && (
+                  <JTBDCard
+                    items={jtbdItems}
+                    form={jtbdForm}
+                    editingId={editingJTBDId}
+                    onChangeForm={(next) => setJtbdForm((current) => ({ ...current, ...next }))}
+                    onSave={() => void (editingJTBDId ? saveJTBD() : createJTBD())}
+                    onDelete={(item) => void deleteJTBD(item)}
+                    onSelectItem={(item) => {
+                      setEditingJTBDId(item.id);
+                      setJtbdForm({
+                        description: item.description || "",
+                        job_type: (item as unknown as { job_type?: string }).job_type || "functional",
+                        priority: item.priority || 3,
+                        frequency: (item as unknown as { frequency?: string }).frequency || "",
+                        context: item.content || "",
+                        expected_result:
+                          (item as unknown as { expected_result?: string }).expected_result || "",
+                        impacted_area_id: String(
+                          (item as unknown as { impacted_area_id?: number }).impacted_area_id || "",
+                        ),
+                      });
+                    }}
+                    onStartAdd={() => {
+                      setEditingJTBDId(null);
+                      setJtbdForm(EMPTY_JTBD_FORM);
+                    }}
+                  />
+                )}
+              </div>
 
               <LinkedModuleCard
                 title={t("modules_section.modules.process_mapping.title")}
