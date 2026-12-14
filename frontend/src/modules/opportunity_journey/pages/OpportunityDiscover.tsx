@@ -486,6 +486,7 @@ function AffectedAreasCard({
 }) {
   const { t } = useTranslation();
   const [activeAreaIndex, setActiveAreaIndex] = React.useState(0);
+  const [isCreating, setIsCreating] = React.useState(false);
   const affectedAreas = problem?.affected_areas ?? [];
 
   React.useEffect(() => {
@@ -495,6 +496,12 @@ function AffectedAreasCard({
     }
     setActiveAreaIndex((current) => Math.min(current, affectedAreas.length - 1));
   }, [affectedAreas.length]);
+
+  React.useEffect(() => {
+    if (isEditing) {
+      setIsCreating(false);
+    }
+  }, [isEditing]);
 
   const safeIndex = affectedAreas.length ? Math.min(activeAreaIndex, affectedAreas.length - 1) : 0;
   const activeArea = affectedAreas[safeIndex];
@@ -510,7 +517,7 @@ function AffectedAreasCard({
   const primaryActionLabel = isEditing
     ? t("discovery.understand_save_changes")
     : t("discovery.understand_add_affected_area");
-  const effectiveIsEditing = isEditing || !!form.area_id || !!form.description.trim();
+  const effectiveIsEditing = isEditing || isCreating || !!form.area_id || !!form.description.trim();
 
   return (
     <div
@@ -570,7 +577,14 @@ function AffectedAreasCard({
               </button>
             </div>
           )}
-          <button className="btn-icon" style={{ fontSize: 8, padding: "3px 8px" }} onClick={onStartAdd}>
+          <button
+            className="btn-icon"
+            style={{ fontSize: 8, padding: "3px 8px" }}
+            onClick={() => {
+              setIsCreating(true);
+              onStartAdd();
+            }}
+          >
             {t("discovery.understand_btn_add")}
           </button>
         </div>
@@ -669,7 +683,7 @@ function AffectedAreasCard({
             {effectiveIsEditing ? t("discovery.understand_affected_area_editing_hint") : ""}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {activeArea && onDeleteArea && (
+            {!isCreating && activeArea && onDeleteArea && (
               <button
                 className="btn-save"
                 style={{
@@ -685,7 +699,10 @@ function AffectedAreasCard({
             {effectiveIsEditing && (
               <button
                 className="btn-save"
-                onClick={onSave}
+                onClick={() => {
+                  void onSave();
+                  setIsCreating(false);
+                }}
                 disabled={!hasPersistedProblemStatement || !form.area_id}
               >
                 {primaryActionLabel}

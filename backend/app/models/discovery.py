@@ -278,7 +278,7 @@ class DiscoveryProblemStatement(Base):
     __tablename__ = "discovery_problem_statements"
 
     id                      = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id          = Column(String(36), nullable=False, index=True)
+    opportunity_id          = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     observed_problem        = Column(Text)
     who_is_affected         = Column(Text)
     current_impact          = Column(Text)
@@ -310,7 +310,7 @@ class DiscoveryJTBD(Base):
 
     id               = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     product_id       = Column(Integer, nullable=False, index=True)
-    opportunity_id   = Column(String(36), nullable=True, index=True)
+    opportunity_id   = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=True, index=True)
     description      = Column(Text, nullable=False)
     job_type         = Column(SAE(JobType), default=JobType.principal, nullable=False)
     priority         = Column(Integer, default=3)
@@ -381,7 +381,7 @@ class DiscoveryResearch(Base):
     __tablename__ = "discovery_research"
 
     id                 = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id     = Column(String(36), nullable=False, index=True)
+    opportunity_id     = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     research_type      = Column(SAE(ResearchType), nullable=False)
     template_id        = Column(String(36), ForeignKey("research_templates.id", ondelete="SET NULL"), nullable=True)
     participants       = Column(Text)
@@ -409,7 +409,7 @@ class DiscoveryInsight(Base):
     __tablename__ = "discovery_insights"
 
     id                  = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id      = Column(String(36), nullable=False, index=True)
+    opportunity_id      = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     research_id         = Column(String(36), nullable=True, index=True)
     insight             = Column(Text, nullable=False)
     affected_audience   = Column(Text)
@@ -428,7 +428,7 @@ class DiscoveryAssumption(Base):
     __tablename__ = "discovery_assumptions"
 
     id                = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id    = Column(String(36), nullable=False, index=True)
+    opportunity_id    = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     hypothesis        = Column(Text, nullable=False)
     assumption_type   = Column(SAE(AssumptionType), nullable=False)
     impact            = Column(SAE(ImpactLevel), default=ImpactLevel.medium, nullable=False)
@@ -447,7 +447,7 @@ class DiscoverySolutionIdea(Base):
     __tablename__ = "discovery_solution_ideas"
 
     id                   = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id       = Column(String(36), nullable=False, index=True)
+    opportunity_id       = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     idea                 = Column(String(300), nullable=False)
     description          = Column(Text)
     related_problem      = Column(Text)
@@ -467,7 +467,7 @@ class DiscoveryExperiment(Base):
     __tablename__ = "discovery_experiments"
 
     id               = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id   = Column(String(36), nullable=False, index=True)
+    opportunity_id   = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     assumption_id    = Column(String(36), nullable=True, index=True)
     method           = Column(SAE(ExperimentMethod), nullable=False)
     participants     = Column(Text)
@@ -488,7 +488,7 @@ class DiscoverySuccessMetric(Base):
     __tablename__ = "discovery_success_metrics"
 
     id                    = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    opportunity_id        = Column(String(36), nullable=False, index=True)
+    opportunity_id        = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     metric                = Column(String(300), nullable=False)
     metric_type           = Column(SAE(MetricType), nullable=False)
     status                = Column(SAE(SuccessMetricStatus), default=SuccessMetricStatus.draft, nullable=False)
