@@ -485,6 +485,7 @@
     "team_select_role": "Seleccione un rol",
     "team_role_area_manager": "Gerente del Área",
     "team_role_adoption": "Adopción",
+    "team_role_product_designer": "Diseñador de Producto",
     "team_product_section": "// ROL EN ESTE PRODUTO //",
     "team_confirm_remove": "¿Eliminar este miembro del producto?",
     "team_err_save": "Error al guardar miembro",

@@ -489,6 +489,7 @@
     "team_select_role": "Select a role",
     "team_role_area_manager": "Area Manager",
     "team_role_adoption": "Adoption",
+    "team_role_product_designer": "Product Designer",
     "team_product_section": "// ROLE IN THIS PRODUCT //",
     "team_confirm_remove": "Remove this member from the product?",
     "team_err_save": "Error saving member",

@@ -485,6 +485,7 @@
     "team_select_role": "Selecione um papel",
     "team_role_area_manager": "Gerente da Área",
     "team_role_adoption": "Adoção",
+    "team_role_product_designer": "Designer de Produto",
     "team_product_section": "// PAPEL NESTE PRODUTO //",
     "team_confirm_remove": "Remover este membro do produto?",
     "team_err_save": "Erro ao salvar membro",

@@ -77,6 +77,7 @@ const TEAM_ROLES = [
   "Data Engineer","Data Governance Analyst","Data Steward","Data Quality Analyst","Data Architect",
   "AI Engineer","ML Engineer","LLM Engineer","MLOps Engineer","Prompt Engineer",
   "Scrum Master","Product Owner","Architect","Project Manager",
+  "Area Manager","Adoption","Product Designer",
 ];
 const STATUSES = ["open", "in_progress", "done", "blocked", "cancelled"];
 const SPRINT_STATUSES = ["planned", "active", "completed", "cancelled"];
@@ -89,11 +90,22 @@ const BACKLOG_PAGE_SIZE_STORAGE_KEY = "pl_backlog_rows_per_page";
 
 export default function BacklogPage() {
   const { t } = useTranslation();
-  const teamRoles = [
-    ...TEAM_ROLES,
-    t("backlog.team_role_area_manager", { defaultValue: "Area Manager" }),
-    t("backlog.team_role_adoption", { defaultValue: "Adoption" }),
-  ];
+  const teamRoles = TEAM_ROLES.map((value) => ({
+    value,
+    label:
+      value === "Area Manager"
+        ? t("backlog.team_role_area_manager", { defaultValue: "Area Manager" })
+        : value === "Adoption"
+          ? t("backlog.team_role_adoption", { defaultValue: "Adoption" })
+          : value === "Product Designer"
+            ? t("backlog.team_role_product_designer", { defaultValue: "Product Designer" })
+            : value,
+  }));
+  const getTeamRoleLabel = (role?: string | null) => {
+    if (!role) return "—";
+    const found = teamRoles.find((item) => item.value === role);
+    return found?.label ?? role;
+  };
   const location = useLocation();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"items" | "sprints" | "team" | "network">("items");
@@ -1030,7 +1042,7 @@ export default function BacklogPage() {
                   return (
                     <tr key={m.member_id}>
                       <td><strong>{m.full_name}</strong>{m.email && <div style={{ fontSize: 10, color: DIM, marginTop: 1 }}>{m.email}</div>}</td>
-                      <td style={{ color: DIM, fontSize: 11 }}>{assoc?.role || "—"}</td>
+                      <td style={{ color: DIM, fontSize: 11 }}>{getTeamRoleLabel(assoc?.role)}</td>
                       <td><span style={{ fontSize: 10, letterSpacing: 1, color: "#00e5cc", border: "1px solid rgba(0,229,204,0.3)", padding: "2px 6px" }}>{m.resource_type.toUpperCase()}</span></td>
                       <td style={{ color: DIM, fontSize: 11 }}>{m.department || "—"}</td>
                       <td style={{ color: DIM, fontSize: 11 }}>{assoc?.start_date ? assoc.start_date.slice(0,10) : "—"}{assoc?.start_date && assoc?.end_date ? " → " : ""}{assoc?.end_date ? assoc.end_date.slice(0,10) : ""}</td>
@@ -1670,7 +1682,7 @@ export default function BacklogPage() {
                     <label className="mod-field__label">{t("backlog.team_col_role")}</label>
                     <select className="mod-select" value={linkRole} onChange={e => setLinkRole(e.target.value)}>
                       <option value="">— {t("backlog.team_select_role")} —</option>
-                      {teamRoles.map(r => <option key={r} value={r}>{r}</option>)}
+                      {teamRoles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                     </select>
                   </div>
                   <div className="mod-field-row" style={{ marginTop: 6 }}>
@@ -1721,7 +1733,7 @@ export default function BacklogPage() {
                     <label className="mod-field__label">{t("backlog.team_col_role")}</label>
                     <select className="mod-select" value={teamForm.role} onChange={e => setTeamForm(f=>({...f,role:e.target.value}))}>
                       <option value="">— {t("backlog.team_select_role")} —</option>
-                      {teamRoles.map(r => <option key={r} value={r}>{r}</option>)}
+                      {teamRoles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                     </select>
                   </div>
                   <div className="mod-field-row" style={{ marginTop: 6 }}>
