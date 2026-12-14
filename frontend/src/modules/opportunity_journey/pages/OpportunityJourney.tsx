@@ -77,7 +77,8 @@ interface LinkedRiskItem {
   created_at?:string;
   updated_at?:string;
 }
-interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; created_at?:string; linked_risks?:LinkedRiskItem[]; }
+interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; frequency?:string; created_at?:string; linked_risks?:LinkedRiskItem[]; }
+interface JTBDDisplayItem extends DiscoveryItem { title?:string; status?:string; description?:string; }
 interface ResearchTemplateSummary { id:string; research_type:string; name:string; description?:string|null; objective?:string|null; when_to_use?:string|null; expected_outputs?:string|null; opening_script?:string|null; reference?:string|null; version?:string; is_active?:boolean; sort_order?:number; }
 interface ResearchAnswerOut { id:string; research_id:string; question_id?:string|null; custom_question?:string|null; answer?:string|null; status:string; section?:string|null; question_text?:string|null; hint?:string|null; question_type?:string|null; sort_order?:number|null; }
 interface VpcCanvasSummary { id:string; name:string; description?:string; opportunity_id?:string|null; created_at?:string; }
@@ -2116,6 +2117,56 @@ export default function OpportunityJourney() {
     }
   };
 
+  const jtbdItemsForDisplay: JTBDDisplayItem[] = jtbdItems.map((item, index) => ({
+    ...item,
+    title: item.name || item.title || `JTBD ${index + 1}`,
+    status: undefined,
+    description: [
+      (item as unknown as { job_type?: string }).job_type
+        ? String((item as unknown as { job_type?: string }).job_type).replace(/_/g, " ").toUpperCase()
+        : "",
+      item.frequency ? String(item.frequency).replace(/_/g, " ").toUpperCase() : "",
+      item.priority ? `P${item.priority}` : "",
+      item.content || "",
+    ]
+      .filter(hasMeaningfulText)
+      .join(" - "),
+  }));
+  const jtbdActiveId = editingJTBDId;
+  const activeJTBDItem = jtbdActiveId
+    ? jtbdItems.find(item => item.id === jtbdActiveId) ?? null
+    : null;
+  const activeJTBDIndex = jtbdActiveId ? jtbdItems.findIndex(item => item.id === jtbdActiveId) : -1;
+  const jtbdPageSize = 3;
+  const jtbdTotalPages = Math.max(1, Math.ceil(jtbdItems.length / jtbdPageSize));
+  const safeJTBDPageIndex = Math.min(solutionNavIndex, Math.max(0, jtbdTotalPages - 1));
+  const jtbdWindowStart = safeJTBDPageIndex * jtbdPageSize;
+  const showJTBDNavigation = jtbdItems.length > jtbdPageSize;
+  const jtbdPaginationLabel = jtbdItems.length
+    ? `${(activeJTBDIndex >= 0 ? activeJTBDIndex : jtbdWindowStart) + 1}/${jtbdItems.length}`
+    : undefined;
+  const hasJTBDPrev = jtbdActiveId && activeJTBDIndex >= 0 ? activeJTBDIndex > 0 : jtbdItems.length > jtbdPageSize && safeJTBDPageIndex > 0;
+  const hasJTBDNext = jtbdActiveId && activeJTBDIndex >= 0 ? activeJTBDIndex < jtbdItems.length - 1 : jtbdItems.length > jtbdPageSize && safeJTBDPageIndex < jtbdTotalPages - 1;
+  const visibleJTBDItems = jtbdActiveId
+    ? jtbdItemsForDisplay.filter(item => item.id === jtbdActiveId)
+    : jtbdItemsForDisplay.slice(jtbdWindowStart, jtbdWindowStart + jtbdPageSize);
+  const loadedJTBDForm = activeJTBDItem
+    ? {
+        name: activeJTBDItem.name || activeJTBDItem.title || "",
+        description: activeJTBDItem.description || "",
+        job_type: (activeJTBDItem as unknown as { job_type?: string }).job_type || "principal",
+        priority: activeJTBDItem.priority || 3,
+        frequency: (activeJTBDItem as unknown as { frequency?: string }).frequency || "",
+        context: activeJTBDItem.content || "",
+        expected_result:
+          (activeJTBDItem as unknown as { expected_result?: string }).expected_result || "",
+        impacted_area_id: String(
+          (activeJTBDItem as unknown as { impacted_area_id?: number }).impacted_area_id || "",
+        ),
+      }
+    : EMPTY_JTBD_FORM;
+  const jtbdDirty = !!editingJTBDId && JSON.stringify(jtbdForm) !== JSON.stringify(loadedJTBDForm);
+
   const focusedResearchId = editingResearchId || viewingResearchId;
   const activeResearchItem = focusedResearchId
     ? researchItems.find(item=>item.id===focusedResearchId) ?? null
@@ -2728,11 +2779,23 @@ export default function OpportunityJourney() {
                   saveAffectedArea={saveAffectedArea}
                   EMPTY_AFFECTED_AREA_FORM={EMPTY_AFFECTED_AREA_FORM}
                   jtbdItems={jtbdItems}
+                  jtbdItemsForDisplay={jtbdItemsForDisplay}
                   jtbdForm={jtbdForm}
                   setJtbdForm={setJtbdForm}
                   editingJTBDId={editingJTBDId}
                   setEditingJTBDId={setEditingJTBDId}
                   createJTBD={createJTBD}
+                  jtbdNavIndex={solutionNavIndex}
+                  setJtbdNavIndex={setSolutionNavIndex}
+                  showJTBDNavigation={showJTBDNavigation}
+                  safeJTBDPageIndex={safeJTBDPageIndex}
+                  jtbdTotalPages={jtbdTotalPages}
+                  hasJTBDPrev={hasJTBDPrev}
+                  hasJTBDNext={hasJTBDNext}
+                  visibleJTBDItems={visibleJTBDItems}
+                  jtbdPaginationLabel={jtbdPaginationLabel}
+                  activeJTBDItem={activeJTBDItem}
+                  jtbdDirty={jtbdDirty}
                   saveJTBD={saveJTBD}
                   deleteJTBD={deleteJTBD}
                   EMPTY_JTBD_FORM={EMPTY_JTBD_FORM}

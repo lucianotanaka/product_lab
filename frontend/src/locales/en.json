@@ -1437,6 +1437,7 @@
     "understand_jtbd_new": "NEW JTBD",
     "understand_priority_label": "PRIORITY",
     "understand_frequency_label": "FREQUENCY",
+    "understand_frequency_continuous": "CONTINUOUS",
     "understand_frequency_daily": "DAILY",
     "understand_frequency_weekly": "WEEKLY",
     "understand_frequency_monthly": "MONTHLY",

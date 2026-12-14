@@ -222,6 +222,12 @@ interface ResearchDisplayItem extends DiscoveryItem {
   description?: string;
 }
 
+interface JTBDDisplayItem extends DiscoveryItem {
+  title?: string;
+  status?: string;
+  description?: string;
+}
+
 interface OpportunityDiscoverProps {
   selectedOpp: Opp;
   activeDiscoverSection: DiscoverSection;
@@ -244,6 +250,7 @@ interface OpportunityDiscoverProps {
   saveAffectedArea: () => Promise<void>;
   EMPTY_AFFECTED_AREA_FORM: AffectedAreaFormState;
   jtbdItems: DiscoveryItem[];
+  jtbdItemsForDisplay: JTBDDisplayItem[];
   jtbdForm: JTBDFormState;
   setJtbdForm: React.Dispatch<React.SetStateAction<JTBDFormState>>;
   editingJTBDId: string | null;
@@ -252,6 +259,17 @@ interface OpportunityDiscoverProps {
   saveJTBD: () => Promise<void>;
   deleteJTBD: (item: DiscoveryItem) => Promise<void>;
   EMPTY_JTBD_FORM: JTBDFormState;
+  jtbdNavIndex: number;
+  setJtbdNavIndex: React.Dispatch<React.SetStateAction<number>>;
+  showJTBDNavigation: boolean;
+  safeJTBDPageIndex: number;
+  jtbdTotalPages: number;
+  hasJTBDPrev: boolean;
+  hasJTBDNext: boolean;
+  visibleJTBDItems: JTBDDisplayItem[];
+  jtbdPaginationLabel?: string;
+  activeJTBDItem: DiscoveryItem | null;
+  jtbdDirty: boolean;
   navigate: (path: string) => void;
   showResearchForm: boolean;
   setShowResearchForm: React.Dispatch<React.SetStateAction<boolean>>;
@@ -720,23 +738,46 @@ function JTBDCard({
   items,
   form,
   editingId,
+  setNavIndex,
+  showNavigation,
+  safePageIndex,
+  totalPages,
+  hasPrev,
+  hasNext,
+  visibleItems,
+  paginationLabel,
+  activeItem,
+  dirty,
   onChangeForm,
   onSave,
   onDelete,
   onSelectItem,
   onStartAdd,
+  onClose,
 }: {
   items: DiscoveryItem[];
+  itemsForDisplay: JTBDDisplayItem[];
   form: JTBDFormState;
   editingId: string | null;
+  navIndex: number;
+  setNavIndex: React.Dispatch<React.SetStateAction<number>>;
+  showNavigation: boolean;
+  safePageIndex: number;
+  totalPages: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+  visibleItems: JTBDDisplayItem[];
+  paginationLabel?: string;
+  activeItem: DiscoveryItem | null;
+  dirty: boolean;
   onChangeForm: (next: Partial<JTBDFormState>) => void;
   onSave: () => void;
   onDelete: (item: DiscoveryItem) => void;
   onSelectItem: (item: DiscoveryItem) => void;
   onStartAdd: () => void;
+  onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [activeIndex, setActiveIndex] = React.useState(0);
   const [showInfo, setShowInfo] = React.useState(false);
 
   const jtbdJobTypes = [
@@ -759,20 +800,7 @@ function JTBDCard({
 
   const jtbdInfoText = t("discovery.understand_jtbd_info_body");
 
-  React.useEffect(() => {
-    if (items.length === 0) {
-      setActiveIndex(0);
-      return;
-    }
-    setActiveIndex((current) => Math.min(current, items.length - 1));
-  }, [items.length]);
-
-  const safeIndex = items.length ? Math.min(activeIndex, items.length - 1) : 0;
-  const activeItem = items[safeIndex];
   const effectiveIsEditing = editingId || !!activeItem;
-  const formTitle = activeItem
-    ? `${t("discovery.understand_affected_area_editing_prefix")} ${((activeItem.name || activeItem.title || "JTBD").substring(0, 40)).toUpperCase()}${((activeItem.name || activeItem.title || "").length > 40) ? "…" : ""}`
-    : t("discovery.understand_jtbd_new");
 
   return (
     <div
@@ -820,43 +848,40 @@ function JTBDCard({
           </button>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {items.length > 1 && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <button
-                type="button"
-                className="btn-icon"
-                style={{ fontSize: 8, padding: "3px 6px" }}
-                onClick={() => {
-                  const nextIndex = Math.max(0, safeIndex - 1);
-                  setActiveIndex(nextIndex);
-                  onSelectItem(items[nextIndex]);
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {!editingId && showNavigation && (
+              <ItemNavigator
+                currentIndex={safePageIndex}
+                total={totalPages}
+                canPrev={hasPrev}
+                canNext={hasNext}
+                prevLabel={t("backlog.btn_prev")}
+                nextLabel={t("backlog.btn_next")}
+                onPrev={() => {
+                  if (!hasPrev) return;
+                  setNavIndex((index) => Math.max(0, index - 1));
                 }}
-                disabled={safeIndex === 0}
-              >
-                ◀
-              </button>
-              <span style={{ fontSize: 9, color: "#7899b0", minWidth: 52, textAlign: "center" }}>
-                {safeIndex + 1} / {items.length}
-              </span>
-              <button
-                type="button"
-                className="btn-icon"
-                style={{ fontSize: 8, padding: "3px 6px" }}
-                onClick={() => {
-                  const nextIndex = Math.min(items.length - 1, safeIndex + 1);
-                  setActiveIndex(nextIndex);
-                  onSelectItem(items[nextIndex]);
+                onNext={() => {
+                  if (!hasNext) return;
+                  setNavIndex((index) => Math.min(totalPages - 1, index + 1));
                 }}
-                disabled={safeIndex === items.length - 1}
+              />
+            )}
+            {(editingId || activeItem) && (
+              <button
+                className="btn-icon"
+                style={{ fontSize: 8, padding: "3px 8px" }}
+                onClick={onClose}
               >
-                ▶
+                {t("discovery.btn_close")}
               </button>
-            </div>
-          )}
-          {items.length === 1 && <span style={{ fontSize: 9, color: "#7899b0" }}>1 / 1</span>}
-          <button className="btn-icon" style={{ fontSize: 8, padding: "3px 8px" }} onClick={onStartAdd}>
-            {t("discovery.understand_btn_add")}
-          </button>
+            )}
+            {!editingId && !activeItem && (
+              <button className="btn-icon" style={{ fontSize: 8, padding: "3px 8px" }} onClick={onStartAdd}>
+                {t("discovery.understand_btn_add")}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -895,23 +920,22 @@ function JTBDCard({
         </div>
       )}
 
-      {items.length === 0 && (
-        <div style={{ marginBottom: 12 }}>
-          <EmptyState message={t("discovery.understand_jtbd_empty")} />
-        </div>
-      )}
+      <DataList
+        items={visibleItems}
+        emptyMessage={t("discovery.understand_jtbd_empty")}
+        onView={(item) => {
+          if (editingId === item.id) return;
+          onSelectItem(item);
+        }}
+        onDelete={(item) => void onDelete(item)}
+        activeItemId={editingId}
+        activeLabel={t("discovery.jtbd_active_item_label", { defaultValue: "ACTIVE JTBD" })}
+        paginationLabel={paginationLabel}
+        showOnlyActiveItem={false}
+      />
 
-      <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12 }}>
-        <div
-          style={{
-            fontSize: 9,
-            color: effectiveIsEditing ? "#9fdfff" : "#7899b0",
-            letterSpacing: 1,
-            marginBottom: 10,
-          }}
-        >
-          {formTitle}
-        </div>
+      {(editingId || items.length === 0) && (
+        <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12, marginTop: 12 }}>
 
         <div
           style={{
@@ -999,6 +1023,7 @@ function JTBDCard({
               onChange={(e) => onChangeForm({ frequency: e.target.value })}
             >
               <option value="">—</option>
+              <option value="continuous">{t("discovery.understand_frequency_continuous")}</option>
               <option value="daily">{t("discovery.understand_frequency_daily")}</option>
               <option value="weekly">{t("discovery.understand_frequency_weekly")}</option>
               <option value="monthly">{t("discovery.understand_frequency_monthly")}</option>
@@ -1062,27 +1087,17 @@ function JTBDCard({
             {effectiveIsEditing ? t("discovery.understand_jtbd_editing_hint") : ""}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {activeItem && (
-              <button
-                className="btn-save"
-                style={{
-                  background: "rgba(255,70,100,0.12)",
-                  border: "1px solid rgba(255,70,100,0.4)",
-                  color: "#ff7788",
-                }}
-                onClick={() => onDelete(activeItem)}
-              >
-                DEL
-              </button>
-            )}
-            {(effectiveIsEditing || form.name.trim() || form.description.trim()) && (
-              <button className="btn-save" onClick={onSave} disabled={!form.name.trim() || !form.description.trim()}>
-                {activeItem ? t("discovery.understand_save_changes") : t("discovery.understand_add_jtbd")}
-              </button>
-            )}
+            <button
+              className="btn-save"
+              onClick={onSave}
+              disabled={editingId ? !dirty : !form.name.trim() || !form.description.trim()}
+            >
+              {editingId ? t("discovery.understand_save_changes") : t("discovery.understand_add_jtbd")}
+            </button>
           </div>
         </div>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1352,11 +1367,23 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
     saveAffectedArea,
     EMPTY_AFFECTED_AREA_FORM,
     jtbdItems,
+    jtbdItemsForDisplay,
     jtbdForm,
     setJtbdForm,
     editingJTBDId,
     setEditingJTBDId,
     createJTBD,
+    jtbdNavIndex,
+    setJtbdNavIndex,
+    showJTBDNavigation,
+    safeJTBDPageIndex,
+    jtbdTotalPages,
+    hasJTBDPrev,
+    hasJTBDNext,
+    visibleJTBDItems,
+    jtbdPaginationLabel,
+    activeJTBDItem,
+    jtbdDirty,
     saveJTBD,
     deleteJTBD,
     EMPTY_JTBD_FORM,
@@ -1987,8 +2014,20 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                 {activeUnderstandTab === "jtbd" && (
                   <JTBDCard
                     items={jtbdItems}
+                    itemsForDisplay={jtbdItemsForDisplay}
                     form={jtbdForm}
                     editingId={editingJTBDId}
+                    navIndex={jtbdNavIndex}
+                    setNavIndex={setJtbdNavIndex}
+                    showNavigation={showJTBDNavigation}
+                    safePageIndex={safeJTBDPageIndex}
+                    totalPages={jtbdTotalPages}
+                    hasPrev={hasJTBDPrev}
+                    hasNext={hasJTBDNext}
+                    visibleItems={visibleJTBDItems}
+                    paginationLabel={jtbdPaginationLabel}
+                    activeItem={activeJTBDItem}
+                    dirty={jtbdDirty}
                     onChangeForm={(next) => setJtbdForm((current) => ({ ...current, ...next }))}
                     onSave={() => void (editingJTBDId ? saveJTBD() : createJTBD())}
                     onDelete={(item) => void deleteJTBD(item)}
@@ -2009,6 +2048,10 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                       });
                     }}
                     onStartAdd={() => {
+                      setEditingJTBDId(null);
+                      setJtbdForm(EMPTY_JTBD_FORM);
+                    }}
+                    onClose={() => {
                       setEditingJTBDId(null);
                       setJtbdForm(EMPTY_JTBD_FORM);
                     }}
