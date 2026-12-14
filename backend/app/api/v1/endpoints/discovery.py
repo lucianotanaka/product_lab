@@ -290,7 +290,7 @@ class JTBDCreate(BaseModel):
     opportunity_id: Optional[str] = None
     name: str
     description: str
-    job_type: JobType = JobType.principal
+    job_type: JobType = JobType.functional
     priority: int = Field(default=3, ge=1, le=5)
     frequency: Optional[str] = None
     context: Optional[str] = None
