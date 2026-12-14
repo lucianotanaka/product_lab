@@ -2856,11 +2856,17 @@ CREATE TABLE public.stakeholders (
 	is_active bool DEFAULT true NULL,
 	created_at timestamp DEFAULT CURRENT_TIMESTAMP NULL,
 	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NULL,
-	product_id int4 NULL,
 	"role" varchar(255) NULL,
 	influence int4 NULL,
 	interest int4 NULL,
 	company_id int4 NULL,
+	power_level int2 NULL,
+	alignment_level int2 NULL,
+	risk_level int2 NULL,
+	sentiment varchar(50) NULL,
+	expectation text NULL,
+	concern text NULL,
+	strategy text NULL,
 	CONSTRAINT stakeholders_full_name_not_null NOT NULL full_name,
 	CONSTRAINT stakeholders_pkey PRIMARY KEY (stakeholder_id),
 	CONSTRAINT stakeholders_stakeholder_id_not_null NOT NULL stakeholder_id,
@@ -3386,141 +3392,6 @@ CREATE TABLE public.discovery_opportunity_areas (
 );
 CREATE INDEX idx_opp_areas_area ON public.discovery_opportunity_areas USING btree (area_id);
 CREATE INDEX idx_opp_areas_opp ON public.discovery_opportunity_areas USING btree (opportunity_id);
-
-
--- public.discovery_problem_statements definition
-
--- Drop table
-
--- DROP TABLE public.discovery_problem_statements;
-
-CREATE TABLE public.discovery_problem_statements (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	observed_problem text NULL,
-	who_is_affected text NULL,
-	current_impact text NULL,
-	available_evidence text NULL,
-	consequence_of_inaction text NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT discovery_problem_statements_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_problem_statements_id_not_null NOT NULL id,
-	CONSTRAINT discovery_problem_statements_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_problem_statements_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_problem_statements_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT uq_disco_ps_opportunity UNIQUE (opportunity_id),
-	CONSTRAINT fk_disco_ps_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_disco_ps_opp ON public.discovery_problem_statements USING btree (opportunity_id);
-
-
--- public.discovery_research definition
-
--- Drop table
-
--- DROP TABLE public.discovery_research;
-
-CREATE TABLE public.discovery_research (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	research_type public.research_type NOT NULL,
-	participants text NULL,
-	research_date date NULL,
-	questions text NULL,
-	findings text NULL,
-	evidence text NULL,
-	"source" varchar(300) NULL,
-	reliability public.reliability_level DEFAULT 'medium'::reliability_level NOT NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	template_id varchar(36) NULL,
-	objective text NULL,
-	research_questions text NULL,
-	consent_obtained bool DEFAULT false NULL,
-	duration_minutes int4 NULL,
-	context text NULL,
-	summary text NULL,
-	session_status varchar(20) DEFAULT 'planned'::character varying NOT NULL,
-	CONSTRAINT discovery_research_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_research_id_not_null NOT NULL id,
-	CONSTRAINT discovery_research_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_research_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_research_reliability_not_null NOT NULL reliability,
-	CONSTRAINT discovery_research_research_type_not_null NOT NULL research_type,
-	CONSTRAINT discovery_research_session_status_not_null NOT NULL session_status,
-	CONSTRAINT discovery_research_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT discovery_research_template_id_fkey FOREIGN KEY (template_id) REFERENCES public.research_templates(id) ON DELETE SET NULL,
-	CONSTRAINT fk_disco_research_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_disco_research_opp ON public.discovery_research USING btree (opportunity_id);
-CREATE INDEX idx_disco_research_type ON public.discovery_research USING btree (research_type);
-
-
--- public.discovery_solution_ideas definition
-
--- Drop table
-
--- DROP TABLE public.discovery_solution_ideas;
-
-CREATE TABLE public.discovery_solution_ideas (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	idea varchar(300) NOT NULL,
-	description text NULL,
-	related_problem text NULL,
-	expected_benefit text NULL,
-	estimated_complexity public.solution_complexity DEFAULT 'medium'::solution_complexity NOT NULL,
-	risks text NULL,
-	dependencies text NULL,
-	status public.solution_status DEFAULT 'idea'::solution_status NOT NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT discovery_solution_ideas_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_solution_ideas_estimated_complexity_not_null NOT NULL estimated_complexity,
-	CONSTRAINT discovery_solution_ideas_id_not_null NOT NULL id,
-	CONSTRAINT discovery_solution_ideas_idea_not_null NOT NULL idea,
-	CONSTRAINT discovery_solution_ideas_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_solution_ideas_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_solution_ideas_status_not_null NOT NULL status,
-	CONSTRAINT discovery_solution_ideas_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT fk_disco_solution_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_disco_solution_opp ON public.discovery_solution_ideas USING btree (opportunity_id);
-CREATE INDEX idx_disco_solution_status ON public.discovery_solution_ideas USING btree (status);
-
-
--- public.discovery_success_metrics definition
-
--- Drop table
-
--- DROP TABLE public.discovery_success_metrics;
-
-CREATE TABLE public.discovery_success_metrics (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	metric varchar(300) NOT NULL,
-	metric_type public.metric_type NOT NULL,
-	baseline varchar(200) NULL,
-	"target" varchar(200) NULL,
-	data_source varchar(200) NULL,
-	measurement_frequency varchar(100) NULL,
-	responsible varchar(150) NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	status varchar(30) DEFAULT 'draft'::character varying NOT NULL,
-	CONSTRAINT discovery_success_metrics_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_success_metrics_id_not_null NOT NULL id,
-	CONSTRAINT discovery_success_metrics_metric_not_null NOT NULL metric,
-	CONSTRAINT discovery_success_metrics_metric_type_not_null NOT NULL metric_type,
-	CONSTRAINT discovery_success_metrics_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_success_metrics_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_success_metrics_status_not_null NOT NULL status,
-	CONSTRAINT discovery_success_metrics_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT fk_disco_metric_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_disco_metric_opp ON public.discovery_success_metrics USING btree (opportunity_id);
-CREATE INDEX idx_disco_metric_type ON public.discovery_success_metrics USING btree (metric_type);
 
 
 -- public.integration_connections definition
@@ -4260,35 +4131,6 @@ update
     public.requirementverification for each row execute function fn_set_updated_at();
 
 
--- public.research_answers definition
-
--- Drop table
-
--- DROP TABLE public.research_answers;
-
-CREATE TABLE public.research_answers (
-	id varchar(36) NOT NULL,
-	research_id varchar(36) NOT NULL,
-	question_id varchar(36) NULL,
-	custom_question text NULL,
-	answer text NULL,
-	status varchar(20) DEFAULT 'pending'::character varying NOT NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NULL,
-	"section" varchar(20) DEFAULT 'during'::character varying NOT NULL,
-	sort_order int4 DEFAULT 0 NOT NULL,
-	CONSTRAINT research_answers_id_not_null NOT NULL id,
-	CONSTRAINT research_answers_pkey PRIMARY KEY (id),
-	CONSTRAINT research_answers_research_id_not_null NOT NULL research_id,
-	CONSTRAINT research_answers_section_not_null NOT NULL section,
-	CONSTRAINT research_answers_sort_order_not_null NOT NULL sort_order,
-	CONSTRAINT research_answers_status_not_null NOT NULL status,
-	CONSTRAINT research_answers_question_id_fkey FOREIGN KEY (question_id) REFERENCES public.research_template_questions(id) ON DELETE SET NULL,
-	CONSTRAINT research_answers_research_id_fkey FOREIGN KEY (research_id) REFERENCES public.discovery_research(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_research_answers_question ON public.research_answers USING btree (question_id);
-CREATE INDEX idx_research_answers_research ON public.research_answers USING btree (research_id);
-
-
 -- public.risks definition
 
 -- Drop table
@@ -4925,261 +4767,6 @@ CREATE INDEX idx_decisions_status ON public.decisions USING btree (status);
 CREATE INDEX ix_decisions_product_id ON public.decisions USING btree (product_id);
 
 
--- public.discovery_assumptions definition
-
--- Drop table
-
--- DROP TABLE public.discovery_assumptions;
-
-CREATE TABLE public.discovery_assumptions (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	hypothesis text NOT NULL,
-	assumption_type public.assumption_type NOT NULL,
-	impact public.impact_level DEFAULT 'medium'::impact_level NOT NULL,
-	uncertainty_level public.uncertainty_level DEFAULT 'high'::uncertainty_level NOT NULL,
-	existing_evidence text NULL,
-	validation_method text NULL,
-	status public.assumption_status DEFAULT 'unvalidated'::assumption_status NOT NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT discovery_assumptions_assumption_type_not_null NOT NULL assumption_type,
-	CONSTRAINT discovery_assumptions_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_assumptions_hypothesis_not_null NOT NULL hypothesis,
-	CONSTRAINT discovery_assumptions_id_not_null NOT NULL id,
-	CONSTRAINT discovery_assumptions_impact_not_null NOT NULL impact,
-	CONSTRAINT discovery_assumptions_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_assumptions_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_assumptions_status_not_null NOT NULL status,
-	CONSTRAINT discovery_assumptions_uncertainty_level_not_null NOT NULL uncertainty_level,
-	CONSTRAINT discovery_assumptions_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT fk_disco_assumption_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_disco_assumption_opp ON public.discovery_assumptions USING btree (opportunity_id);
-CREATE INDEX idx_disco_assumption_status ON public.discovery_assumptions USING btree (status);
-
-
--- public.discovery_business_cases definition
-
--- Drop table
-
--- DROP TABLE public.discovery_business_cases;
-
-CREATE TABLE public.discovery_business_cases (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	product_id int4 NOT NULL,
-	title varchar(300) NOT NULL,
-	executive_summary text NULL,
-	problem_statement text NULL,
-	current_scenario text NULL,
-	proposed_solution text NULL,
-	expected_benefits text NULL,
-	strategic_alignment text NULL,
-	financial_impact text NULL,
-	estimated_cost varchar(120) NULL,
-	estimated_effort varchar(120) NULL,
-	risks_summary text NULL,
-	dependencies_summary text NULL,
-	assumptions text NULL,
-	"constraints" text NULL,
-	go_no_go_recommendation text NULL,
-	status public.businesscasestatus NOT NULL,
-	approved_by int4 NULL,
-	approved_at timestamp NULL,
-	created_by int4 NULL,
-	created_at timestamp NOT NULL,
-	updated_by int4 NULL,
-	updated_at timestamp NOT NULL,
-	is_deleted bool NOT NULL,
-	success_metrics text NULL, -- Success metrics / KPIs used to evaluate the expected outcome of the opportunity.
-	baseline text NULL, -- Current baseline used as reference before implementation.
-	target_outcome text NULL, -- Target outcome expected after implementation.
-	alternatives_considered text NULL, -- Alternative options considered during evaluation.
-	recommended_option text NULL, -- Recommended option among the evaluated alternatives.
-	why_this_option text NULL, -- Explanation of why the recommended option was selected.
-	consequence_of_inaction text NULL, -- Expected consequence of not acting on the opportunity.
-	cost_of_delay text NULL, -- Estimated cost of delay if implementation is postponed.
-	key_stakeholders text NULL, -- Key stakeholders impacted by or involved in the opportunity.
-	critical_dependencies text NULL, -- Critical dependencies that may affect feasibility or delivery.
-	dependency_readiness text NULL, -- Readiness level of critical dependencies.
-	risk_mitigation_plan text NULL, -- Mitigation plan for identified risks.
-	contingency_plan text NULL, -- Contingency actions if major risks materialize.
-	implementation_horizon varchar(120) NULL, -- Expected implementation horizon for the opportunity.
-	time_to_value varchar(120) NULL, -- Estimated time until value realization.
-	decision_rationale text NULL, -- Executive rationale supporting the final recommendation or decision.
-	evidence_strength varchar(60) NULL, -- Strength of supporting evidence behind the business case.
-	confidence_level varchar(60) NULL, -- Confidence level in the business case assumptions and expected outcomes.
-	owner_name varchar(200) NULL, -- Person accountable for the business case.
-	sponsor_name varchar(200) NULL, -- Executive sponsor associated with the business case.
-	CONSTRAINT discovery_business_cases_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_business_cases_id_not_null NOT NULL id,
-	CONSTRAINT discovery_business_cases_is_deleted_not_null NOT NULL is_deleted,
-	CONSTRAINT discovery_business_cases_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_business_cases_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_business_cases_product_id_not_null NOT NULL product_id,
-	CONSTRAINT discovery_business_cases_status_not_null NOT NULL status,
-	CONSTRAINT discovery_business_cases_title_not_null NOT NULL title,
-	CONSTRAINT discovery_business_cases_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT discovery_business_cases_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
-);
-CREATE UNIQUE INDEX ix_discovery_business_cases_opportunity_id ON public.discovery_business_cases USING btree (opportunity_id);
-CREATE INDEX ix_discovery_business_cases_product_id ON public.discovery_business_cases USING btree (product_id);
-
--- Column comments
-
-COMMENT ON COLUMN public.discovery_business_cases.success_metrics IS 'Success metrics / KPIs used to evaluate the expected outcome of the opportunity.';
-COMMENT ON COLUMN public.discovery_business_cases.baseline IS 'Current baseline used as reference before implementation.';
-COMMENT ON COLUMN public.discovery_business_cases.target_outcome IS 'Target outcome expected after implementation.';
-COMMENT ON COLUMN public.discovery_business_cases.alternatives_considered IS 'Alternative options considered during evaluation.';
-COMMENT ON COLUMN public.discovery_business_cases.recommended_option IS 'Recommended option among the evaluated alternatives.';
-COMMENT ON COLUMN public.discovery_business_cases.why_this_option IS 'Explanation of why the recommended option was selected.';
-COMMENT ON COLUMN public.discovery_business_cases.consequence_of_inaction IS 'Expected consequence of not acting on the opportunity.';
-COMMENT ON COLUMN public.discovery_business_cases.cost_of_delay IS 'Estimated cost of delay if implementation is postponed.';
-COMMENT ON COLUMN public.discovery_business_cases.key_stakeholders IS 'Key stakeholders impacted by or involved in the opportunity.';
-COMMENT ON COLUMN public.discovery_business_cases.critical_dependencies IS 'Critical dependencies that may affect feasibility or delivery.';
-COMMENT ON COLUMN public.discovery_business_cases.dependency_readiness IS 'Readiness level of critical dependencies.';
-COMMENT ON COLUMN public.discovery_business_cases.risk_mitigation_plan IS 'Mitigation plan for identified risks.';
-COMMENT ON COLUMN public.discovery_business_cases.contingency_plan IS 'Contingency actions if major risks materialize.';
-COMMENT ON COLUMN public.discovery_business_cases.implementation_horizon IS 'Expected implementation horizon for the opportunity.';
-COMMENT ON COLUMN public.discovery_business_cases.time_to_value IS 'Estimated time until value realization.';
-COMMENT ON COLUMN public.discovery_business_cases.decision_rationale IS 'Executive rationale supporting the final recommendation or decision.';
-COMMENT ON COLUMN public.discovery_business_cases.evidence_strength IS 'Strength of supporting evidence behind the business case.';
-COMMENT ON COLUMN public.discovery_business_cases.confidence_level IS 'Confidence level in the business case assumptions and expected outcomes.';
-COMMENT ON COLUMN public.discovery_business_cases.owner_name IS 'Person accountable for the business case.';
-COMMENT ON COLUMN public.discovery_business_cases.sponsor_name IS 'Executive sponsor associated with the business case.';
-
-
--- public.discovery_experiments definition
-
--- Drop table
-
--- DROP TABLE public.discovery_experiments;
-
-CREATE TABLE public.discovery_experiments (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	assumption_id varchar(36) NULL,
-	"method" public.experiment_method NOT NULL,
-	participants text NULL,
-	success_criteria text NULL,
-	"result" text NULL,
-	evidence text NULL,
-	conclusion text NULL,
-	next_action text NULL,
-	status public.experiment_status DEFAULT 'planned'::experiment_status NOT NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT discovery_experiments_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_experiments_id_not_null NOT NULL id,
-	CONSTRAINT discovery_experiments_method_not_null NOT NULL method,
-	CONSTRAINT discovery_experiments_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_experiments_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_experiments_status_not_null NOT NULL status,
-	CONSTRAINT discovery_experiments_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT fk_disco_experiment_assumption FOREIGN KEY (assumption_id) REFERENCES public.discovery_assumptions(id) ON DELETE SET NULL,
-	CONSTRAINT fk_disco_experiment_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_disco_experiment_assumption ON public.discovery_experiments USING btree (assumption_id);
-CREATE INDEX idx_disco_experiment_opp ON public.discovery_experiments USING btree (opportunity_id);
-CREATE INDEX idx_disco_experiment_status ON public.discovery_experiments USING btree (status);
-
-
--- public.discovery_insights definition
-
--- Drop table
-
--- DROP TABLE public.discovery_insights;
-
-CREATE TABLE public.discovery_insights (
-	id varchar(36) NOT NULL,
-	opportunity_id varchar(36) NOT NULL,
-	research_id varchar(36) NULL,
-	insight text NOT NULL,
-	affected_audience text NULL,
-	impact public.impact_level DEFAULT 'medium'::impact_level NOT NULL,
-	observed_frequency varchar(100) NULL,
-	confidence public.confidence_level DEFAULT 'medium'::confidence_level NOT NULL,
-	product_implication text NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT discovery_insights_confidence_not_null NOT NULL confidence,
-	CONSTRAINT discovery_insights_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_insights_id_not_null NOT NULL id,
-	CONSTRAINT discovery_insights_impact_not_null NOT NULL impact,
-	CONSTRAINT discovery_insights_insight_not_null NOT NULL insight,
-	CONSTRAINT discovery_insights_opportunity_id_not_null NOT NULL opportunity_id,
-	CONSTRAINT discovery_insights_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_insights_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT fk_disco_insight_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE,
-	CONSTRAINT fk_disco_insight_research FOREIGN KEY (research_id) REFERENCES public.discovery_research(id) ON DELETE SET NULL
-);
-CREATE INDEX idx_disco_insight_opp ON public.discovery_insights USING btree (opportunity_id);
-CREATE INDEX idx_disco_insight_research ON public.discovery_insights USING btree (research_id);
-
-
--- public.discovery_jtbd definition
-
--- Drop table
-
--- DROP TABLE public.discovery_jtbd;
-
-CREATE TABLE public.discovery_jtbd (
-	id varchar(36) NOT NULL,
-	product_id int4 NOT NULL,
-	opportunity_id varchar(36) NULL,
-	description text NOT NULL,
-	job_type public.job_type DEFAULT 'principal'::job_type NOT NULL,
-	priority int4 DEFAULT 3 NOT NULL,
-	frequency varchar(100) NULL,
-	context text NULL,
-	expected_result text NULL,
-	vpc_item_id varchar(36) NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	impacted_area_id int4 NULL,
-	CONSTRAINT discovery_jtbd_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_jtbd_description_not_null NOT NULL description,
-	CONSTRAINT discovery_jtbd_id_not_null NOT NULL id,
-	CONSTRAINT discovery_jtbd_job_type_not_null NOT NULL job_type,
-	CONSTRAINT discovery_jtbd_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_jtbd_priority_not_null NOT NULL priority,
-	CONSTRAINT discovery_jtbd_product_id_not_null NOT NULL product_id,
-	CONSTRAINT discovery_jtbd_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT fk_disco_jtbd_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE SET NULL,
-	CONSTRAINT fk_disco_jtbd_product FOREIGN KEY (product_id) REFERENCES public.products(product_id) ON DELETE CASCADE,
-	CONSTRAINT fk_jtbd_area FOREIGN KEY (impacted_area_id) REFERENCES public.business_areas(id) ON DELETE SET NULL
-);
-CREATE INDEX idx_disco_jtbd_opp ON public.discovery_jtbd USING btree (opportunity_id);
-CREATE INDEX idx_disco_jtbd_product ON public.discovery_jtbd USING btree (product_id);
-CREATE INDEX idx_jtbd_area ON public.discovery_jtbd USING btree (impacted_area_id);
-
-
--- public.discovery_problem_affected_areas definition
-
--- Drop table
-
--- DROP TABLE public.discovery_problem_affected_areas;
-
-CREATE TABLE public.discovery_problem_affected_areas (
-	id varchar(36) DEFAULT gen_random_uuid()::text NOT NULL,
-	problem_statement_id varchar(36) NOT NULL,
-	area_id int4 NOT NULL,
-	impact_type varchar(20) DEFAULT 'direct'::character varying NOT NULL,
-	description text NULL,
-	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT discovery_problem_affected_areas_area_id_not_null NOT NULL area_id,
-	CONSTRAINT discovery_problem_affected_areas_created_at_not_null NOT NULL created_at,
-	CONSTRAINT discovery_problem_affected_areas_id_not_null NOT NULL id,
-	CONSTRAINT discovery_problem_affected_areas_impact_type_not_null NOT NULL impact_type,
-	CONSTRAINT discovery_problem_affected_areas_pkey PRIMARY KEY (id),
-	CONSTRAINT discovery_problem_affected_areas_problem_statement_id_not_null NOT NULL problem_statement_id,
-	CONSTRAINT uq_ps_area UNIQUE (problem_statement_id, area_id),
-	CONSTRAINT fk_ps_area_area FOREIGN KEY (area_id) REFERENCES public.business_areas(id) ON DELETE CASCADE,
-	CONSTRAINT fk_ps_area_ps FOREIGN KEY (problem_statement_id) REFERENCES public.discovery_problem_statements(id) ON DELETE CASCADE
-);
-
-
 -- public.execution_evidences definition
 
 -- Drop table
@@ -5228,7 +4815,7 @@ CREATE TABLE public.opportunities (
 	title varchar(300) NOT NULL,
 	description text NULL,
 	impacted_area_id int4 NULL,
-	responsible_stakeholder_id int4 NULL,
+	responsible_po_id int4 NULL,
 	identified_at date NULL,
 	status varchar(50) DEFAULT 'identified'::character varying NOT NULL,
 	journey_stage varchar(30) DEFAULT 'intake'::character varying NOT NULL,
@@ -5515,69 +5102,6 @@ CREATE TABLE public.processnoderelation (
 CREATE INDEX ix_processnoderel_entity ON public.processnoderelation USING btree (entity_type, entity_id);
 CREATE INDEX ix_processnoderel_node ON public.processnoderelation USING btree (node_id);
 CREATE UNIQUE INDEX uq_processnoderel ON public.processnoderelation USING btree (node_id, entity_type, entity_id, COALESCE(relation_type, ''::character varying));
-
-
--- public.project_charters definition
-
--- Drop table
-
--- DROP TABLE public.project_charters;
-
-CREATE TABLE public.project_charters (
-	id varchar(36) NOT NULL,
-	business_case_id varchar(36) NULL,
-	opportunity_id varchar(36) NULL,
-	roadmap_item_id varchar(36) NULL,
-	product_id int4 NOT NULL,
-	project_name varchar(300) NOT NULL,
-	project_purpose text NULL,
-	business_objective text NULL,
-	objectives text NULL,
-	scope_in text NULL,
-	scope_out text NULL,
-	success_criteria text NULL,
-	high_level_requirements text NULL,
-	major_deliverables text NULL,
-	high_level_timeline text NULL,
-	budget_summary text NULL,
-	risks_summary text NULL,
-	assumptions_constraints text NULL,
-	sponsor_name varchar(200) NULL,
-	project_manager_name varchar(200) NULL,
-	status public.charterstatus NOT NULL,
-	approved_by int4 NULL,
-	approved_at timestamp NULL,
-	created_by int4 NULL,
-	created_at timestamp NOT NULL,
-	updated_by int4 NULL,
-	updated_at timestamp NOT NULL,
-	is_deleted bool NOT NULL,
-	problem_statement text NULL,
-	expected_outcomes text NULL,
-	key_dependencies text NULL,
-	key_restrictions text NULL,
-	out_of_scope text NULL,
-	success_measures text NULL,
-	execution_approach text NULL,
-	charter_completion_status varchar(30) DEFAULT 'draft'::character varying NOT NULL,
-	CONSTRAINT project_charters_charter_completion_status_not_null NOT NULL charter_completion_status,
-	CONSTRAINT project_charters_created_at_not_null NOT NULL created_at,
-	CONSTRAINT project_charters_id_not_null NOT NULL id,
-	CONSTRAINT project_charters_is_deleted_not_null NOT NULL is_deleted,
-	CONSTRAINT project_charters_pkey PRIMARY KEY (id),
-	CONSTRAINT project_charters_product_id_not_null NOT NULL product_id,
-	CONSTRAINT project_charters_project_name_not_null NOT NULL project_name,
-	CONSTRAINT project_charters_status_not_null NOT NULL status,
-	CONSTRAINT project_charters_updated_at_not_null NOT NULL updated_at,
-	CONSTRAINT project_charters_business_case_id_fkey FOREIGN KEY (business_case_id) REFERENCES public.discovery_business_cases(id) ON DELETE SET NULL,
-	CONSTRAINT project_charters_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE SET NULL,
-	CONSTRAINT project_charters_roadmap_item_id_fkey FOREIGN KEY (roadmap_item_id) REFERENCES public.roadmap_items(id) ON DELETE SET NULL
-);
-CREATE INDEX idx_project_charters_completion_status ON public.project_charters USING btree (charter_completion_status);
-CREATE UNIQUE INDEX ix_project_charters_business_case_id ON public.project_charters USING btree (business_case_id);
-CREATE INDEX ix_project_charters_opportunity_id ON public.project_charters USING btree (opportunity_id);
-CREATE INDEX ix_project_charters_product_id ON public.project_charters USING btree (product_id);
-CREATE INDEX ix_project_charters_roadmap_item_id ON public.project_charters USING btree (roadmap_item_id);
 
 
 -- public.publication_audiences definition
@@ -6109,6 +5633,345 @@ CREATE INDEX idx_decision_versions_created_at ON public.decision_versions USING 
 CREATE INDEX idx_decision_versions_decision_id ON public.decision_versions USING btree (decision_id);
 
 
+-- public.discovery_assumptions definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_assumptions;
+
+CREATE TABLE public.discovery_assumptions (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	hypothesis text NOT NULL,
+	assumption_type public.assumption_type NOT NULL,
+	impact public.impact_level DEFAULT 'medium'::impact_level NOT NULL,
+	uncertainty_level public.uncertainty_level DEFAULT 'high'::uncertainty_level NOT NULL,
+	existing_evidence text NULL,
+	validation_method text NULL,
+	status public.assumption_status DEFAULT 'unvalidated'::assumption_status NOT NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT discovery_assumptions_assumption_type_not_null NOT NULL assumption_type,
+	CONSTRAINT discovery_assumptions_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_assumptions_hypothesis_not_null NOT NULL hypothesis,
+	CONSTRAINT discovery_assumptions_id_not_null NOT NULL id,
+	CONSTRAINT discovery_assumptions_impact_not_null NOT NULL impact,
+	CONSTRAINT discovery_assumptions_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_assumptions_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_assumptions_status_not_null NOT NULL status,
+	CONSTRAINT discovery_assumptions_uncertainty_level_not_null NOT NULL uncertainty_level,
+	CONSTRAINT discovery_assumptions_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT discovery_assumptions_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT fk_disco_assumption_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_disco_assumption_opp ON public.discovery_assumptions USING btree (opportunity_id);
+CREATE INDEX idx_disco_assumption_status ON public.discovery_assumptions USING btree (status);
+
+
+-- public.discovery_business_cases definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_business_cases;
+
+CREATE TABLE public.discovery_business_cases (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	product_id int4 NOT NULL,
+	title varchar(300) NOT NULL,
+	executive_summary text NULL,
+	problem_statement text NULL,
+	current_scenario text NULL,
+	proposed_solution text NULL,
+	expected_benefits text NULL,
+	strategic_alignment text NULL,
+	financial_impact text NULL,
+	estimated_cost varchar(120) NULL,
+	estimated_effort varchar(120) NULL,
+	risks_summary text NULL,
+	dependencies_summary text NULL,
+	assumptions text NULL,
+	"constraints" text NULL,
+	go_no_go_recommendation text NULL,
+	status public.businesscasestatus NOT NULL,
+	approved_by int4 NULL,
+	approved_at timestamp NULL,
+	created_by int4 NULL,
+	created_at timestamp NOT NULL,
+	updated_by int4 NULL,
+	updated_at timestamp NOT NULL,
+	is_deleted bool NOT NULL,
+	success_metrics text NULL, -- Success metrics / KPIs used to evaluate the expected outcome of the opportunity.
+	baseline text NULL, -- Current baseline used as reference before implementation.
+	target_outcome text NULL, -- Target outcome expected after implementation.
+	alternatives_considered text NULL, -- Alternative options considered during evaluation.
+	recommended_option text NULL, -- Recommended option among the evaluated alternatives.
+	why_this_option text NULL, -- Explanation of why the recommended option was selected.
+	consequence_of_inaction text NULL, -- Expected consequence of not acting on the opportunity.
+	cost_of_delay text NULL, -- Estimated cost of delay if implementation is postponed.
+	key_stakeholders text NULL, -- Key stakeholders impacted by or involved in the opportunity.
+	critical_dependencies text NULL, -- Critical dependencies that may affect feasibility or delivery.
+	dependency_readiness text NULL, -- Readiness level of critical dependencies.
+	risk_mitigation_plan text NULL, -- Mitigation plan for identified risks.
+	contingency_plan text NULL, -- Contingency actions if major risks materialize.
+	implementation_horizon varchar(120) NULL, -- Expected implementation horizon for the opportunity.
+	time_to_value varchar(120) NULL, -- Estimated time until value realization.
+	decision_rationale text NULL, -- Executive rationale supporting the final recommendation or decision.
+	evidence_strength varchar(60) NULL, -- Strength of supporting evidence behind the business case.
+	confidence_level varchar(60) NULL, -- Confidence level in the business case assumptions and expected outcomes.
+	owner_name varchar(200) NULL, -- Person accountable for the business case.
+	sponsor_name varchar(200) NULL, -- Executive sponsor associated with the business case.
+	CONSTRAINT discovery_business_cases_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_business_cases_id_not_null NOT NULL id,
+	CONSTRAINT discovery_business_cases_is_deleted_not_null NOT NULL is_deleted,
+	CONSTRAINT discovery_business_cases_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_business_cases_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_business_cases_product_id_not_null NOT NULL product_id,
+	CONSTRAINT discovery_business_cases_status_not_null NOT NULL status,
+	CONSTRAINT discovery_business_cases_title_not_null NOT NULL title,
+	CONSTRAINT discovery_business_cases_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT fk_discovery_business_cases_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX ix_discovery_business_cases_opportunity_id ON public.discovery_business_cases USING btree (opportunity_id);
+CREATE INDEX ix_discovery_business_cases_product_id ON public.discovery_business_cases USING btree (product_id);
+
+-- Column comments
+
+COMMENT ON COLUMN public.discovery_business_cases.success_metrics IS 'Success metrics / KPIs used to evaluate the expected outcome of the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.baseline IS 'Current baseline used as reference before implementation.';
+COMMENT ON COLUMN public.discovery_business_cases.target_outcome IS 'Target outcome expected after implementation.';
+COMMENT ON COLUMN public.discovery_business_cases.alternatives_considered IS 'Alternative options considered during evaluation.';
+COMMENT ON COLUMN public.discovery_business_cases.recommended_option IS 'Recommended option among the evaluated alternatives.';
+COMMENT ON COLUMN public.discovery_business_cases.why_this_option IS 'Explanation of why the recommended option was selected.';
+COMMENT ON COLUMN public.discovery_business_cases.consequence_of_inaction IS 'Expected consequence of not acting on the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.cost_of_delay IS 'Estimated cost of delay if implementation is postponed.';
+COMMENT ON COLUMN public.discovery_business_cases.key_stakeholders IS 'Key stakeholders impacted by or involved in the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.critical_dependencies IS 'Critical dependencies that may affect feasibility or delivery.';
+COMMENT ON COLUMN public.discovery_business_cases.dependency_readiness IS 'Readiness level of critical dependencies.';
+COMMENT ON COLUMN public.discovery_business_cases.risk_mitigation_plan IS 'Mitigation plan for identified risks.';
+COMMENT ON COLUMN public.discovery_business_cases.contingency_plan IS 'Contingency actions if major risks materialize.';
+COMMENT ON COLUMN public.discovery_business_cases.implementation_horizon IS 'Expected implementation horizon for the opportunity.';
+COMMENT ON COLUMN public.discovery_business_cases.time_to_value IS 'Estimated time until value realization.';
+COMMENT ON COLUMN public.discovery_business_cases.decision_rationale IS 'Executive rationale supporting the final recommendation or decision.';
+COMMENT ON COLUMN public.discovery_business_cases.evidence_strength IS 'Strength of supporting evidence behind the business case.';
+COMMENT ON COLUMN public.discovery_business_cases.confidence_level IS 'Confidence level in the business case assumptions and expected outcomes.';
+COMMENT ON COLUMN public.discovery_business_cases.owner_name IS 'Person accountable for the business case.';
+COMMENT ON COLUMN public.discovery_business_cases.sponsor_name IS 'Executive sponsor associated with the business case.';
+
+
+-- public.discovery_experiments definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_experiments;
+
+CREATE TABLE public.discovery_experiments (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	assumption_id varchar(36) NULL,
+	"method" public.experiment_method NOT NULL,
+	participants text NULL,
+	success_criteria text NULL,
+	"result" text NULL,
+	evidence text NULL,
+	conclusion text NULL,
+	next_action text NULL,
+	status public.experiment_status DEFAULT 'planned'::experiment_status NOT NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT discovery_experiments_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_experiments_id_not_null NOT NULL id,
+	CONSTRAINT discovery_experiments_method_not_null NOT NULL method,
+	CONSTRAINT discovery_experiments_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_experiments_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_experiments_status_not_null NOT NULL status,
+	CONSTRAINT discovery_experiments_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT discovery_experiments_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT fk_disco_experiment_assumption FOREIGN KEY (assumption_id) REFERENCES public.discovery_assumptions(id) ON DELETE SET NULL,
+	CONSTRAINT fk_disco_experiment_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_disco_experiment_assumption ON public.discovery_experiments USING btree (assumption_id);
+CREATE INDEX idx_disco_experiment_opp ON public.discovery_experiments USING btree (opportunity_id);
+CREATE INDEX idx_disco_experiment_status ON public.discovery_experiments USING btree (status);
+
+
+-- public.discovery_jtbd definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_jtbd;
+
+CREATE TABLE public.discovery_jtbd (
+	id varchar(36) NOT NULL,
+	product_id int4 NOT NULL,
+	opportunity_id varchar(36) NULL,
+	description text NOT NULL,
+	job_type public.job_type DEFAULT 'principal'::job_type NOT NULL,
+	priority int4 DEFAULT 3 NOT NULL,
+	frequency varchar(100) NULL,
+	context text NULL,
+	expected_result text NULL,
+	vpc_item_id varchar(36) NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	impacted_area_id int4 NULL,
+	"name" varchar(200) NOT NULL,
+	CONSTRAINT discovery_jtbd_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_jtbd_description_not_null NOT NULL description,
+	CONSTRAINT discovery_jtbd_id_not_null NOT NULL id,
+	CONSTRAINT discovery_jtbd_job_type_not_null NOT NULL job_type,
+	CONSTRAINT discovery_jtbd_name_not_null NOT NULL name,
+	CONSTRAINT discovery_jtbd_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_jtbd_priority_not_null NOT NULL priority,
+	CONSTRAINT discovery_jtbd_product_id_not_null NOT NULL product_id,
+	CONSTRAINT discovery_jtbd_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT discovery_jtbd_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT fk_disco_jtbd_product FOREIGN KEY (product_id) REFERENCES public.products(product_id) ON DELETE CASCADE,
+	CONSTRAINT fk_jtbd_area FOREIGN KEY (impacted_area_id) REFERENCES public.business_areas(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_disco_jtbd_opp ON public.discovery_jtbd USING btree (opportunity_id);
+CREATE INDEX idx_disco_jtbd_product ON public.discovery_jtbd USING btree (product_id);
+CREATE INDEX idx_jtbd_area ON public.discovery_jtbd USING btree (impacted_area_id);
+
+
+-- public.discovery_problem_statements definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_problem_statements;
+
+CREATE TABLE public.discovery_problem_statements (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	observed_problem text NULL,
+	who_is_affected text NULL,
+	current_impact text NULL,
+	available_evidence text NULL,
+	consequence_of_inaction text NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT discovery_problem_statements_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_problem_statements_id_not_null NOT NULL id,
+	CONSTRAINT discovery_problem_statements_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_problem_statements_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_problem_statements_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT uq_disco_ps_opportunity UNIQUE (opportunity_id),
+	CONSTRAINT fk_disco_ps_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_disco_ps_opp ON public.discovery_problem_statements USING btree (opportunity_id);
+
+
+-- public.discovery_research definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_research;
+
+CREATE TABLE public.discovery_research (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	research_type public.research_type NOT NULL,
+	participants text NULL,
+	research_date date NULL,
+	questions text NULL,
+	findings text NULL,
+	evidence text NULL,
+	"source" varchar(300) NULL,
+	reliability public.reliability_level DEFAULT 'medium'::reliability_level NOT NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	template_id varchar(36) NULL,
+	objective text NULL,
+	research_questions text NULL,
+	consent_obtained bool DEFAULT false NULL,
+	duration_minutes int4 NULL,
+	context text NULL,
+	summary text NULL,
+	session_status varchar(20) DEFAULT 'planned'::character varying NOT NULL,
+	CONSTRAINT discovery_research_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_research_id_not_null NOT NULL id,
+	CONSTRAINT discovery_research_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_research_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_research_reliability_not_null NOT NULL reliability,
+	CONSTRAINT discovery_research_research_type_not_null NOT NULL research_type,
+	CONSTRAINT discovery_research_session_status_not_null NOT NULL session_status,
+	CONSTRAINT discovery_research_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT discovery_research_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT discovery_research_template_id_fkey FOREIGN KEY (template_id) REFERENCES public.research_templates(id) ON DELETE SET NULL,
+	CONSTRAINT fk_disco_research_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_disco_research_opp ON public.discovery_research USING btree (opportunity_id);
+CREATE INDEX idx_disco_research_type ON public.discovery_research USING btree (research_type);
+
+
+-- public.discovery_solution_ideas definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_solution_ideas;
+
+CREATE TABLE public.discovery_solution_ideas (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	idea varchar(300) NOT NULL,
+	description text NULL,
+	related_problem text NULL,
+	expected_benefit text NULL,
+	estimated_complexity public.solution_complexity DEFAULT 'medium'::solution_complexity NOT NULL,
+	risks text NULL,
+	dependencies text NULL,
+	status public.solution_status DEFAULT 'idea'::solution_status NOT NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT discovery_solution_ideas_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_solution_ideas_estimated_complexity_not_null NOT NULL estimated_complexity,
+	CONSTRAINT discovery_solution_ideas_id_not_null NOT NULL id,
+	CONSTRAINT discovery_solution_ideas_idea_not_null NOT NULL idea,
+	CONSTRAINT discovery_solution_ideas_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_solution_ideas_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_solution_ideas_status_not_null NOT NULL status,
+	CONSTRAINT discovery_solution_ideas_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT discovery_solution_ideas_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT fk_disco_solution_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_disco_solution_opp ON public.discovery_solution_ideas USING btree (opportunity_id);
+CREATE INDEX idx_disco_solution_status ON public.discovery_solution_ideas USING btree (status);
+
+
+-- public.discovery_success_metrics definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_success_metrics;
+
+CREATE TABLE public.discovery_success_metrics (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	metric varchar(300) NOT NULL,
+	metric_type public.metric_type NOT NULL,
+	baseline varchar(200) NULL,
+	"target" varchar(200) NULL,
+	data_source varchar(200) NULL,
+	measurement_frequency varchar(100) NULL,
+	responsible varchar(150) NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	status varchar(30) DEFAULT 'draft'::character varying NOT NULL,
+	CONSTRAINT discovery_success_metrics_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_success_metrics_id_not_null NOT NULL id,
+	CONSTRAINT discovery_success_metrics_metric_not_null NOT NULL metric,
+	CONSTRAINT discovery_success_metrics_metric_type_not_null NOT NULL metric_type,
+	CONSTRAINT discovery_success_metrics_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_success_metrics_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_success_metrics_status_not_null NOT NULL status,
+	CONSTRAINT discovery_success_metrics_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT discovery_success_metrics_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT fk_disco_metric_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_disco_metric_opp ON public.discovery_success_metrics USING btree (opportunity_id);
+CREATE INDEX idx_disco_metric_type ON public.discovery_success_metrics USING btree (metric_type);
+
+
 -- public.intakes definition
 
 -- Drop table
@@ -6291,6 +6154,69 @@ update
     public.processedge for each row execute function fn_set_updated_at();
 
 
+-- public.project_charters definition
+
+-- Drop table
+
+-- DROP TABLE public.project_charters;
+
+CREATE TABLE public.project_charters (
+	id varchar(36) NOT NULL,
+	business_case_id varchar(36) NULL,
+	opportunity_id varchar(36) NULL,
+	roadmap_item_id varchar(36) NULL,
+	product_id int4 NOT NULL,
+	project_name varchar(300) NOT NULL,
+	project_purpose text NULL,
+	business_objective text NULL,
+	objectives text NULL,
+	scope_in text NULL,
+	scope_out text NULL,
+	success_criteria text NULL,
+	high_level_requirements text NULL,
+	major_deliverables text NULL,
+	high_level_timeline text NULL,
+	budget_summary text NULL,
+	risks_summary text NULL,
+	assumptions_constraints text NULL,
+	sponsor_name varchar(200) NULL,
+	project_manager_name varchar(200) NULL,
+	status public.charterstatus NOT NULL,
+	approved_by int4 NULL,
+	approved_at timestamp NULL,
+	created_by int4 NULL,
+	created_at timestamp NOT NULL,
+	updated_by int4 NULL,
+	updated_at timestamp NOT NULL,
+	is_deleted bool NOT NULL,
+	problem_statement text NULL,
+	expected_outcomes text NULL,
+	key_dependencies text NULL,
+	key_restrictions text NULL,
+	out_of_scope text NULL,
+	success_measures text NULL,
+	execution_approach text NULL,
+	charter_completion_status varchar(30) DEFAULT 'draft'::character varying NOT NULL,
+	CONSTRAINT project_charters_charter_completion_status_not_null NOT NULL charter_completion_status,
+	CONSTRAINT project_charters_created_at_not_null NOT NULL created_at,
+	CONSTRAINT project_charters_id_not_null NOT NULL id,
+	CONSTRAINT project_charters_is_deleted_not_null NOT NULL is_deleted,
+	CONSTRAINT project_charters_pkey PRIMARY KEY (id),
+	CONSTRAINT project_charters_product_id_not_null NOT NULL product_id,
+	CONSTRAINT project_charters_project_name_not_null NOT NULL project_name,
+	CONSTRAINT project_charters_status_not_null NOT NULL status,
+	CONSTRAINT project_charters_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT fk_project_charters_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE SET NULL,
+	CONSTRAINT project_charters_business_case_id_fkey FOREIGN KEY (business_case_id) REFERENCES public.discovery_business_cases(id) ON DELETE SET NULL,
+	CONSTRAINT project_charters_roadmap_item_id_fkey FOREIGN KEY (roadmap_item_id) REFERENCES public.roadmap_items(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_project_charters_completion_status ON public.project_charters USING btree (charter_completion_status);
+CREATE UNIQUE INDEX ix_project_charters_business_case_id ON public.project_charters USING btree (business_case_id);
+CREATE INDEX ix_project_charters_opportunity_id ON public.project_charters USING btree (opportunity_id);
+CREATE INDEX ix_project_charters_product_id ON public.project_charters USING btree (product_id);
+CREATE INDEX ix_project_charters_roadmap_item_id ON public.project_charters USING btree (roadmap_item_id);
+
+
 -- public.publication_deliveries definition
 
 -- Drop table
@@ -6373,6 +6299,35 @@ CREATE INDEX idx_publication_presentations_publication_date ON public.publicatio
 CREATE INDEX idx_publication_presentations_version ON public.publication_presentations USING btree (publication_version_id);
 
 
+-- public.research_answers definition
+
+-- Drop table
+
+-- DROP TABLE public.research_answers;
+
+CREATE TABLE public.research_answers (
+	id varchar(36) NOT NULL,
+	research_id varchar(36) NOT NULL,
+	question_id varchar(36) NULL,
+	custom_question text NULL,
+	answer text NULL,
+	status varchar(20) DEFAULT 'pending'::character varying NOT NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NULL,
+	"section" varchar(20) DEFAULT 'during'::character varying NOT NULL,
+	sort_order int4 DEFAULT 0 NOT NULL,
+	CONSTRAINT research_answers_id_not_null NOT NULL id,
+	CONSTRAINT research_answers_pkey PRIMARY KEY (id),
+	CONSTRAINT research_answers_research_id_not_null NOT NULL research_id,
+	CONSTRAINT research_answers_section_not_null NOT NULL section,
+	CONSTRAINT research_answers_sort_order_not_null NOT NULL sort_order,
+	CONSTRAINT research_answers_status_not_null NOT NULL status,
+	CONSTRAINT research_answers_question_id_fkey FOREIGN KEY (question_id) REFERENCES public.research_template_questions(id) ON DELETE SET NULL,
+	CONSTRAINT research_answers_research_id_fkey FOREIGN KEY (research_id) REFERENCES public.discovery_research(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_research_answers_question ON public.research_answers USING btree (question_id);
+CREATE INDEX idx_research_answers_research ON public.research_answers USING btree (research_id);
+
+
 -- public.delivery_recipients definition
 
 -- Drop table
@@ -6402,6 +6357,65 @@ CREATE TABLE public.delivery_recipients (
 CREATE INDEX idx_delivery_recipients_address ON public.delivery_recipients USING btree (recipient_address);
 CREATE INDEX idx_delivery_recipients_delivery ON public.delivery_recipients USING btree (publication_delivery_id);
 COMMENT ON TABLE public.delivery_recipients IS 'Destinat??rios concretos que receberam ou deveriam receber uma entrega.';
+
+
+-- public.discovery_insights definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_insights;
+
+CREATE TABLE public.discovery_insights (
+	id varchar(36) NOT NULL,
+	opportunity_id varchar(36) NOT NULL,
+	research_id varchar(36) NULL,
+	insight text NOT NULL,
+	affected_audience text NULL,
+	impact public.impact_level DEFAULT 'medium'::impact_level NOT NULL,
+	observed_frequency varchar(100) NULL,
+	confidence public.confidence_level DEFAULT 'medium'::confidence_level NOT NULL,
+	product_implication text NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT discovery_insights_confidence_not_null NOT NULL confidence,
+	CONSTRAINT discovery_insights_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_insights_id_not_null NOT NULL id,
+	CONSTRAINT discovery_insights_impact_not_null NOT NULL impact,
+	CONSTRAINT discovery_insights_insight_not_null NOT NULL insight,
+	CONSTRAINT discovery_insights_opportunity_id_not_null NOT NULL opportunity_id,
+	CONSTRAINT discovery_insights_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_insights_updated_at_not_null NOT NULL updated_at,
+	CONSTRAINT discovery_insights_opportunity_id_fkey FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT fk_disco_insight_opportunity FOREIGN KEY (opportunity_id) REFERENCES public.discovery_opportunities(id) ON DELETE CASCADE,
+	CONSTRAINT fk_disco_insight_research FOREIGN KEY (research_id) REFERENCES public.discovery_research(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_disco_insight_opp ON public.discovery_insights USING btree (opportunity_id);
+CREATE INDEX idx_disco_insight_research ON public.discovery_insights USING btree (research_id);
+
+
+-- public.discovery_problem_affected_areas definition
+
+-- Drop table
+
+-- DROP TABLE public.discovery_problem_affected_areas;
+
+CREATE TABLE public.discovery_problem_affected_areas (
+	id varchar(36) DEFAULT gen_random_uuid()::text NOT NULL,
+	problem_statement_id varchar(36) NOT NULL,
+	area_id int4 NOT NULL,
+	impact_type varchar(20) DEFAULT 'direct'::character varying NOT NULL,
+	description text NULL,
+	created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT discovery_problem_affected_areas_area_id_not_null NOT NULL area_id,
+	CONSTRAINT discovery_problem_affected_areas_created_at_not_null NOT NULL created_at,
+	CONSTRAINT discovery_problem_affected_areas_id_not_null NOT NULL id,
+	CONSTRAINT discovery_problem_affected_areas_impact_type_not_null NOT NULL impact_type,
+	CONSTRAINT discovery_problem_affected_areas_pkey PRIMARY KEY (id),
+	CONSTRAINT discovery_problem_affected_areas_problem_statement_id_not_null NOT NULL problem_statement_id,
+	CONSTRAINT uq_ps_area UNIQUE (problem_statement_id, area_id),
+	CONSTRAINT fk_ps_area_area FOREIGN KEY (area_id) REFERENCES public.business_areas(id) ON DELETE CASCADE,
+	CONSTRAINT fk_ps_area_ps FOREIGN KEY (problem_statement_id) REFERENCES public.discovery_problem_statements(id) ON DELETE CASCADE
+);
 
 
 -- public.intake_discussion_entries definition

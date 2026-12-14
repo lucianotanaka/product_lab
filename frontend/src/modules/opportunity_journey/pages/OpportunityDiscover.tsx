@@ -2,7 +2,6 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import {
   DataList,
-  EmptyState,
   Fld,
   InfoHint,
   ItemNavigator,
@@ -524,6 +523,16 @@ function AffectedAreasCard({
 
   const safeIndex = affectedAreas.length ? Math.min(activeAreaIndex, affectedAreas.length - 1) : 0;
   const activeArea = affectedAreas[safeIndex];
+  const areaItemsForDisplay = affectedAreas.map((area, index) => ({
+    id: area.id,
+    title: area.area_name || `AREA ${index + 1}`,
+    description: [
+      area.impact_type ? String(area.impact_type).replace(/_/g, " ").toUpperCase() : "",
+      area.description || "",
+    ]
+      .filter(Boolean)
+      .join(" - "),
+  }));
   const usedAreaIds = new Set(
     affectedAreas
       .filter((area) => !isEditing || String(area.area_id) !== form.area_id)
@@ -562,39 +571,22 @@ function AffectedAreasCard({
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {affectedAreas.length > 1 && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <button
-                type="button"
-                className="btn-icon"
-                style={{ fontSize: 8, padding: "3px 6px" }}
-                onClick={() => {
-                  const nextIndex = Math.max(0, safeIndex - 1);
-                  setActiveAreaIndex(nextIndex);
-                  const nextArea = affectedAreas[nextIndex];
-                  if (nextArea) onSelectArea(nextArea);
-                }}
-                disabled={safeIndex === 0}
-              >
-                ◀
-              </button>
-              <span style={{ fontSize: 9, color: "#7899b0", minWidth: 52, textAlign: "center" }}>
-                {safeIndex + 1} / {affectedAreas.length}
-              </span>
-              <button
-                type="button"
-                className="btn-icon"
-                style={{ fontSize: 8, padding: "3px 6px" }}
-                onClick={() => {
-                  const nextIndex = Math.min(affectedAreas.length - 1, safeIndex + 1);
-                  setActiveAreaIndex(nextIndex);
-                  const nextArea = affectedAreas[nextIndex];
-                  if (nextArea) onSelectArea(nextArea);
-                }}
-                disabled={safeIndex === affectedAreas.length - 1}
-              >
-                ▶
-              </button>
-            </div>
+            <ItemNavigator
+              currentIndex={safeIndex}
+              total={affectedAreas.length}
+              canPrev={safeIndex > 0}
+              canNext={safeIndex < affectedAreas.length - 1}
+              prevLabel={t("backlog.btn_prev")}
+              nextLabel={t("backlog.btn_next")}
+              onPrev={() => {
+                const nextIndex = Math.max(0, safeIndex - 1);
+                setActiveAreaIndex(nextIndex);
+              }}
+              onNext={() => {
+                const nextIndex = Math.min(affectedAreas.length - 1, safeIndex + 1);
+                setActiveAreaIndex(nextIndex);
+              }}
+            />
           )}
           <button
             className="btn-icon"
@@ -609,19 +601,28 @@ function AffectedAreasCard({
         </div>
       </div>
 
-      {affectedAreas.length === 0 && (
-        <div style={{ marginBottom: 12 }}>
-          <EmptyState
-            message={
-              hasPersistedProblemStatement
-                ? t("discovery.understand_affected_areas_empty")
-                : t("discovery.understand_affected_areas_save_problem_first")
-            }
-          />
-        </div>
-      )}
+      <DataList
+        items={areaItemsForDisplay}
+        emptyMessage={
+          hasPersistedProblemStatement
+            ? t("discovery.understand_affected_areas_empty")
+            : t("discovery.understand_affected_areas_save_problem_first")
+        }
+        onView={(item) => {
+          const area = affectedAreas.find((current) => current.id === item.id);
+          if (area) onSelectArea(area);
+        }}
+        onDelete={(item) => {
+          const area = affectedAreas.find((current) => current.id === item.id);
+          if (area && onDeleteArea) void onDeleteArea(area);
+        }}
+        activeItemId={activeArea?.id}
+        activeLabel={t("discovery.affected_area_active_item_label", { defaultValue: "ACTIVE AFFECTED AREA" })}
+        paginationLabel={affectedAreas.length ? `${safeIndex + 1}/${affectedAreas.length}` : undefined}
+        showOnlyActiveItem={false}
+      />
 
-      <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12 }}>
+      <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12, marginTop: 12 }}>
         <div
           style={{
             fontSize: 9,
@@ -782,17 +783,17 @@ function JTBDCard({
 
   const jtbdJobTypes = [
     {
-      value: "principal",
+      value: "functional",
       label: t("discovery.understand_jtbd_type_functional"),
       hint: t("discovery.understand_jtbd_hint_functional"),
     },
     {
-      value: "secondary",
+      value: "emotional",
       label: t("discovery.understand_jtbd_type_emotional"),
       hint: t("discovery.understand_jtbd_hint_emotional"),
     },
     {
-      value: "secondary",
+      value: "social",
       label: t("discovery.understand_jtbd_type_social"),
       hint: t("discovery.understand_jtbd_hint_social"),
     },
@@ -2036,10 +2037,10 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                       setJtbdForm({
                         name: item.name || item.title || "",
                         description: item.description || "",
-                        job_type: (item as unknown as { job_type?: string }).job_type || "principal",
+                        job_type: (item as unknown as { job_type?: string }).job_type || "functional",
                         priority: item.priority || 3,
                         frequency: (item as unknown as { frequency?: string }).frequency || "",
-                        context: item.content || "",
+                        context: (item as unknown as { context?: string }).context || "",
                         expected_result:
                           (item as unknown as { expected_result?: string }).expected_result || "",
                         impacted_area_id: String(

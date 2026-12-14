@@ -109,8 +109,9 @@ class UncertaintyLevel(str, Enum):
 
 
 class JobType(str, Enum):
-    principal = "principal"
-    secondary = "secondary"
+    functional = "functional"
+    emotional = "emotional"
+    social = "social"
 
 
 class AssumptionType(str, Enum):
@@ -313,7 +314,7 @@ class DiscoveryJTBD(Base):
     opportunity_id   = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=True, index=True)
     name             = Column(String(200), nullable=False)
     description      = Column(Text, nullable=False)
-    job_type         = Column(SAE(JobType), default=JobType.principal, nullable=False)
+    job_type         = Column(SAE(JobType), default=JobType.functional, nullable=False)
     priority         = Column(Integer, default=3)
     frequency        = Column(String(100))
     context          = Column(Text)
