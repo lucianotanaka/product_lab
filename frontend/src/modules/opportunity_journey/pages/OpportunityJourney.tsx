@@ -175,6 +175,19 @@ function normalizeTemplateSection(section?:string | null) {
   if (section === "before" || section === "after") return section;
   return "during";
 }
+
+function toDateInputValue(value?: string | null) {
+  if (!value) return "";
+  const match = value.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : "";
+}
+
+function toDateTimeLocalInputValue(value?: string | null) {
+  if (!value) return "";
+  const normalized = value.trim().replace(" ", "T");
+  const match = normalized.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/);
+  return match ? match[1] : "";
+}
 export type JourneyStage = "discover" | "evaluate" | "decide";
 export type ViewStage = "discover" | "evaluate" | "decide" | "promotion_gate";
 export type DiscoverSection = "understand" | "learn" | "explore" | "experiment" | "validate";
@@ -603,7 +616,7 @@ function OppDetailModal({ opp, initialMode, onClose, onSaved, bizAreas, oppStake
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<"view"|"edit">(initialMode);
-  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:opp.origin??"", impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:opp.identified_at??"", status:opp.status, priority:opp.priority });
+  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:opp.origin??"", impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
 
@@ -686,8 +699,8 @@ function OppInlineForm({ opp, bizAreas, oppStakeholders, onSaved, saveRef }:{ op
   const { t } = useTranslation();
   const intakeOrigin = hasIntakeOrigin(opp);
   const normalizedOrigin = intakeOrigin ? "intake" : (opp.origin ?? "");
-  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:normalizedOrigin, impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:opp.identified_at??"", status:opp.status, priority:opp.priority });
-  useEffect(()=>{ setForm({ title:opp.title, description:opp.description??"", origin:hasIntakeOrigin(opp) ? "intake" : (opp.origin ?? ""), impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:opp.identified_at??"", status:opp.status, priority:opp.priority }); },[opp.id, opp.origin, opp.impacted_area_id, opp.responsible_stakeholder_id, opp.identified_at, opp.status, opp.priority]);
+  const [form, setForm] = useState({ title:opp.title, description:opp.description??"", origin:normalizedOrigin, impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority });
+  useEffect(()=>{ setForm({ title:opp.title, description:opp.description??"", origin:hasIntakeOrigin(opp) ? "intake" : (opp.origin ?? ""), impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_stakeholder_id:opp.responsible_stakeholder_id?String(opp.responsible_stakeholder_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority }); },[opp.id, opp.origin, opp.impacted_area_id, opp.responsible_stakeholder_id, opp.identified_at, opp.status, opp.priority]);
   const save = useCallback(async()=>{
     const body = { ...form, origin:intakeOrigin ? "intake" : (form.origin||null), identified_at:form.identified_at||null, description:form.description||null, impacted_area_id:form.impacted_area_id?Number(form.impacted_area_id):null, responsible_stakeholder_id:form.responsible_stakeholder_id?Number(form.responsible_stakeholder_id):null };
     const updated = await apiPatch<Opp>(`/opportunities/opportunities/${opp.id}`, body);
@@ -730,13 +743,13 @@ function TabSources({ oppId, sources, onReload, saveRef }:{ oppId:string; source
 
   useEffect(()=>{
     const p = sources.find(s=>s.is_primary) ?? sources[0] ?? null;
-    if (p) setForm({ source_type:p.source_type, source_system:p.source_system??"", external_reference:p.external_reference??"", external_url:p.external_url??"", requester_reference:p.requester_reference??"", requester_name:p.requester_name??"", sponsor_reference:p.sponsor_reference??"", sponsor_name:p.sponsor_name??"", received_at:p.received_at??"", original_context:p.original_context??"", is_primary:p.is_primary });
+    if (p) setForm({ source_type:p.source_type, source_system:p.source_system??"", external_reference:p.external_reference??"", external_url:p.external_url??"", requester_reference:p.requester_reference??"", requester_name:p.requester_name??"", sponsor_reference:p.sponsor_reference??"", sponsor_name:p.sponsor_name??"", received_at:toDateTimeLocalInputValue(p.received_at), original_context:p.original_context??"", is_primary:p.is_primary });
     else setForm({...EMPTY});
   },[sources]);
 
   const save = useCallback(async () => {
     const payload = { ...form, source_system:form.source_system||null, external_reference:form.external_reference||null, external_url:form.external_url||null, requester_reference:form.requester_reference||null, requester_name:form.requester_name||null, sponsor_reference:form.sponsor_reference||null, sponsor_name:form.sponsor_name||null, received_at:form.received_at||null, original_context:form.original_context||null };
-    if (primary) await apiPatch(`/opportunities/opportunity-sources/${primary.id}`, payload);
+    if (primary && !primary.id.startsWith("fallback-")) await apiPatch(`/opportunities/opportunity-sources/${primary.id}`, payload);
     else await apiPost(`/opportunities/opportunities/${oppId}/sources`, { ...payload, is_primary:true });
     await onReload();
   },[form, primary, oppId, onReload]);
@@ -3214,7 +3227,7 @@ export default function OpportunityJourney() {
                 <Fld lbl={t("discovery.field_origin")}><select className="mod-select" value={oppForm.origin} onChange={e=>setOppForm(p=>({...p,origin:e.target.value}))}><option value="">— {t("discovery.placeholder_origin")} —</option>{ORIGIN_KEYS.map(k=><option key={k} value={k}>{t(`discovery.origin_${k}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_impacted_area")}><select className="mod-select" value={oppForm.impacted_area_id} onChange={e=>setOppForm(p=>({...p,impacted_area_id:e.target.value}))}><option value="">—</option>{bizAreas.map(a=><option key={a.id} value={a.id}>{a.area_name}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_responsible")}><select className="mod-select" value={oppForm.responsible_stakeholder_id} onChange={e=>setOppForm(p=>({...p,responsible_stakeholder_id:e.target.value}))}><option value="">—</option>{oppStakeholders.map(s=><option key={s.stakeholder_id} value={s.stakeholder_id}>{s.full_name}</option>)}</select></Fld>
-                <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={oppForm.identified_at} onChange={e=>setOppForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
+                <Fld lbl={t("discovery.field_identified_at")}><input className="mod-input" type="date" value={toDateInputValue(oppForm.identified_at)} onChange={e=>setOppForm(p=>({...p,identified_at:e.target.value}))} /></Fld>
                 <Fld lbl={t("discovery.field_status")}><select className="mod-select" value={oppForm.status} onChange={e=>setOppForm(p=>({...p,status:e.target.value}))}>{["identified","under_investigation","validated","paused","discarded","forwarded_to_roadmap"].map(v=><option key={v} value={v}>{t(`discovery.opp_status_${v}`)}</option>)}</select></Fld>
                 <Fld lbl={t("discovery.field_priority")}><div className="influence-grid">{[1,2,3,4,5].map(n=><button key={n} type="button" className={`influence-btn ${oppForm.priority===n?"influence-btn--active":""}`} onClick={()=>setOppForm(p=>({...p,priority:n}))}>{n}</button>)}</div></Fld>
               </div>

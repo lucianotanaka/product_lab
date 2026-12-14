@@ -83,14 +83,7 @@ export default function StakeholdersPage() {
   const [statusFilter, setStatusFilter] = useState<"" | "active" | "inactive">("active");
 
   const pid = productId ? parseInt(productId, 10) : undefined;
-  const [products, setProducts] = useState<{ product_id: number; name: string }[]>([]);
   const [areas, setAreas] = useState<BusinessAreaOption[]>([]);
-
-  useEffect(() => {
-    apiGet<{ total: number; items: { product_id: number; name: string }[] }>("/products?size=100")
-      .then((r) => setProducts(r.items ?? []))
-      .catch(() => setProducts([]));
-  }, []);
 
   useEffect(() => {
     apiGet<{ total?: number; items?: BusinessAreaOption[] }>("/business-areas?active_only=true&size=200")

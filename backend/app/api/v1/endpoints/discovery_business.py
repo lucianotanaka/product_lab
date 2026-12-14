@@ -138,6 +138,7 @@ class ProjectCharterUpsert(BaseModel):
     scope_out: Optional[str] = None
     out_of_scope: Optional[str] = None
     benefited_areas: Optional[str] = None
+    impacted_stakeholders: Optional[str] = None
     key_stakeholders: Optional[str] = None
     success_criteria: Optional[str] = None
     success_measures: Optional[str] = None
@@ -153,6 +154,7 @@ class ProjectCharterUpsert(BaseModel):
     sponsor_name: Optional[str] = None
     project_manager_name: Optional[str] = None
     status: CharterStatus = CharterStatus.draft
+    charter_completion_status: Optional[str] = None
     approved_by: Optional[int] = None
 
 
@@ -172,6 +174,7 @@ class ProjectCharterOut(BaseModel):
     scope_out: Optional[str] = None
     out_of_scope: Optional[str] = None
     benefited_areas: Optional[str] = None
+    impacted_stakeholders: Optional[str] = None
     key_stakeholders: Optional[str] = None
     success_criteria: Optional[str] = None
     success_measures: Optional[str] = None
@@ -197,6 +200,16 @@ class ProjectCharterOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+    @classmethod
+    def model_validate(cls, obj, **kwargs):
+        data = super().model_validate(obj, **kwargs)
+        stakeholder_text = getattr(obj, "key_stakeholders", None)
+        if not data.impacted_stakeholders:
+          data.impacted_stakeholders = stakeholder_text
+        if not data.key_stakeholders:
+          data.key_stakeholders = stakeholder_text
+        return data
 
 
 @router.get("/opportunities/{opp_id}/business-case", response_model=Optional[BusinessCaseOut])
@@ -275,6 +288,10 @@ def upsert_project_charter_for_opportunity(
         .first()
     )
     data = body.model_dump()
+    impacted_stakeholders = data.pop("impacted_stakeholders", None)
+    if impacted_stakeholders is not None and not data.get("key_stakeholders"):
+        data["key_stakeholders"] = impacted_stakeholders
+    data.pop("charter_completion_status", None)
     approved_at = datetime.utcnow() if data.get("status") == CharterStatus.approved else None
     if obj:
         for k, v in data.items():
@@ -325,6 +342,10 @@ def upsert_project_charter_for_roadmap(
         .first()
     )
     data = body.model_dump()
+    impacted_stakeholders = data.pop("impacted_stakeholders", None)
+    if impacted_stakeholders is not None and not data.get("key_stakeholders"):
+        data["key_stakeholders"] = impacted_stakeholders
+    data.pop("charter_completion_status", None)
     approved_at = datetime.utcnow() if data.get("status") == CharterStatus.approved else None
     if obj:
         for k, v in data.items():
