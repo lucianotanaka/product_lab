@@ -120,7 +120,7 @@ def get_executive_summary(
 
     # ── 4. Decisions (product_id = String(36)) ────────────────────────────────
     decisions = db.query(Decision).filter(Decision.product_id == pid_str).all()
-    decisions_accepted = sum(1 for d in decisions if d.status == DecisionStatus.accepted)
+    decisions_accepted = sum(1 for d in decisions if d.status == DecisionStatus.approved)
     decisions_pending_list = [
         {
             "id": d.id,
@@ -135,8 +135,8 @@ def get_executive_summary(
     ]
     decisions_by_opp: Dict[str, Decision] = {}
     for d in decisions:
-        if d.opportunity_id and d.opportunity_id not in decisions_by_opp:
-            decisions_by_opp[d.opportunity_id] = d
+        if d.legacy_opportunity_id and d.legacy_opportunity_id not in decisions_by_opp:
+            decisions_by_opp[d.legacy_opportunity_id] = d
 
     # ── 5. Roadmap (product_id = String(36)) ─────────────────────────────────
     roadmap_q = db.query(RoadmapItem).filter(

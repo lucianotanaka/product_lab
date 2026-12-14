@@ -505,6 +505,27 @@ def run_migrations():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_decisions_opportunity_ref ON decisions(opportunity_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_vpc_canvas_opportunity ON vpc_canvas(opportunity_id)"))
 
+        # project charters
+        conn.execute(text("ALTER TABLE project_charters ADD COLUMN IF NOT EXISTS benefited_areas TEXT"))
+        conn.execute(text("ALTER TABLE project_charters ADD COLUMN IF NOT EXISTS key_stakeholders TEXT"))
+        conn.execute(text("ALTER TABLE project_charters ADD COLUMN IF NOT EXISTS charter_completion_status VARCHAR(30) NOT NULL DEFAULT 'draft'"))
+        conn.execute(text("""
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = 'project_charters'
+                      AND column_name = 'impacted_stakeholders'
+                ) THEN
+                    UPDATE project_charters
+                    SET key_stakeholders = COALESCE(NULLIF(key_stakeholders, ''), impacted_stakeholders)
+                    WHERE COALESCE(key_stakeholders, '') = '';
+                END IF;
+            END $$;
+        """))
+
         # communication
         conn.execute(text("ALTER TABLE communications ADD COLUMN IF NOT EXISTS report_kind VARCHAR(60)"))
         conn.execute(text("ALTER TABLE communications ADD COLUMN IF NOT EXISTS report_scope JSONB"))
