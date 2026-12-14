@@ -206,15 +206,21 @@ export default function StakeholdersPage() {
         is_active: form.is_active,
       };
 
-      if (modal === "create") {
+      const wasCreate = modal === "create";
+
+      if (wasCreate) {
         await apiPost("/stakeholders", payload);
       } else if (editing) {
         await apiPatch(`/stakeholders/${editing.stakeholder_id}`, payload);
       }
 
       closeModal();
-      load(modal === "create" ? 1 : page);
-      if (modal === "create") setPage(1);
+      if (wasCreate) {
+        setPage(1);
+        await load(1, null);
+      } else {
+        await load(page);
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t("stakeholders.err_save"));
     } finally {
