@@ -895,6 +895,7 @@ export default function OpportunityJourney() {
   const [editingInsightId, setEditingInsightId] = useState<string|null>(null);
   const [editingSolutionId, setEditingSolutionId] = useState<string|null>(null);
   const [viewingSolutionId, setViewingSolutionId] = useState<string|null>(null);
+  const [jtbdNavIndex, setJtbdNavIndex] = useState(0);
   const [solutionNavIndex, setSolutionNavIndex] = useState(0);
   const [editingAssumptionId, setEditingAssumptionId] = useState<string|null>(null);
   const [viewingAssumptionId, setViewingAssumptionId] = useState<string|null>(null);
@@ -2118,18 +2119,6 @@ export default function OpportunityJourney() {
     }
   };
 
-  const affectedAreaItemsForDisplay: AffectedAreaDisplayItem[] = (problemStatement?.affected_areas ?? []).map((area, index) => ({
-    id: area.id,
-    title: area.area_name || `AREA ${index + 1}`,
-    status: undefined,
-    description: [
-      area.impact_type ? String(area.impact_type).replace(/_/g, " ").toUpperCase() : "",
-      area.description || "",
-    ]
-      .filter(hasMeaningfulText)
-      .join(" - "),
-  }));
-
   const jtbdItemsForDisplay: JTBDDisplayItem[] = jtbdItems.map((item, index) => ({
     ...item,
     title: item.name || item.title || `JTBD ${index + 1}`,
@@ -2799,7 +2788,7 @@ export default function OpportunityJourney() {
                   setEditingJTBDId={setEditingJTBDId}
                   createJTBD={createJTBD}
                   jtbdNavIndex={safeJTBDPageIndex}
-                  setJtbdNavIndex={setSolutionNavIndex}
+                  setJtbdNavIndex={setJtbdNavIndex}
                   showJTBDNavigation={showJTBDNavigation}
                   safeJTBDPageIndex={safeJTBDPageIndex}
                   jtbdTotalPages={jtbdTotalPages}
