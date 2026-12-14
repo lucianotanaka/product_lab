@@ -35,7 +35,7 @@ from .prioritization import (
 )
 from .risk import Risk
 from .roadmap import RoadmapItem, RoadmapBacklogLink
-from .stakeholder import Stakeholder, StakeholderProduct
+from .stakeholder import Stakeholder
 from .vpc import VPCItem
 from .backlog import BacklogItem, BacklogItemType, BacklogItemSuggestion
 from .product_structure import ProductCapability, ProductFeature, ProductImpact
@@ -77,7 +77,6 @@ __all__ = [
     "Risk", "RoadmapItem", "RoadmapBacklogLink", "Stakeholder", "VPCItem",
     "BacklogItem", "BacklogItemType", "BacklogItemSuggestion",
     "ProductCapability", "ProductFeature", "ProductImpact",
-    "StakeholderProduct",
     # Business Domain
     "BusinessDomain", "BusinessSubdomain", "RequirementDomainLink",
     # Meetings

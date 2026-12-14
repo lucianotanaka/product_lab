@@ -1753,20 +1753,17 @@ def product_detail(product_id: int, db: Session = Depends(get_db)):
 
 @router.get(
     "/products/{product_id}/stakeholders",
-    summary="Lista de stakeholders do produto",
-    description="Retorna os stakeholders vinculados ao produto.",
+    summary="Lista de stakeholders globais",
+    description="Retorna os stakeholders globais do Product Lab.",
 )
 def stakeholders_list(product_id: int, db: Session = Depends(get_db)):
     _ensure_product_exists(db, product_id)
     rows = db.execute(
         text("""
-            SELECT s.*, sp.is_active AS product_link_active
-            FROM stakeholder_products sp
-            INNER JOIN stakeholders s ON s.stakeholder_id = sp.stakeholder_id
-            WHERE sp.product_id = :product_id
+            SELECT s.*
+            FROM stakeholders s
             ORDER BY s.full_name ASC
-        """),
-        {"product_id": product_id},
+        """)
     ).mappings().all()
     return {"product_id": product_id, "count": len(rows), "items": [dict(r) for r in rows]}
 
@@ -1783,16 +1780,7 @@ def stakeholder_detail(stakeholder_id: int, db: Session = Depends(get_db)):
     ).mappings().first()
     if not stakeholder:
         raise HTTPException(status_code=404, detail="Stakeholder not found")
-    products = db.execute(
-        text("""
-            SELECT sp.*, p.name AS product_name
-            FROM stakeholder_products sp
-            INNER JOIN products p ON p.product_id = sp.product_id
-            WHERE sp.stakeholder_id = :id
-            ORDER BY p.name ASC
-        """),
-        {"id": stakeholder_id},
-    ).mappings().all()
+    products = []
     memberships = db.execute(
         text("""
             SELECT cam.*, ba.area_name, c.company_name
@@ -1804,7 +1792,7 @@ def stakeholder_detail(stakeholder_id: int, db: Session = Depends(get_db)):
         """),
         {"id": stakeholder_id},
     ).mappings().all()
-    return {"stakeholder": dict(stakeholder), "products": [dict(p) for p in products], "memberships": [dict(m) for m in memberships]}
+    return {"stakeholder": dict(stakeholder), "products": products, "memberships": [dict(m) for m in memberships]}
 
 
 @router.get(
@@ -1907,7 +1895,7 @@ def followups_summary(product_id: int, db: Session = Depends(get_db)):
 @router.get(
     "/products/{product_id}/stakeholders-summary",
     summary="Resumo de stakeholders",
-    description="Retorna métricas consolidadas de stakeholders vinculados ao produto.",
+    description="Retorna métricas consolidadas de stakeholders globais.",
     response_model=ModuleSummaryResponse,
 )
 def stakeholders_summary(product_id: int, db: Session = Depends(get_db)):
@@ -1916,15 +1904,11 @@ def stakeholders_summary(product_id: int, db: Session = Depends(get_db)):
         text("""
             SELECT
                 COUNT(*) AS total_stakeholders,
-                COUNT(*) FILTER (WHERE COALESCE(sp.influence, 0) >= 4) AS high_influence,
-                COUNT(*) FILTER (WHERE COALESCE(sp.interest, 0) >= 4) AS high_interest
-            FROM stakeholder_products sp
-            INNER JOIN stakeholders s
-              ON s.stakeholder_id = sp.stakeholder_id
-            WHERE sp.product_id = :product_id
-              AND COALESCE(sp.is_active, TRUE) = TRUE
-        """),
-        {"product_id": product_id},
+                COUNT(*) FILTER (WHERE COALESCE(influence, 0) >= 4) AS high_influence,
+                COUNT(*) FILTER (WHERE COALESCE(interest, 0) >= 4) AS high_interest
+            FROM stakeholders
+            WHERE COALESCE(is_active, TRUE) = TRUE
+        """)
     ).mappings().first()
     return {
         "product_id": product_id,

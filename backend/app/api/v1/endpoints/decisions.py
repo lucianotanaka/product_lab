@@ -219,12 +219,8 @@ def list_decision_link_options(
 
     if entity_type in (None, "stakeholder"):
         try:
-            from app.models.stakeholder import Stakeholder, StakeholderProduct
+            from app.models.stakeholder import Stakeholder
             q = db.query(Stakeholder)
-            if pid_int is not None:
-                q = q.join(StakeholderProduct, StakeholderProduct.stakeholder_id == Stakeholder.stakeholder_id).filter(
-                    StakeholderProduct.product_id == pid_int
-                )
             rows = q.order_by(Stakeholder.full_name.asc()).limit(200).all()
             options["stakeholder"] = [_link_option(row.stakeholder_id, row.full_name, "stakeholder") for row in rows]
         except Exception:
@@ -310,12 +306,8 @@ def list_decision_reviewer_options(
     reviewers: list[dict[str, str]] = []
 
     try:
-        from app.models.stakeholder import Stakeholder, StakeholderProduct
+        from app.models.stakeholder import Stakeholder
         q = db.query(Stakeholder)
-        if pid_int is not None:
-            q = q.join(StakeholderProduct, StakeholderProduct.stakeholder_id == Stakeholder.stakeholder_id).filter(
-                StakeholderProduct.product_id == pid_int
-            )
         rows = q.order_by(Stakeholder.full_name.asc()).limit(200).all()
         for row in rows:
             reviewers.append({

@@ -4,16 +4,6 @@ import ModuleLayout from "../../../shared/components/ModuleLayout";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../../../shared/services/api";
 import type { Paginated } from "../../../shared/services/api";
 
-interface StakeholderProduct {
-  id: number;
-  product_id: number;
-  role?: string;
-  influence: number;
-  interest: number;
-  is_active: boolean;
-  created_at: string;
-}
-
 interface StakeholderArea {
   id: number;
   company_id: number;
@@ -37,9 +27,18 @@ interface Stakeholder {
   email?: string;
   notes?: string;
   is_active: boolean;
+  role?: string;
+  influence: number;
+  interest: number;
+  power_level?: number;
+  alignment_level?: number;
+  risk_level?: number;
+  sentiment?: string;
+  expectation?: string;
+  concern?: string;
+  strategy?: string;
   created_at: string;
   updated_at: string;
-  products: StakeholderProduct[];
   areas: StakeholderArea[];
 }
 
@@ -63,6 +62,9 @@ interface StakeholderForm {
   email: string;
   notes: string;
   is_active: boolean;
+  role: string;
+  influence: string;
+  interest: string;
 }
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -81,6 +83,9 @@ const EMPTY_FORM: StakeholderForm = {
   email: "",
   notes: "",
   is_active: true,
+  role: "",
+  influence: "3",
+  interest: "3",
 };
 
 const quadrant = (influence: number, interest: number) => {
@@ -104,9 +109,8 @@ export default function StakeholdersPage() {
   const [filterArea, setFilterArea] = useState("");
   const [search, setSearch] = useState("");
   const [leadersOnly, setLeadersOnly] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"" | "active" | "inactive">("active");
+  const [statusFilter, setStatusFilter] = useState<"" | "active" | "inactive">("");
 
-  const pid = productId ? parseInt(productId, 10) : undefined;
   const [areas, setAreas] = useState<BusinessAreaOption[]>([]);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
 
@@ -125,15 +129,13 @@ export default function StakeholdersPage() {
       .catch(() => setCompanies([]));
   }, []);
 
-  const load = async (targetPage = page, overrideProductId?: number | null) => {
+  const load = async (targetPage = page) => {
     setLoading(true);
     setError("");
     try {
-      const effectiveProductId = overrideProductId === null ? undefined : (overrideProductId ?? pid);
       const params = new URLSearchParams();
       params.set("page", String(targetPage));
       params.set("size", String(size));
-      if (effectiveProductId) params.set("product_id", String(effectiveProductId));
       if (filterArea) params.set("area_id", filterArea);
       if (search.trim()) params.set("search", search.trim());
       if (leadersOnly) params.set("leaders_only", "true");
@@ -155,7 +157,7 @@ export default function StakeholdersPage() {
   useEffect(() => {
     setPage(1);
     load(1);
-  }, [productId, filterArea, search, leadersOnly, statusFilter, size]);
+  }, [filterArea, search, leadersOnly, statusFilter, size]);
 
   useEffect(() => {
     load(page);
@@ -177,6 +179,9 @@ export default function StakeholdersPage() {
       email: item.email ?? "",
       notes: item.notes ?? "",
       is_active: item.is_active,
+      role: item.role ?? "",
+      influence: String(item.influence ?? 3),
+      interest: String(item.interest ?? 3),
     });
     setError("");
     setModal("edit");
@@ -204,20 +209,23 @@ export default function StakeholdersPage() {
         email: form.email.trim() || null,
         notes: form.notes.trim() || null,
         is_active: form.is_active,
+        role: form.role.trim() || null,
+        influence: Number(form.influence || 3),
+        interest: Number(form.interest || 3),
       };
 
       const wasCreate = modal === "create";
 
       if (wasCreate) {
-        await apiPost("/stakeholders", payload);
+        await apiPost<Stakeholder>("/stakeholders", payload);
       } else if (editing) {
-        await apiPatch(`/stakeholders/${editing.stakeholder_id}`, payload);
+        await apiPatch<Stakeholder>(`/stakeholders/${editing.stakeholder_id}`, payload);
       }
 
       closeModal();
       if (wasCreate) {
         setPage(1);
-        await load(1, null);
+        await load(1);
       } else {
         await load(page);
       }
@@ -238,14 +246,7 @@ export default function StakeholdersPage() {
     }
   };
 
-  const getQuadrant = (item: Stakeholder) => {
-    if (pid) {
-      const assoc = item.products.find((p) => p.product_id === pid && p.is_active);
-      if (assoc) return quadrant(assoc.influence, assoc.interest);
-    }
-    const fallback = item.products.find((p) => p.is_active);
-    return fallback ? quadrant(fallback.influence, fallback.interest) : quadrant(3, 3);
-  };
+  const getQuadrant = (item: Stakeholder) => quadrant(item.influence ?? 3, item.interest ?? 3);
 
   const areaName = filterArea
     ? areas.find((area) => String(area.id) === filterArea)?.area_name ?? null
@@ -431,11 +432,7 @@ export default function StakeholdersPage() {
                     </td>
                     <td>
                       <div className="row-actions">
-                        <button
-                          className="btn-icon"
-                          type="button"
-                          onClick={() => openEdit(item)}
-                        >
+                        <button className="btn-icon" type="button" onClick={() => openEdit(item)}>
                           {t("stakeholders.btn_edit")}
                         </button>
                         <button
@@ -565,6 +562,46 @@ export default function StakeholdersPage() {
                     onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
                     placeholder={t("stakeholders.placeholder_notes")}
                   />
+                </div>
+
+                <div>
+                  <label className="mod-label">{t("stakeholders.products_role_label")}</label>
+                  <input
+                    className="mod-input"
+                    value={form.role}
+                    onChange={(e) => setForm((current) => ({ ...current, role: e.target.value }))}
+                    placeholder={t("stakeholders.products_role_placeholder")}
+                  />
+                </div>
+
+                <div>
+                  <label className="mod-label">INFLUÊNCIA (1–5)</label>
+                  <select
+                    className="mod-select"
+                    value={form.influence}
+                    onChange={(e) => setForm((current) => ({ ...current, influence: e.target.value }))}
+                  >
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <option key={value} value={String(value)}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mod-label">INTERESSE (1–5)</label>
+                  <select
+                    className="mod-select"
+                    value={form.interest}
+                    onChange={(e) => setForm((current) => ({ ...current, interest: e.target.value }))}
+                  >
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <option key={value} value={String(value)}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 8 }}>
