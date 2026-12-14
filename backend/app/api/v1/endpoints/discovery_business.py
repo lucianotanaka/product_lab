@@ -137,7 +137,8 @@ class ProjectCharterUpsert(BaseModel):
     scope_in: Optional[str] = None
     scope_out: Optional[str] = None
     out_of_scope: Optional[str] = None
-    impacted_stakeholders: Optional[str] = None
+    benefited_areas: Optional[str] = None
+    key_stakeholders: Optional[str] = None
     success_criteria: Optional[str] = None
     success_measures: Optional[str] = None
     high_level_requirements: Optional[str] = None
@@ -170,7 +171,8 @@ class ProjectCharterOut(BaseModel):
     scope_in: Optional[str] = None
     scope_out: Optional[str] = None
     out_of_scope: Optional[str] = None
-    impacted_stakeholders: Optional[str] = None
+    benefited_areas: Optional[str] = None
+    key_stakeholders: Optional[str] = None
     success_criteria: Optional[str] = None
     success_measures: Optional[str] = None
     high_level_requirements: Optional[str] = None

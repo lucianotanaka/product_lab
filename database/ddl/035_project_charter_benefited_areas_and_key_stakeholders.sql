@@ -1,0 +1,5 @@
+-- 035_project_charter_benefited_areas_and_key_stakeholders.sql
+-- Objetivo:
+-- 1) Adicionar as colunas benefited_areas e key_stakeholders em project_charters
+-- 2) Migrar o conteúdo legado de impacted_stakeholders para key_stakeholders
+-- 3) Manter impacted_st

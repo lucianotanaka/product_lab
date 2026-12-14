@@ -239,6 +239,8 @@ def get_executive_summary(
                 "status": charter.status.value if charter.status else None,
                 "sponsor_name": _safe(charter.sponsor_name),
                 "project_manager_name": _safe(charter.project_manager_name),
+                "benefited_areas": (_safe(charter.benefited_areas, ""))[:200],
+                "key_stakeholders": (_safe(charter.key_stakeholders, ""))[:200],
                 "success_criteria": (_safe(charter.success_criteria, ""))[:200],
                 "budget_summary": (_safe(charter.budget_summary, ""))[:150],
                 "high_level_timeline": (_safe(charter.high_level_timeline, ""))[:150],

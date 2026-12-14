@@ -78,11 +78,11 @@ interface RoadmapItem {
   created_at: string;
   backlog_items?: RoadmapBacklogItem[];
 }
-interface ProjectCharter { id: string; business_case_id?: string; opportunity_id?: string; roadmap_item_id?: string; product_id: number; project_name: string; project_purpose?: string; business_objective?: string; objectives?: string; scope_in?: string; scope_out?: string; success_criteria?: string; high_level_requirements?: string; major_deliverables?: string; high_level_timeline?: string; budget_summary?: string; risks_summary?: string; assumptions_constraints?: string; sponsor_name?: string; project_manager_name?: string; status: string; }
+interface ProjectCharter { id: string; business_case_id?: string; opportunity_id?: string; roadmap_item_id?: string; product_id: number; project_name: string; project_purpose?: string; business_objective?: string; objectives?: string; scope_in?: string; scope_out?: string; benefited_areas?: string; key_stakeholders?: string; success_criteria?: string; high_level_requirements?: string; major_deliverables?: string; high_level_timeline?: string; budget_summary?: string; risks_summary?: string; assumptions_constraints?: string; sponsor_name?: string; project_manager_name?: string; status: string; }
 interface RoadmapRequirement { id: number; requirement_code: string; requirement_title: string; requirement_description: string; requirement_type: string; requirement_source?: string; priority: string; lifecycle_status: string; fulfillment_status: string; requirement_owner?: string; }
 interface DeliveryBacklogLink { requirement_id:number; backlog_item_id:number; title:string; current_status:string; item_type_id?:number|null; item_type_name?:string|null; coverage_type:string; notes?:string|null; }
 
-const EMPTY_CHARTER = { project_name: "", project_purpose: "", business_objective: "", objectives: "", scope_in: "", scope_out: "", success_criteria: "", high_level_requirements: "", major_deliverables: "", high_level_timeline: "", budget_summary: "", risks_summary: "", assumptions_constraints: "", sponsor_name: "", project_manager_name: "", status: "draft" };
+const EMPTY_CHARTER = { project_name: "", project_purpose: "", business_objective: "", objectives: "", scope_in: "", scope_out: "", benefited_areas: "", key_stakeholders: "", success_criteria: "", high_level_requirements: "", major_deliverables: "", high_level_timeline: "", budget_summary: "", risks_summary: "", assumptions_constraints: "", sponsor_name: "", project_manager_name: "", status: "draft" };
 const EMPTY_REQUIREMENT_FORM = { requirement_code: "", requirement_title: "", requirement_description: "", requirement_type: "FUNCTIONAL", priority: "MEDIUM", lifecycle_status: "DRAFT", fulfillment_status: "NOT_STARTED", acceptance_definition: "", requirement_owner: "" };
 const EMPTY_FORM = {
   title: "",
@@ -189,6 +189,8 @@ export default function RoadmapDetailPage() {
             objectives: charter.objectives ?? "",
             scope_in: charter.scope_in ?? "",
             scope_out: charter.scope_out ?? "",
+            benefited_areas: charter.benefited_areas ?? "",
+            key_stakeholders: charter.key_stakeholders ?? "",
             success_criteria: charter.success_criteria ?? "",
             high_level_requirements: charter.high_level_requirements ?? "",
             major_deliverables: charter.major_deliverables ?? "",
@@ -912,6 +914,10 @@ export default function RoadmapDetailPage() {
               <div className="mod-field-row">
                 <div className="mod-field"><label className="mod-field__label">ESCOPO IN</label><textarea className="mod-textarea" value={charterForm.scope_in} onChange={e => setCharterForm(f => ({ ...f, scope_in: e.target.value }))} /></div>
                 <div className="mod-field"><label className="mod-field__label">ESCOPO OUT</label><textarea className="mod-textarea" value={charterForm.scope_out} onChange={e => setCharterForm(f => ({ ...f, scope_out: e.target.value }))} /></div>
+              </div>
+              <div className="mod-field-row">
+                <div className="mod-field"><label className="mod-field__label">ÁREAS BENEFICIADAS</label><textarea className="mod-textarea" value={charterForm.benefited_areas} onChange={e => setCharterForm(f => ({ ...f, benefited_areas: e.target.value }))} /></div>
+                <div className="mod-field"><label className="mod-field__label">KEY STAKEHOLDERS</label><textarea className="mod-textarea" value={charterForm.key_stakeholders} onChange={e => setCharterForm(f => ({ ...f, key_stakeholders: e.target.value }))} /></div>
               </div>
               <div className="mod-field"><label className="mod-field__label">CRITÉRIOS DE SUCESSO</label><textarea className="mod-textarea" value={charterForm.success_criteria} onChange={e => setCharterForm(f => ({ ...f, success_criteria: e.target.value }))} /></div>
               <div className="mod-field"><label className="mod-field__label">REQUISITOS DE ALTO NÍVEL</label><textarea className="mod-textarea" value={charterForm.high_level_requirements} onChange={e => setCharterForm(f => ({ ...f, high_level_requirements: e.target.value }))} /></div>

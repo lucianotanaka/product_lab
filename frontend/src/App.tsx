@@ -13,7 +13,7 @@ import RoadmapPage from "./modules/roadmap/pages/RoadmapPage";
 import RoadmapDetailPage from "./modules/roadmap/pages/RoadmapDetailPage";
 import StakeholdersPage from "./modules/stakeholders/pages/StakeholdersPage";
 import VPCPage from "./modules/vpc/pages/VPCPage";
-import DiscoveryPage from "./modules/discovery/pages/DiscoveryPage";
+import OpportunityJourney from "./modules/opportunity_journey/pages/OpportunityJourney";
 import BacklogPage from "./modules/backlog/pages/BacklogPage";
 import CommunicationPage from "./modules/communication/pages/CommunicationPage";
 import UsersPage from "./modules/users/pages/UsersPage";
@@ -72,7 +72,7 @@ function A({ component: Component }: { component: React.ComponentType }) {
 
 // ─── Science Theme Mapping ────────────────────────────────────────────────────
 const ROUTE_SCIENCE: Record<string, string> = {
-  "/modules/discovery":      "astrophysics",
+  "/modules/opportunity-journey":      "astrophysics",
   "/modules/vpc":            "astrophysics",
   "/modules/process-mapping":"astrophysics",
   "/modules/requirements":   "quantum",
@@ -119,8 +119,8 @@ function AppRoutes() {
       <Route path="/modules/roadmap/:id" element={<P component={RoadmapDetailPage} />} />
       <Route path="/modules/stakeholders" element={<P component={StakeholdersPage} />} />
       <Route path="/modules/vpc" element={<P component={VPCPage} />} />
-      <Route path="/modules/discovery" element={<P component={DiscoveryPage} />} />
-      <Route path="/modules/discovery/:id" element={<P component={DiscoveryPage} />} />
+      <Route path="/modules/opportunity-journey" element={<P component={OpportunityJourney} />} />
+      <Route path="/modules/opportunity-journey/:id" element={<P component={OpportunityJourney} />} />
       <Route path="/modules/backlog" element={<P component={BacklogPage} />} />
       <Route path="/modules/communication" element={<P component={CommunicationPage} />} />
       <Route path="/modules/requirements" element={<P component={RequirementsPage} />} />

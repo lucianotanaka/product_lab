@@ -60,7 +60,7 @@ const MODULE_ROUTES: Record<string, string> = {
   communication: "/modules/communication",
   ai_agent: "/modules/ai-agent",
   vpc: "/modules/vpc",
-  discovery: "/modules/discovery",
+  discovery: "/modules/opportunity-journey",
   requirements: "/modules/requirements",
   process_mapping: "/modules/process-mapping",
   meetings: "/modules/meetings",

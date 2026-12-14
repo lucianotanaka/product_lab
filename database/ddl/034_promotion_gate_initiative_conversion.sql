@@ -94,3 +94,9 @@ WHERE problem_statement IS NULL
    OR out_of_scope IS NULL
    OR success_measures IS NULL
    OR execution_approach IS NULL;
+
+ALTER TABLE decisions
+    ADD COLUMN IF NOT EXISTS decision_outcome VARCHAR(50) NOT NULL DEFAULT 'general';
+
+CREATE INDEX IF NOT EXISTS idx_decisions_decision_outcome
+    ON decisions(decision_outcome);

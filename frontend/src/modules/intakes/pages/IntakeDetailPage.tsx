@@ -587,7 +587,7 @@ export default function IntakeDetailPage() {
 
           {intake.opportunity_id && (
             <div style={{ marginBottom: 18 }}>
-              <Link to={`/modules/discovery/${intake.opportunity_id}`} className="btn-icon" style={{ textDecoration: "none" }}>
+              <Link to={`/modules/opportunity-journey/${intake.opportunity_id}`} className="btn-icon" style={{ textDecoration: "none" }}>
                 {t("intakes.detail.actions.openLinkedOpportunity")}
               </Link>
             </div>
