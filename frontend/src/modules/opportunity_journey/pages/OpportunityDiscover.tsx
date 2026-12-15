@@ -82,6 +82,12 @@ interface DiscoveryItem {
   insight?: string;
   status?: string;
   priority?: number;
+  frequency?: string;
+  job_type?: string;
+  context?: string;
+  expected_result?: string;
+  impacted_area_id?: number | null;
+  impacted_area_name?: string | null;
   created_at?: string;
   linked_risks?: LinkedRiskItem[];
 }
@@ -846,20 +852,19 @@ function JTBDCard({
   };
 
   const jtbdItemsForList = visibleItems.map((item) => {
-    const jobType = getJobTypeLabel((item as unknown as { job_type?: string }).job_type);
-    const frequency = getFrequencyLabel((item as unknown as { frequency?: string }).frequency);
+    const jobType = getJobTypeLabel(item.job_type);
+    const frequency = getFrequencyLabel(item.frequency);
     const priority = item.priority ?? 3;
     const isActive = editingId === item.id;
 
     return {
       ...item,
-      summary: isActive
-        ? `${t("discovery.jtbd_viewing_item_label", { defaultValue: "VIEWING JTBD" })} · ${safePageIndex + 1}/${totalPages}`
-        : undefined,
-      description: `${jobType} · ${frequency} · ${t("discovery.jtbd_priority_value", {
-        defaultValue: "PRIORITY {{value}}",
-        value: priority,
-      })}`,
+      summary: [
+        `${jobType}`,
+        `${frequency}`,
+        `P${priority}`,
+      ].join(" · "),
+      description: item.description,
       status: undefined,
     };
   });
@@ -2116,15 +2121,12 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                       setJtbdForm({
                         name: item.name || item.title || "",
                         description: item.description || "",
-                        job_type: (item as unknown as { job_type?: string }).job_type || "functional",
+                        job_type: item.job_type || "functional",
                         priority: item.priority || 3,
-                        frequency: (item as unknown as { frequency?: string }).frequency || "",
-                        context: (item as unknown as { context?: string }).context || "",
-                        expected_result:
-                          (item as unknown as { expected_result?: string }).expected_result || "",
-                        impacted_area_id: String(
-                          (item as unknown as { impacted_area_id?: number }).impacted_area_id || "",
-                        ),
+                        frequency: item.frequency || "",
+                        context: item.context || "",
+                        expected_result: item.expected_result || "",
+                        impacted_area_id: String(item.impacted_area_id || ""),
                       });
                     }}
                     onStartAdd={() => {

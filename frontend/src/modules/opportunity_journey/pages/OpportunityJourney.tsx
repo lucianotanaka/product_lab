@@ -77,7 +77,7 @@ interface LinkedRiskItem {
   created_at?:string;
   updated_at?:string;
 }
-interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; frequency?:string; job_type?:string; context?:string; expected_result?:string; impacted_area_id?:number; created_at?:string; linked_risks?:LinkedRiskItem[]; }
+interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; frequency?:string; job_type?:string; context?:string; expected_result?:string; impacted_area_id?:number|null; impacted_area_name?:string|null; created_at?:string; linked_risks?:LinkedRiskItem[]; }
 interface JTBDDisplayItem extends DiscoveryItem { title?:string; status?:string; description?:string; }
 interface ResearchTemplateSummary { id:string; research_type:string; name:string; description?:string|null; objective?:string|null; when_to_use?:string|null; expected_outputs?:string|null; opening_script?:string|null; reference?:string|null; version?:string; is_active?:boolean; sort_order?:number; }
 interface ResearchAnswerOut { id:string; research_id:string; question_id?:string|null; custom_question?:string|null; answer?:string|null; status:string; section?:string|null; question_text?:string|null; hint?:string|null; question_type?:string|null; sort_order?:number|null; }
@@ -2133,14 +2133,6 @@ export default function OpportunityJourney() {
     ...item,
     title: item.name || item.title || `JTBD ${index + 1}`,
     status: undefined,
-    description: [
-      item.job_type ? String(item.job_type).replace(/_/g, " ").toUpperCase() : "",
-      item.frequency ? String(item.frequency).replace(/_/g, " ").toUpperCase() : "",
-      item.priority ? `P${item.priority}` : "",
-      item.context || "",
-    ]
-      .filter(hasMeaningfulText)
-      .join(" - "),
   }));
   const jtbdActiveId = editingJTBDId;
   const activeJTBDItem = jtbdActiveId

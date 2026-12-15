@@ -523,7 +523,7 @@ export function DataList({
           item.insight ||
           `ITEM ${idx + 1}`;
         const body =
-          item.description || item.summary || item.content || item.hypothesis || "—";
+          item.summary || item.description || item.content || item.hypothesis || "—";
         const isActive = !!activeItemId && item.id === activeItemId;
 
         return (
