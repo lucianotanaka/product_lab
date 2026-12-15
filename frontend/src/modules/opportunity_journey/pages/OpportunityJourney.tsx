@@ -77,7 +77,7 @@ interface LinkedRiskItem {
   created_at?:string;
   updated_at?:string;
 }
-interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; frequency?:string; created_at?:string; linked_risks?:LinkedRiskItem[]; }
+interface DiscoveryItem { id:string; title?:string; name?:string; content?:string; description?:string; summary?:string; hypothesis?:string; metric_name?:string; metric?:string; idea?:string; insight?:string; status?:string; priority?:number; frequency?:string; job_type?:string; context?:string; expected_result?:string; impacted_area_id?:number; created_at?:string; linked_risks?:LinkedRiskItem[]; }
 interface JTBDDisplayItem extends DiscoveryItem { title?:string; status?:string; description?:string; }
 interface ResearchTemplateSummary { id:string; research_type:string; name:string; description?:string|null; objective?:string|null; when_to_use?:string|null; expected_outputs?:string|null; opening_script?:string|null; reference?:string|null; version?:string; is_active?:boolean; sort_order?:number; }
 interface ResearchAnswerOut { id:string; research_id:string; question_id?:string|null; custom_question?:string|null; answer?:string|null; status:string; section?:string|null; question_text?:string|null; hint?:string|null; question_type?:string|null; sort_order?:number|null; }
@@ -2134,12 +2134,10 @@ export default function OpportunityJourney() {
     title: item.name || item.title || `JTBD ${index + 1}`,
     status: undefined,
     description: [
-      (item as unknown as { job_type?: string }).job_type
-        ? String((item as unknown as { job_type?: string }).job_type).replace(/_/g, " ").toUpperCase()
-        : "",
+      item.job_type ? String(item.job_type).replace(/_/g, " ").toUpperCase() : "",
       item.frequency ? String(item.frequency).replace(/_/g, " ").toUpperCase() : "",
       item.priority ? `P${item.priority}` : "",
-      (item as unknown as { context?: string }).context || "",
+      item.context || "",
     ]
       .filter(hasMeaningfulText)
       .join(" - "),
@@ -2166,15 +2164,12 @@ export default function OpportunityJourney() {
     ? {
         name: activeJTBDItem.name || activeJTBDItem.title || "",
         description: activeJTBDItem.description || "",
-        job_type: (activeJTBDItem as unknown as { job_type?: string }).job_type || "functional",
+        job_type: activeJTBDItem.job_type || "functional",
         priority: activeJTBDItem.priority || 3,
-        frequency: (activeJTBDItem as unknown as { frequency?: string }).frequency || "",
-        context: (activeJTBDItem as unknown as { context?: string }).context || "",
-        expected_result:
-          (activeJTBDItem as unknown as { expected_result?: string }).expected_result || "",
-        impacted_area_id: String(
-          (activeJTBDItem as unknown as { impacted_area_id?: number }).impacted_area_id || "",
-        ),
+        frequency: activeJTBDItem.frequency || "",
+        context: activeJTBDItem.context || "",
+        expected_result: activeJTBDItem.expected_result || "",
+        impacted_area_id: String(activeJTBDItem.impacted_area_id || ""),
       }
     : EMPTY_JTBD_FORM;
   const jtbdDirty = !!editingJTBDId && JSON.stringify(jtbdForm) !== JSON.stringify(loadedJTBDForm);
