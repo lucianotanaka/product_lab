@@ -825,7 +825,43 @@ function JTBDCard({
 
   const jtbdInfoText = t("discovery.understand_jtbd_info_body");
 
-  const effectiveIsEditing = editingId || !!activeItem;
+  const getJobTypeLabel = (jobType?: string) => {
+    if (jobType === "emotional") return t("discovery.understand_jtbd_type_emotional");
+    if (jobType === "social") return t("discovery.understand_jtbd_type_social");
+    return t("discovery.understand_jtbd_type_functional");
+  };
+
+  const getFrequencyLabel = (frequency?: string) => {
+    if (frequency === "continuous") return t("discovery.understand_frequency_continuous");
+    if (frequency === "daily") return t("discovery.understand_frequency_daily");
+    if (frequency === "weekly") return t("discovery.understand_frequency_weekly");
+    if (frequency === "monthly") return t("discovery.understand_frequency_monthly");
+    if (frequency === "occasionally") return t("discovery.understand_frequency_occasionally");
+    if (frequency === "rarely") return t("discovery.understand_frequency_rarely");
+    if (frequency === "on_demand") return t("discovery.understand_frequency_on_demand");
+    return "—";
+  };
+
+  const jtbdItemsForList = visibleItems.map((item, index) => {
+    const jobType = getJobTypeLabel((item as unknown as { job_type?: string }).job_type);
+    const frequency = getFrequencyLabel((item as unknown as { frequency?: string }).frequency);
+    const priority = item.priority ?? 3;
+    const isActive = editingId === item.id;
+
+    return {
+      ...item,
+      summary: isActive
+        ? `${t("discovery.jtbd_viewing_item_label", { defaultValue: "VIEWING JTBD" })} · ${safePageIndex + 1}/${totalPages}`
+        : undefined,
+      description: `${jobType} · ${frequency} · ${t("discovery.jtbd_priority_value", {
+        defaultValue: "PRIORITY {{value}}",
+        value: priority,
+      })}`,
+      status: undefined,
+    };
+  });
+
+  const effectiveIsEditing = !!editingId || !!activeItem || isCreating;
 
   return (
     <div
@@ -874,7 +910,7 @@ function JTBDCard({
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            {!editingId && showNavigation && (
+            {!editingId && !isCreating && showNavigation && (
               <ItemNavigator
                 currentIndex={safePageIndex}
                 total={totalPages}
@@ -892,11 +928,14 @@ function JTBDCard({
                 }}
               />
             )}
-            {(editingId || activeItem) && (
+            {(editingId || activeItem || isCreating) && (
               <button
                 className="btn-icon"
                 style={{ fontSize: 8, padding: "3px 8px" }}
-                onClick={onClose}
+                onClick={() => {
+                  setIsCreating(false);
+                  onClose();
+                }}
               >
                 {t("discovery.btn_close")}
               </button>
@@ -952,19 +991,21 @@ function JTBDCard({
         </div>
       )}
 
-      <DataList
-        items={visibleItems}
-        emptyMessage={t("discovery.understand_jtbd_empty")}
-        onView={(item) => {
-          if (editingId === item.id) return;
-          onSelectItem(item);
-        }}
-        onDelete={(item) => void onDelete(item)}
-        activeItemId={editingId}
-        activeLabel={t("discovery.jtbd_active_item_label", { defaultValue: "ACTIVE JTBD" })}
-        paginationLabel={paginationLabel}
-        showOnlyActiveItem={false}
-      />
+      {!isCreating && (
+        <DataList
+          items={jtbdItemsForList}
+          emptyMessage={t("discovery.understand_jtbd_empty")}
+          onView={(item) => {
+            if (editingId === item.id) return;
+            onSelectItem(item);
+          }}
+          onDelete={(item) => void onDelete(item)}
+          activeItemId={editingId}
+          activeLabel={t("discovery.jtbd_viewing_item_label", { defaultValue: "VIEWING JTBD" })}
+          paginationLabel={undefined}
+          showOnlyActiveItem={false}
+        />
+      )}
 
       {(editingId || isCreating || items.length === 0) && (
         <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12, marginTop: 12 }}>
@@ -1061,6 +1102,7 @@ function JTBDCard({
               <option value="monthly">{t("discovery.understand_frequency_monthly")}</option>
               <option value="occasionally">{t("discovery.understand_frequency_occasionally")}</option>
               <option value="rarely">{t("discovery.understand_frequency_rarely")}</option>
+              <option value="on_demand">{t("discovery.understand_frequency_on_demand")}</option>
             </select>
           </Fld>
         </div>
@@ -1121,7 +1163,12 @@ function JTBDCard({
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
               className="btn-save"
-              onClick={onSave}
+              onClick={() => {
+                onSave();
+                if (!editingId) {
+                  setIsCreating(false);
+                }
+              }}
               disabled={editingId ? !dirty : !form.name.trim() || !form.description.trim()}
             >
               {editingId ? t("discovery.understand_save_changes") : t("discovery.understand_add_jtbd")}
