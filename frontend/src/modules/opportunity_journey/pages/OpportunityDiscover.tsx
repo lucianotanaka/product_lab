@@ -616,26 +616,28 @@ function AffectedAreasCard({
         </div>
       </div>
 
-      <DataList
-        items={areaItemsForDisplay}
-        emptyMessage={
-          hasPersistedProblemStatement
-            ? t("discovery.understand_affected_areas_empty")
-            : t("discovery.understand_affected_areas_save_problem_first")
-        }
-        onView={(item) => {
-          const area = affectedAreas.find((current) => current.id === item.id);
-          if (area) onSelectArea(area);
-        }}
-        onDelete={(item) => {
-          const area = affectedAreas.find((current) => current.id === item.id);
-          if (area && onDeleteArea) void onDeleteArea(area);
-        }}
-        activeItemId={activeArea?.id}
-        activeLabel={t("discovery.affected_area_active_item_label", { defaultValue: "ACTIVE AFFECTED AREA" })}
-        paginationLabel={affectedAreas.length ? `${safeIndex + 1}/${affectedAreas.length}` : undefined}
-        showOnlyActiveItem={false}
-      />
+      {!isCreating && (
+        <DataList
+          items={areaItemsForDisplay}
+          emptyMessage={
+            hasPersistedProblemStatement
+              ? t("discovery.understand_affected_areas_empty")
+              : t("discovery.understand_affected_areas_save_problem_first")
+          }
+          onView={(item) => {
+            const area = affectedAreas.find((current) => current.id === item.id);
+            if (area) onSelectArea(area);
+          }}
+          onDelete={(item) => {
+            const area = affectedAreas.find((current) => current.id === item.id);
+            if (area && onDeleteArea) void onDeleteArea(area);
+          }}
+          activeItemId={activeArea?.id}
+          activeLabel={t("discovery.affected_area_active_item_label", { defaultValue: "ACTIVE AFFECTED AREA" })}
+          paginationLabel={affectedAreas.length ? `${safeIndex + 1}/${affectedAreas.length}` : undefined}
+          showOnlyActiveItem={false}
+        />
+      )}
 
       {shouldShowForm && (
         <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12, marginTop: 12 }}>
@@ -735,9 +737,12 @@ function AffectedAreasCard({
               {effectiveIsEditing && (
                 <button
                   className="btn-save"
-                  onClick={() => {
-                    void onSave();
-                    setIsCreating(false);
+                  onClick={async () => {
+                    await onSave();
+                    if (!isEditing) {
+                      setIsCreating(false);
+                      onStartAdd();
+                    }
                   }}
                   disabled={!hasPersistedProblemStatement || !form.area_id}
                 >
@@ -763,7 +768,6 @@ function JTBDCard({
   hasPrev,
   hasNext,
   visibleItems,
-  paginationLabel,
   activeItem,
   dirty,
   onChangeForm,
@@ -785,7 +789,6 @@ function JTBDCard({
   hasPrev: boolean;
   hasNext: boolean;
   visibleItems: JTBDDisplayItem[];
-  paginationLabel?: string;
   activeItem: DiscoveryItem | null;
   dirty: boolean;
   onChangeForm: (next: Partial<JTBDFormState>) => void;
@@ -842,7 +845,7 @@ function JTBDCard({
     return "—";
   };
 
-  const jtbdItemsForList = visibleItems.map((item, index) => {
+  const jtbdItemsForList = visibleItems.map((item) => {
     const jobType = getJobTypeLabel((item as unknown as { job_type?: string }).job_type);
     const frequency = getFrequencyLabel((item as unknown as { frequency?: string }).frequency);
     const priority = item.priority ?? 3;
@@ -1460,7 +1463,6 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
     hasJTBDPrev,
     hasJTBDNext,
     visibleJTBDItems,
-    jtbdPaginationLabel,
     activeJTBDItem,
     jtbdDirty,
     saveJTBD,
@@ -2104,7 +2106,6 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                     hasPrev={hasJTBDPrev}
                     hasNext={hasJTBDNext}
                     visibleItems={visibleJTBDItems}
-                    paginationLabel={jtbdPaginationLabel}
                     activeItem={activeJTBDItem}
                     dirty={jtbdDirty}
                     onChangeForm={(next) => setJtbdForm((current) => ({ ...current, ...next }))}
