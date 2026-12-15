@@ -545,7 +545,8 @@ function AffectedAreasCard({
   const primaryActionLabel = isEditing
     ? t("discovery.understand_save_changes")
     : t("discovery.understand_add_affected_area");
-  const effectiveIsEditing = isEditing || isCreating || !!form.area_id || !!form.description.trim();
+  const shouldShowForm = isEditing || isCreating || affectedAreas.length === 0;
+  const effectiveIsEditing = isEditing || isCreating;
 
   return (
     <div
@@ -588,16 +589,30 @@ function AffectedAreasCard({
               }}
             />
           )}
-          <button
-            className="btn-icon"
-            style={{ fontSize: 8, padding: "3px 8px" }}
-            onClick={() => {
-              setIsCreating(true);
-              onStartAdd();
-            }}
-          >
-            {t("discovery.understand_btn_add")}
-          </button>
+          {(isEditing || isCreating) && (
+            <button
+              className="btn-icon"
+              style={{ fontSize: 8, padding: "3px 8px" }}
+              onClick={() => {
+                setIsCreating(false);
+                onStartAdd();
+              }}
+            >
+              {t("discovery.btn_close")}
+            </button>
+          )}
+          {!isEditing && !isCreating && (
+            <button
+              className="btn-icon"
+              style={{ fontSize: 8, padding: "3px 8px" }}
+              onClick={() => {
+                setIsCreating(true);
+                onStartAdd();
+              }}
+            >
+              {t("discovery.understand_btn_new_areas")}
+            </button>
+          )}
         </div>
       </div>
 
@@ -622,115 +637,117 @@ function AffectedAreasCard({
         showOnlyActiveItem={false}
       />
 
-      <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12, marginTop: 12 }}>
-        <div
-          style={{
-            fontSize: 9,
-            color: effectiveIsEditing ? "#9fdfff" : "#7899b0",
-            letterSpacing: 1,
-            marginBottom: 10,
-          }}
-        >
-          {formTitle}
-        </div>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1.2fr 0.8fr",
-            gap: 12,
-            alignItems: "end",
-          }}
-        >
-          <Fld
-            lbl={t("discovery.understand_affected_area_label")}
-            info={t("discovery.understand_affected_area_info_body")}
+      {shouldShowForm && (
+        <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12, marginTop: 12 }}>
+          <div
+            style={{
+              fontSize: 9,
+              color: effectiveIsEditing ? "#9fdfff" : "#7899b0",
+              letterSpacing: 1,
+              marginBottom: 10,
+            }}
           >
-            <select
-              className="mod-select"
-              value={form.area_id}
-              onChange={(e) => onChangeForm({ area_id: e.target.value })}
-            >
-              <option value="">—</option>
-              {(isEditing && form.area_id
-                ? bizAreas.filter((area) => String(area.id) === form.area_id)
-                : []
-              )
-                .concat(selectableAreas)
-                .map((area) => (
-                  <option key={area.id} value={area.id}>
-                    {area.area_name}
-                  </option>
-                ))}
-            </select>
-          </Fld>
-          <Fld
-            lbl={t("discovery.understand_impact_type_label")}
-            info={t("discovery.understand_impact_type_info_body")}
+            {formTitle}
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1.2fr 0.8fr",
+              gap: 12,
+              alignItems: "end",
+            }}
           >
-            <select
-              className="mod-select"
-              value={form.impact_type}
-              onChange={(e) => onChangeForm({ impact_type: e.target.value })}
+            <Fld
+              lbl={t("discovery.understand_affected_area_label")}
+              info={t("discovery.understand_affected_area_info_body")}
             >
-              <option value="direct">{t("discovery.understand_impact_type_direct")}</option>
-              <option value="indirect">{t("discovery.understand_impact_type_indirect")}</option>
-            </select>
-          </Fld>
-        </div>
-        <div style={{ marginTop: 12 }}>
-          <TextAreaField
-            label={t("discovery.understand_impact_description_label")}
-            info={t("discovery.understand_impact_description_info_body")}
-            value={form.description}
-            onChange={(value) => onChangeForm({ description: value })}
-            minHeight={44}
-          />
-          <div style={{ fontSize: 10, color: "#7899b0", marginTop: 6 }}>
-            {t("discovery.understand_impact_description_help")}
-          </div>
-        </div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            marginTop: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <div style={{ fontSize: 10, color: "#556677" }}>
-            {effectiveIsEditing ? t("discovery.understand_affected_area_editing_hint") : ""}
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {!isCreating && activeArea && onDeleteArea && (
-              <button
-                className="btn-save"
-                style={{
-                  background: "rgba(255,70,100,0.12)",
-                  border: "1px solid rgba(255,70,100,0.4)",
-                  color: "#ff7788",
-                }}
-                onClick={() => onDeleteArea(activeArea)}
+              <select
+                className="mod-select"
+                value={form.area_id}
+                onChange={(e) => onChangeForm({ area_id: e.target.value })}
               >
-                {t("discovery.btn_del")}
-              </button>
-            )}
-            {effectiveIsEditing && (
-              <button
-                className="btn-save"
-                onClick={() => {
-                  void onSave();
-                  setIsCreating(false);
-                }}
-                disabled={!hasPersistedProblemStatement || !form.area_id}
+                <option value="">—</option>
+                {(isEditing && form.area_id
+                  ? bizAreas.filter((area) => String(area.id) === form.area_id)
+                  : []
+                )
+                  .concat(selectableAreas)
+                  .map((area) => (
+                    <option key={area.id} value={area.id}>
+                      {area.area_name}
+                    </option>
+                  ))}
+              </select>
+            </Fld>
+            <Fld
+              lbl={t("discovery.understand_impact_type_label")}
+              info={t("discovery.understand_impact_type_info_body")}
+            >
+              <select
+                className="mod-select"
+                value={form.impact_type}
+                onChange={(e) => onChangeForm({ impact_type: e.target.value })}
               >
-                {primaryActionLabel}
-              </button>
-            )}
+                <option value="direct">{t("discovery.understand_impact_type_direct")}</option>
+                <option value="indirect">{t("discovery.understand_impact_type_indirect")}</option>
+              </select>
+            </Fld>
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <TextAreaField
+              label={t("discovery.understand_impact_description_label")}
+              info={t("discovery.understand_impact_description_info_body")}
+              value={form.description}
+              onChange={(value) => onChangeForm({ description: value })}
+              minHeight={44}
+            />
+            <div style={{ fontSize: 10, color: "#7899b0", marginTop: 6 }}>
+              {t("discovery.understand_impact_description_help")}
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 12,
+              marginTop: 12,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ fontSize: 10, color: "#556677" }}>
+              {effectiveIsEditing ? t("discovery.understand_affected_area_editing_hint") : ""}
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {!isCreating && activeArea && onDeleteArea && (
+                <button
+                  className="btn-save"
+                  style={{
+                    background: "rgba(255,70,100,0.12)",
+                    border: "1px solid rgba(255,70,100,0.4)",
+                    color: "#ff7788",
+                  }}
+                  onClick={() => onDeleteArea(activeArea)}
+                >
+                  {t("discovery.btn_del")}
+                </button>
+              )}
+              {effectiveIsEditing && (
+                <button
+                  className="btn-save"
+                  onClick={() => {
+                    void onSave();
+                    setIsCreating(false);
+                  }}
+                  disabled={!hasPersistedProblemStatement || !form.area_id}
+                >
+                  {primaryActionLabel}
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -780,6 +797,13 @@ function JTBDCard({
 }) {
   const { t } = useTranslation();
   const [showInfo, setShowInfo] = React.useState(false);
+  const [isCreating, setIsCreating] = React.useState(false);
+
+  React.useEffect(() => {
+    if (editingId) {
+      setIsCreating(false);
+    }
+  }, [editingId]);
 
   const jtbdJobTypes = [
     {
@@ -877,8 +901,15 @@ function JTBDCard({
                 {t("discovery.btn_close")}
               </button>
             )}
-            {!editingId && !activeItem && (
-              <button className="btn-icon" style={{ fontSize: 8, padding: "3px 8px" }} onClick={onStartAdd}>
+            {!editingId && !activeItem && !isCreating && (
+              <button
+                className="btn-icon"
+                style={{ fontSize: 8, padding: "3px 8px" }}
+                onClick={() => {
+                  setIsCreating(true);
+                  onStartAdd();
+                }}
+              >
                 {t("discovery.understand_btn_add")}
               </button>
             )}
@@ -935,7 +966,7 @@ function JTBDCard({
         showOnlyActiveItem={false}
       />
 
-      {(editingId || items.length === 0) && (
+      {(editingId || isCreating || items.length === 0) && (
         <div style={{ borderTop: "1px solid rgba(0,212,255,0.08)", paddingTop: 12, marginTop: 12 }}>
 
         <div
@@ -2158,7 +2189,7 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                           setShowResearchForm((value) => !value);
                         }}
                       >
-                        {t("discovery.understand_btn_add")}
+                        {t("discovery.btn_new_research")}
                       </button>
                     )}
                   </div>
@@ -2750,7 +2781,7 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                           setShowInsightForm((value) => !value);
                         }}
                       >
-                        {t("discovery.understand_btn_add")}
+                        {t("discovery.btn_new_insight")}
                       </button>
                     )}
                   </div>
@@ -3124,7 +3155,7 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                           setShowSolutionForm(true);
                         }}
                       >
-                        {t("discovery.understand_btn_add")}
+                        {t("discovery.btn_new_idea")}
                       </button>
                     )}
                   </div>
@@ -4235,7 +4266,7 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                         setMetricForm(EMPTY_METRIC_FORM);
                       }}
                     >
-                      {t("discovery.metric_btn_add_toggle", { defaultValue: "+ ADD" })}
+                      {t("discovery.btn_new_metric")}
                     </button>
                   )}
                   {!metricActiveId && showMetricNavigation && (

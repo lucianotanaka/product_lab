@@ -705,8 +705,9 @@ function OppInlineForm({ opp, bizAreas, poOptions, onSaved, saveRef }:{ opp:Opp;
   useEffect(()=>{ setForm({ title:opp.title, description:opp.description??"", origin:hasIntakeOrigin(opp) ? "intake" : (opp.origin ?? ""), impacted_area_id:opp.impacted_area_id?String(opp.impacted_area_id):"", responsible_po_id:opp.responsible_po_id?String(opp.responsible_po_id):"", identified_at:toDateInputValue(opp.identified_at), status:opp.status, priority:opp.priority }); },[opp.id, opp.origin, opp.impacted_area_id, opp.responsible_po_id, opp.identified_at, opp.status, opp.priority]);
   const save = useCallback(async()=>{
     const body = { ...form, origin:intakeOrigin ? "intake" : (form.origin||null), identified_at:form.identified_at||null, description:form.description||null, impacted_area_id:form.impacted_area_id?Number(form.impacted_area_id):null, responsible_po_id:form.responsible_po_id?Number(form.responsible_po_id):null };
-    const updated = await apiPatch<Opp>(`/opportunities/opportunities/${opp.id}`, body);
-    onSaved(updated);
+    await apiPatch<Opp>(`/opportunities/opportunities/${opp.id}`, body);
+    const refreshed = await apiGet<Opp>(`/opportunities/opportunities/${opp.id}`);
+    onSaved(refreshed);
   },[form, intakeOrigin, opp.id, onSaved]);
   useEffect(()=>{ if(saveRef) saveRef.current = save; },[save, saveRef]);
 
@@ -749,11 +750,21 @@ function TabSources({ oppId, sources, onReload, saveRef, oppStakeholders }:{ opp
   },[sources]);
 
   const save = useCallback(async () => {
-    const payload = { ...form, source_system:form.source_system||null, external_reference:form.external_reference||null, external_url:form.external_url||null, requester_reference:form.requester_reference||null, requester_name:form.requester_name||null, sponsor_reference:form.sponsor_reference||null, sponsor_name:form.sponsor_name||null, received_at:form.received_at||null, original_context:form.original_context||null };
-    if (primary && !primary.id.startsWith("fallback-")) await apiPatch(`/opportunities/opportunity-sources/${primary.id}`, payload);
-    else await apiPost(`/opportunities/opportunities/${oppId}/sources`, { ...payload, is_primary:true });
+    const payload = {
+      source_type: form.source_type || null,
+      source_system: form.source_system || null,
+      external_reference: form.external_reference || null,
+      external_url: form.external_url || null,
+      requester_reference: form.requester_reference || null,
+      requester_name: form.requester_name || null,
+      sponsor_reference: form.sponsor_reference || null,
+      sponsor_name: form.sponsor_name || null,
+      received_at: form.received_at || null,
+      original_context: form.original_context || null,
+    };
+    await apiPatch(`/opportunities/opportunities/${oppId}`, payload);
     await onReload();
-  },[form, primary, oppId, onReload]);
+  },[form, oppId, onReload]);
 
   useEffect(()=>{ if(saveRef) saveRef.current = save; },[save, saveRef]);
 
@@ -3311,7 +3322,7 @@ export default function OpportunityJourney() {
           <h1 className="mod-header__title">{t("discovery.title")}</h1>
         </div>
         <div style={{ display:"flex", gap:8 }}>
-          <button className="btn-save" onClick={openNewOpp} disabled={!productId}>{t("discovery.new_opportunity")}</button>
+          <button className="btn-save" onClick={openNewOpp} disabled={!productId}>{t("discovery.btn_new_opp")}</button>
         </div>
       </div>
 
@@ -3333,8 +3344,17 @@ export default function OpportunityJourney() {
               <tr><td colSpan={5} style={{ textAlign:"center", color:"#7899b0" }}>—</td></tr>
             ) : pagedOpps.map(opp=>(
               <tr key={opp.id} style={{ cursor:"pointer" }} onClick={()=>navigate(`/modules/opportunity-journey/${opp.id}`)}>
-                <td>{opp.title}</td>
-                <td>{opp.origin ? t(`discovery.origin_${opp.origin}`, { defaultValue:opp.origin }) : "—"}</td>
+                <td>
+                  <div style={{ display:"flex", flexDirection:"column", gap:2 }}>
+                    <span>{opp.title}</span>
+                    <span style={{ fontSize:10, color:"#7899b0" }}>
+                      {opp.responsible_name
+                        ? `${t("intakes.detail.labels.responsible", { defaultValue: "Responsible" })}: ${opp.responsible_name}`
+                        : "—"}
+                    </span>
+                  </div>
+                </td>
+                <td>{opp.source_type ? t(`discovery.source_type_${opp.source_type}`, { defaultValue:opp.source_type.replace(/_/g," ").toUpperCase() }) : "—"}</td>
                 <td><Badge v={opp.status} /></td>
                 <td>P{opp.priority}</td>
                 <td>{formatStageLabel(t, JOURNEY_STAGE_TO_VIEW[getDisplayedJourneyStage(opp)])}</td>

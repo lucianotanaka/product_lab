@@ -47,10 +47,23 @@ def _resolve_responsible_name(responsible_po_id: Optional[int], db: Session) -> 
     if not responsible_po_id:
         return None
     try:
+        from app.models.team_member import TeamMember
         from app.models.stakeholder import Stakeholder
 
-        stk = db.get(Stakeholder, responsible_po_id)
-        return stk.full_name if stk else None
+        member = (
+            db.query(TeamMember)
+            .filter(TeamMember.member_id == responsible_po_id)
+            .first()
+        )
+        if member and member.full_name:
+            return member.full_name
+
+        stakeholder = (
+            db.query(Stakeholder)
+            .filter(Stakeholder.stakeholder_id == responsible_po_id)
+            .first()
+        )
+        return stakeholder.full_name if stakeholder else None
     except Exception:
         return None
 
