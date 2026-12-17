@@ -50,6 +50,13 @@ type Opportunity = {
   status: string;
 };
 
+type RoadmapItem = {
+  id: string;
+  title: string;
+  status: string;
+  type?: string | null;
+};
+
 type TeamMember = {
   member_id: number;
   full_name: string;
@@ -175,6 +182,7 @@ type DescriptionFieldDefinition = {
 type PendingPromotionAction =
   | null
   | { type: "link_opportunity"; message: string }
+  | { type: "link_initiative"; message: string }
   | { type: "create_opportunity"; message: string }
   | { type: "create_initiative"; message: string }
   | { type: "dismiss"; message: string };
@@ -357,6 +365,7 @@ export default function IntakeDetailPage() {
   const [productId, setProductId] = useState(localStorage.getItem("pl_product") ?? "");
   const [intake, setIntake] = useState<Intake | null>(null);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const [roadmapItems, setRoadmapItems] = useState<RoadmapItem[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [transitions, setTransitions] = useState<Transition[]>([]);
   const [discussion, setDiscussion] = useState<DiscussionEntry[]>([]);
@@ -371,6 +380,7 @@ export default function IntakeDetailPage() {
   const [adoState, setAdoState] = useState("Em Avaliação");
   const [dismissReason, setDismissReason] = useState("");
   const [selectedOpportunityId, setSelectedOpportunityId] = useState("");
+  const [selectedRoadmapItemId, setSelectedRoadmapItemId] = useState("");
   const [responsibleMemberId, setResponsibleMemberId] = useState("");
   const [activeTab, setActiveTab] = useState<IntakeDetailTab>("overview");
   const [pendingPromotionAction, setPendingPromotionAction] = useState<PendingPromotionAction>(null);
@@ -398,6 +408,23 @@ export default function IntakeDetailPage() {
     value ? t(STATE_LABEL_KEYS[value] || "", value) : "—";
   const getDiscussionAuthorLabel = (entry: DiscussionEntry) =>
     entry.author_name || entry.author_email || t("intakes.detail.labels.adoUser");
+  const hasOpportunityAndRoadmap = Boolean(intake?.opportunity_id && intake?.roadmap_item_id);
+  const effectiveProcessingStage = hasOpportunityAndRoadmap ? "roadmap" : processingStage;
+  const effectiveDecisionStatus = hasOpportunityAndRoadmap ? "converted_to_roadmap" : decisionStatus;
+  const isConvertedToOpportunity =
+    !hasOpportunityAndRoadmap &&
+    (intake?.processing_stage === "opportunity" || intake?.decision_status === "linked_to_opportunity");
+  const canLinkInitiative = !isConvertedToOpportunity;
+  const opportunityChanged = (selectedOpportunityId || "") !== (intake?.opportunity_id || "");
+  const roadmapChanged = (selectedRoadmapItemId || "") !== (intake?.roadmap_item_id || "");
+  const hasPromotionChanges = opportunityChanged || roadmapChanged;
+  const canSavePromotion =
+    !busy &&
+    hasPromotionChanges &&
+    (
+      (selectedOpportunityId !== "" && opportunityChanged) ||
+      (canLinkInitiative && selectedRoadmapItemId !== "" && roadmapChanged)
+    );
 
   const loadDetail = async () => {
     if (!id) return;
@@ -413,11 +440,13 @@ export default function IntakeDetailPage() {
       setAdoState(item.ado_state || "Em Avaliação");
       setDismissReason(item.dismissed_reason || "");
       setSelectedOpportunityId(item.opportunity_id || "");
+      setSelectedRoadmapItemId(item.roadmap_item_id || "");
       setResponsibleMemberId(item.responsible_member_id ? String(item.responsible_member_id) : "");
 
-      const [opps, members] = item.product_id
+      const [opps, roadmapResponse, members] = item.product_id
         ? await Promise.all([
             apiGet<Opportunity[]>(`/opportunities/opportunities?product_id=${encodeURIComponent(String(item.product_id))}`).catch(() => []),
+            apiGet<{ items: RoadmapItem[] }>(`/roadmap?product_id=${encodeURIComponent(String(item.product_id))}&page=1&size=200`).catch(() => ({ items: [] })),
             apiGet<TeamMember[]>(`/team-members/by-product/${encodeURIComponent(String(item.product_id))}`).then((rows) =>
               rows.filter((member) => {
                 const role = String((member as unknown as { products?: Array<{ product_id: number; role?: string | null }> }).products?.find((p) => p.product_id === item.product_id)?.role || "").toLowerCase();
@@ -425,8 +454,9 @@ export default function IntakeDetailPage() {
               }),
             ).catch(() => []),
           ])
-        : [[], []];
+        : [[], { items: [] }, []];
       setOpportunities(opps);
+      setRoadmapItems(roadmapResponse.items || []);
       setTeamMembers(members);
     } catch (e: any) {
       setError(e?.message || t("intakes.detail.errors.load"));
@@ -506,6 +536,28 @@ export default function IntakeDetailPage() {
     });
   };
 
+  const handleSavePromotion = async () => {
+    if (!intake) return;
+    if (!hasPromotionChanges) return;
+
+    if (selectedOpportunityId && opportunityChanged) {
+      await runAction(async () => {
+        await apiPost(`/intakes/${intake.id}/link-opportunity`, {
+          opportunity_id: selectedOpportunityId,
+        });
+      });
+      return;
+    }
+
+    if (canLinkInitiative && selectedRoadmapItemId && roadmapChanged) {
+      await runAction(async () => {
+        await apiPost(`/intakes/${intake.id}/link-roadmap-item`, {
+          roadmap_item_id: selectedRoadmapItemId,
+        });
+      });
+    }
+  };
+
   const confirmPendingPromotionAction = async () => {
     if (!intake || !pendingPromotionAction) return;
 
@@ -514,6 +566,13 @@ export default function IntakeDetailPage() {
         await runAction(async () => {
           await apiPost(`/intakes/${intake.id}/link-opportunity`, {
             opportunity_id: selectedOpportunityId,
+          });
+        });
+        break;
+      case "link_initiative":
+        await runAction(async () => {
+          await apiPost(`/intakes/${intake.id}/link-roadmap-item`, {
+            roadmap_item_id: selectedRoadmapItemId,
           });
         });
         break;
@@ -657,7 +716,11 @@ export default function IntakeDetailPage() {
               >
                 <div className="mod-field">
                   <label className="mod-field__label">{t("intakes.detail.fields.processingStage")}</label>
-                  <select className="mod-select" value={processingStage} onChange={(e) => setProcessingStage(e.target.value)}>
+                  <select
+                    className="mod-select"
+                    value={effectiveProcessingStage}
+                    onChange={(e) => setProcessingStage(e.target.value)}
+                  >
                     {PROCESSING_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {t(opt.labelKey)}
@@ -667,7 +730,11 @@ export default function IntakeDetailPage() {
                 </div>
                 <div className="mod-field">
                   <label className="mod-field__label">{t("intakes.detail.fields.decisionStatus")}</label>
-                  <select className="mod-select" value={decisionStatus} onChange={(e) => setDecisionStatus(e.target.value)}>
+                  <select
+                    className="mod-select"
+                    value={effectiveDecisionStatus}
+                    onChange={(e) => setDecisionStatus(e.target.value)}
+                  >
                     {DECISION_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {t(opt.labelKey)}
@@ -752,6 +819,23 @@ export default function IntakeDetailPage() {
                 </select>
               </div>
 
+              <div className="mod-field">
+                <label className="mod-field__label">{t("intakes.detail.fields.linkInitiative")}</label>
+                <select
+                  className="mod-select"
+                  value={selectedRoadmapItemId}
+                  onChange={(e) => setSelectedRoadmapItemId(e.target.value)}
+                  disabled={busy || !canLinkInitiative}
+                >
+                  <option value="">{t("intakes.detail.placeholders.selectInitiative")}</option>
+                  {roadmapItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title} • {item.status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {pendingPromotionAction && (
                 <div
                   style={{
@@ -780,19 +864,6 @@ export default function IntakeDetailPage() {
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
                 <button
                   className="btn-icon"
-                  disabled={busy || !selectedOpportunityId}
-                  onClick={() =>
-                    setPendingPromotionAction({
-                      type: "link_opportunity",
-                      message: t("intakes.detail.confirmations.linkOpportunity"),
-                    })
-                  }
-                >
-                  {t("intakes.detail.actions.linkOpportunity")}
-                </button>
-
-                <button
-                  className="btn-icon"
                   disabled={busy}
                   onClick={() =>
                     setPendingPromotionAction({
@@ -806,11 +877,13 @@ export default function IntakeDetailPage() {
 
                 <button
                   className="btn-icon"
-                  disabled={busy}
+                  disabled={busy || isConvertedToOpportunity}
                   onClick={() =>
                     setPendingPromotionAction({
                       type: "create_initiative",
-                      message: t("intakes.detail.confirmations.createInitiative"),
+                      message: isConvertedToOpportunity
+                        ? "Este Intake já foi convertido para Opportunity e não pode criar initiative."
+                        : t("intakes.detail.confirmations.createInitiative"),
                     })
                   }
                 >
@@ -842,6 +915,16 @@ export default function IntakeDetailPage() {
                     {t("intakes.detail.actions.openInAdo")}
                   </a>
                 )}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+                <button
+                  className="btn-save"
+                  disabled={!canSavePromotion}
+                  onClick={() => void handleSavePromotion()}
+                >
+                  {busy ? t("intakes.detail.actions.processing") : t("intakes.detail.actions.save")}
+                </button>
               </div>
             </>
           )}

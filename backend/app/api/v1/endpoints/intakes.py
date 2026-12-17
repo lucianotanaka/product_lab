@@ -10,7 +10,13 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user
-from app.models.discovery import Opportunity, OpportunityJourneyStage, OpportunityLifecycleStatus, OpportunitySourceType, OpportunityStatus
+from app.models.discovery import (
+    Opportunity,
+    OpportunityJourneyStage,
+    OpportunityLifecycleStatus,
+    OpportunitySourceType,
+    OpportunityStatus,
+)
 from app.models.intake import Intake, IntakeDecisionStatus, IntakeProcessingStage, IntakeTransitionSyncStatus
 from app.models.integration import IntegrationConnection
 from app.models.roadmap import RoadmapExecutiveStatus, RoadmapItem, RoadmapItemStatus, RoadmapItemType
@@ -96,7 +102,12 @@ def _ado_headers(connection: IntegrationConnection) -> dict:
 def _sync_actor_name(current_user) -> str:
     if not current_user:
         return "product_lab"
-    return getattr(current_user, "full_name", None) or getattr(current_user, "user_name", None) or getattr(current_user, "user_email", None) or f"user:{getattr(current_user, 'user_id', 'unknown')}"
+    return (
+        getattr(current_user, "full_name", None)
+        or getattr(current_user, "user_name", None)
+        or getattr(current_user, "user_email", None)
+        or f"user:{getattr(current_user, 'user_id', 'unknown')}"
+    )
 
 
 def _ado_org_project(connection: IntegrationConnection) -> tuple[str, str]:
@@ -585,6 +596,58 @@ def _extract_requester_name_from_ado_title(title: Optional[str]) -> Optional[str
     return requester_name or normalized
 
 
+def _is_intake_converted_to_opportunity(intake: Intake) -> bool:
+    processing_stage = intake.processing_stage.value if hasattr(intake.processing_stage, "value") else intake.processing_stage
+    decision_status = intake.decision_status.value if hasattr(intake.decision_status, "value") else intake.decision_status
+    return processing_stage == IntakeProcessingStage.opportunity.value or decision_status == IntakeDecisionStatus.linked_to_opportunity.value
+
+
+def _link_existing_roadmap_item(
+    intake: Intake,
+    roadmap_item: RoadmapItem,
+    db: Session,
+    current_user,
+    convert_ado_state: bool = False,
+) -> Intake:
+    if intake.product_id != int(roadmap_item.product_id):
+        raise HTTPException(status_code=400, detail="Intake and Roadmap Item must belong to the same product")
+
+    if _is_intake_converted_to_opportunity(intake):
+        raise HTTPException(status_code=409, detail="Intake converted to opportunity cannot be linked to a roadmap item")
+
+    if intake.roadmap_item_id and intake.roadmap_item_id != roadmap_item.id:
+        raise HTTPException(status_code=409, detail="Intake is already linked to a roadmap item")
+
+    intake.roadmap_item_id = roadmap_item.id
+    intake.processing_stage = IntakeProcessingStage.roadmap
+    intake.decision_status = IntakeDecisionStatus.converted_to_roadmap
+
+    if convert_ado_state:
+        connection = db.get(IntegrationConnection, intake.integration_connection_id) if intake.integration_connection_id else None
+        current_state = intake.ado_state
+
+        if current_state == "Novo":
+            _advance_intake_state(intake, "Em Avaliação", db, current_user, connection)
+            current_state = intake.ado_state
+
+        if current_state == "Em Avaliação":
+            _advance_intake_state(intake, "Aprovado", db, current_user, connection)
+            current_state = intake.ado_state
+
+        if current_state == "Aguardando Informações":
+            _advance_intake_state(intake, "Em Avaliação", db, current_user, connection)
+            current_state = intake.ado_state
+
+        if current_state == "Em Avaliação":
+            _advance_intake_state(intake, "Aprovado", db, current_user, connection)
+            current_state = intake.ado_state
+
+        if current_state != "Convertido em Iniciativa":
+            _advance_intake_state(intake, "Convertido em Iniciativa", db, current_user, connection)
+
+    return intake
+
+
 class IntakeDiscussionCreateBody(BaseModel):
     content: str = Field(min_length=1)
 
@@ -684,6 +747,10 @@ class IntakeOut(BaseModel):
 
 class IntakeLinkOpportunityBody(BaseModel):
     opportunity_id: str
+
+
+class IntakeLinkRoadmapItemBody(BaseModel):
+    roadmap_item_id: str
 
 
 class IntakeStateUpdateBody(BaseModel):
@@ -1036,6 +1103,22 @@ def link_intake_opportunity(intake_id: str, body: IntakeLinkOpportunityBody, db:
     return _serialize_intake(intake)
 
 
+@router.post("/{intake_id}/link-roadmap-item", response_model=IntakeOut, status_code=status.HTTP_200_OK)
+def link_intake_roadmap_item(
+    intake_id: str,
+    body: IntakeLinkRoadmapItemBody,
+    db: Session = Depends(get_db),
+):
+    intake = _get_or_404(Intake, intake_id, db)
+    roadmap_item = _get_or_404(RoadmapItem, body.roadmap_item_id, db)
+
+    _link_existing_roadmap_item(intake, roadmap_item, db, current_user=None, convert_ado_state=False)
+
+    db.commit()
+    db.refresh(intake)
+    return _serialize_intake(intake)
+
+
 @router.post("/{intake_id}/create-opportunity", response_model=IntakeOut, status_code=status.HTTP_201_CREATED)
 def create_opportunity_from_intake(intake_id: str, body: IntakeCreateOpportunityBody, db: Session = Depends(get_db)):
     intake = _get_or_404(Intake, intake_id, db)
@@ -1092,7 +1175,6 @@ def create_roadmap_item_from_intake(
     description = body.description if body.description is not None else intake.description
 
     resolved_type = _resolve_supported_roadmap_type(db, body.type)
-    connection = db.get(IntegrationConnection, intake.integration_connection_id) if intake.integration_connection_id else None
 
     roadmap_item = RoadmapItem(
         product_id=str(intake.product_id),
@@ -1110,29 +1192,7 @@ def create_roadmap_item_from_intake(
     db.add(roadmap_item)
     db.flush()
 
-    intake.roadmap_item_id = roadmap_item.id
-    intake.processing_stage = IntakeProcessingStage.roadmap
-    intake.decision_status = IntakeDecisionStatus.converted_to_roadmap
-
-    current_state = intake.ado_state
-    if current_state == "Novo":
-        _advance_intake_state(intake, "Em Avaliação", db, current_user, connection)
-        current_state = intake.ado_state
-
-    if current_state == "Em Avaliação":
-        _advance_intake_state(intake, "Aprovado", db, current_user, connection)
-        current_state = intake.ado_state
-
-    if current_state == "Aguardando Informações":
-        _advance_intake_state(intake, "Em Avaliação", db, current_user, connection)
-        current_state = intake.ado_state
-
-    if current_state == "Em Avaliação":
-        _advance_intake_state(intake, "Aprovado", db, current_user, connection)
-        current_state = intake.ado_state
-
-    if current_state != "Convertido em Iniciativa":
-        _advance_intake_state(intake, "Convertido em Iniciativa", db, current_user, connection)
+    _link_existing_roadmap_item(intake, roadmap_item, db, current_user=current_user, convert_ado_state=True)
 
     db.commit()
     db.refresh(intake)

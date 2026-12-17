@@ -2626,11 +2626,13 @@
         "adoState": "ESTADO ADO",
         "responsible": "RESPONSABLE",
         "linkOpportunity": "VINCULAR A OPORTUNIDAD EXISTENTE",
+        "linkInitiative": "LINK INITIATIVE",
         "dismissReason": "MOTIVO DEL DESCARTE"
       },
       "placeholders": {
         "selectResponsible": "— seleccione responsable —",
-        "selectOpportunity": "— seleccione oportunidad —"
+        "selectOpportunity": "— seleccione oportunidad —",
+        "selectInitiative": "— seleccione la iniciativa —"
       },
       "hints": {
         "responsible": "Responsable del intake en Product Lab y sync automática con Assigned To en ADO.",
@@ -2638,6 +2640,7 @@
       },
       "actions": {
         "saveTriage": "GUARDAR TRIAGE ⟩",
+        "save": "GUARDAR ⟩",
         "saving": "GUARDANDO...",
         "openLinkedOpportunity": "ABRIR OPORTUNIDAD VINCULADA",
         "processing": "PROCESANDO...",
@@ -2700,7 +2703,7 @@
           "invalid": "Invalid",
           "test_record": "Test Record",
           "linked_to_opportunity": "Linked to Opportunity",
-          "converted_to_roadmap": "Converted to Roadmap"
+          "converted_to_roadmap": "Vinculado al Roadmap"
         },
         "adoState": {
           "Novo": "Nuevo",

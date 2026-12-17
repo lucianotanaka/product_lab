@@ -1,0 +1,283 @@
+[
+  {
+    "id": "poc_piloto_diag_tab",
+    "type": "tab",
+    "label": "POC PILOTO - Diagnostico",
+    "disabled": false,
+    "info": "Manual, approved endpoint connectivity diagnostics. No credentials."
+  },
+  {
+    "id": "diag_inject",
+    "type": "inject",
+    "z": "poc_piloto_diag_tab",
+    "name": "Iniciar teste manual",
+    "x": 140,
+    "y": 140,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "str",
+    "wires": [
+      [
+        "diag_prepare"
+      ]
+    ]
+  },
+  {
+    "id": "diag_prepare",
+    "type": "function",
+    "z": "poc_piloto_diag_tab",
+    "name": "Preparar e dividir",
+    "x": 350,
+    "y": 140,
+    "func": "msg.testId = \"PILOTO-POC\";\nmsg.startedAt = Date.now();\nmsg.timestampUTC = new Date().toISOString();\nreturn [RED.util.cloneMessage(msg), RED.util.cloneMessage(msg)];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "diag_piloto_http"
+      ],
+      [
+        "diag_ip_http"
+      ]
+    ]
+  },
+  {
+    "id": "diag_piloto_http",
+    "type": "http request",
+    "z": "poc_piloto_diag_tab",
+    "name": "GET PILOTO (editar URL)",
+    "x": 590,
+    "y": 90,
+    "method": "GET",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "https://FQDN-APROVADO/health",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "diag_result"
+      ]
+    ]
+  },
+  {
+    "id": "diag_ip_http",
+    "type": "http request",
+    "z": "poc_piloto_diag_tab",
+    "name": "IP de saida (se autorizado)",
+    "x": 590,
+    "y": 190,
+    "method": "GET",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "https://api.ipify.org?format=json",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "diag_ip_result"
+      ]
+    ]
+  },
+  {
+    "id": "diag_result",
+    "type": "function",
+    "z": "poc_piloto_diag_tab",
+    "name": "Resultado PILOTO",
+    "x": 840,
+    "y": 90,
+    "func": "const s = msg.statusCode;\nconst ok = Number.isInteger(s) && s >= 100 && s <= 599;\nmsg.payload = {\n  testId: msg.testId,\n  timestampUTC: msg.timestampUTC,\n  target: \"PILOTO diagnostic endpoint (see HTTP Request configuration)\",\n  httpStatus: ok ? s : null,\n  connectionError: ok ? null : String(s || msg.error?.code || \"UNKNOWN\"),\n  elapsedMs: Number.isFinite(msg.startedAt) ? Date.now()-msg.startedAt : null,\n  classification: !ok ? \"CONNECTION_ERROR\" : (s >= 200 && s < 300 ? \"HTTP_SUCCESS\" : \"HTTP_RESPONSE_RECEIVED\")\n};\nreturn {payload: msg.payload};",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "diag_debug"
+      ]
+    ]
+  },
+  {
+    "id": "diag_ip_result",
+    "type": "function",
+    "z": "poc_piloto_diag_tab",
+    "name": "Resultado IP de saida",
+    "x": 840,
+    "y": 190,
+    "func": "let ip = null;\nif (typeof msg.payload === \"string\") {\n  try { ip = JSON.parse(msg.payload).ip || null; } catch (e) { ip = null; }\n} else if (msg.payload && typeof msg.payload === \"object\") { ip = msg.payload.ip || null; }\nconst s = msg.statusCode;\nreturn {payload: {\n  timestampUTC: msg.timestampUTC,\n  service: \"approved outbound IP echo service\",\n  httpStatus: Number.isInteger(s) ? s : null,\n  observedPublicIP: ip,\n  note: \"This may be proxy/NAT IP and may differ for PILOTO destination\"\n}};",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "diag_ip_debug"
+      ]
+    ]
+  },
+  {
+    "id": "diag_debug",
+    "type": "debug",
+    "z": "poc_piloto_diag_tab",
+    "name": "Debug PILOTO",
+    "x": 1070,
+    "y": 90,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  },
+  {
+    "id": "diag_ip_debug",
+    "type": "debug",
+    "z": "poc_piloto_diag_tab",
+    "name": "Debug IP de saida",
+    "x": 1070,
+    "y": 190,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  },
+  {
+    "id": "diag_error_debug",
+    "type": "debug",
+    "z": "poc_piloto_diag_tab",
+    "name": "Debug erros",
+    "x": 1070,
+    "y": 290,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  },
+  {
+    "id": "diag_status_debug",
+    "type": "debug",
+    "z": "poc_piloto_diag_tab",
+    "name": "Debug status",
+    "x": 1070,
+    "y": 380,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  },
+  {
+    "id": "diag_catch",
+    "type": "catch",
+    "z": "poc_piloto_diag_tab",
+    "name": "Capturar erros HTTP",
+    "x": 590,
+    "y": 290,
+    "scope": [
+      "diag_piloto_http",
+      "diag_ip_http"
+    ],
+    "uncaught": false,
+    "wires": [
+      [
+        "diag_error_sanitize"
+      ]
+    ]
+  },
+  {
+    "id": "diag_error_sanitize",
+    "type": "function",
+    "z": "poc_piloto_diag_tab",
+    "name": "Sanitizar erro",
+    "x": 840,
+    "y": 290,
+    "func": "const e = msg.error || {};\nreturn {payload: {\n  timestampUTC: new Date().toISOString(),\n  nodeId: e.source?.id || null,\n  errorCode: String(e.code || \"UNKNOWN\"),\n  errorMessage: String(e.message || \"Request failed\").slice(0,240)\n}};",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "diag_error_debug"
+      ]
+    ]
+  },
+  {
+    "id": "diag_status",
+    "type": "status",
+    "z": "poc_piloto_diag_tab",
+    "name": "Status HTTP",
+    "x": 590,
+    "y": 380,
+    "scope": [
+      "diag_piloto_http",
+      "diag_ip_http"
+    ],
+    "wires": [
+      [
+        "diag_status_sanitize"
+      ]
+    ]
+  },
+  {
+    "id": "diag_status_sanitize",
+    "type": "function",
+    "z": "poc_piloto_diag_tab",
+    "name": "Sanitizar status",
+    "x": 840,
+    "y": 380,
+    "func": "return {payload: {timestampUTC: new Date().toISOString(), nodeId: msg.status?.source?.id || null, status: msg.status?.text || null}};",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "diag_status_debug"
+      ]
+    ]
+  }
+]

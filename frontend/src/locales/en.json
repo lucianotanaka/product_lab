@@ -2733,11 +2733,13 @@
         "adoState": "ADO STATE",
         "responsible": "RESPONSIBLE",
         "linkOpportunity": "LINK TO EXISTING OPPORTUNITY",
+        "linkInitiative": "LINK INITIATIVE",
         "dismissReason": "DISMISS REASON"
       },
       "placeholders": {
         "selectResponsible": "— select responsible —",
-        "selectOpportunity": "— select opportunity —"
+        "selectOpportunity": "— select opportunity —",
+        "selectInitiative": "— select initiative —"
       },
       "hints": {
         "responsible": "Product Lab intake owner with automatic sync to ADO Assigned To.",
@@ -2745,6 +2747,7 @@
       },
       "actions": {
         "saveTriage": "SAVE TRIAGE ⟩",
+        "save": "SAVE ⟩",
         "saving": "SAVING...",
         "openLinkedOpportunity": "OPEN LINKED OPPORTUNITY",
         "processing": "PROCESSING...",
@@ -2807,7 +2810,7 @@
           "invalid": "Invalid",
           "test_record": "Test Record",
           "linked_to_opportunity": "Linked to Opportunity",
-          "converted_to_roadmap": "Converted to Roadmap"
+          "converted_to_roadmap": "Linked to Roadmap"
         },
         "adoState": {
           "Novo": "New",

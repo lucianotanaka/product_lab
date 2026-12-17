@@ -1,0 +1,366 @@
+[
+  {
+    "id": "poc_piloto_form_v3",
+    "type": "tab",
+    "label": "POC PILOTO - Cloud Form Diagnostics",
+    "disabled": false,
+    "info": "Use only on the approved aXet cloud runtime. Fixed diagnostic targets; no user-supplied URLs."
+  },
+  {
+    "id": "poc_form_v3",
+    "type": "axetflows-form",
+    "z": "poc_piloto_form_v3",
+    "name": "PILOTO Network Diagnostics",
+    "onDocumentReadyButtonAction": "",
+    "formStructure": {
+      "components": [
+        {
+          "label": "Network diagnostic report",
+          "key": "piloto_network_diagnostics",
+          "type": "customhtml",
+          "content": "<div style=\"font-family:Arial;padding:12px\"><h3>PILOTO - Network Diagnostics</h3><p>Run the approved connectivity test. Results will appear here.</p></div>",
+          "input": true,
+          "persistent": true,
+          "redrawOn": "data",
+          "hideLabel": true,
+          "tableView": false,
+          "validate": {
+            "required": false
+          },
+          "properties": {
+            "purpose": "network_diagnostics"
+          }
+        },
+        {
+          "label": "Run Connectivity Test",
+          "action": "submit",
+          "type": "button",
+          "key": "submit",
+          "input": true,
+          "theme": "primary",
+          "size": "md",
+          "disableOnInvalid": true,
+          "validate": {
+            "required": false
+          }
+        }
+      ]
+    },
+    "associatedEntityMetamodel": null,
+    "associatedEntityFormType": null,
+    "associatedContractModelMetamodel": null,
+    "associatedPersistantFormId": null,
+    "associatedLocalStorageDatabaseId": null,
+    "buttons": [
+      {
+        "label": "Run Connectivity Test",
+        "action": "submit",
+        "type": "button",
+        "key": "submit",
+        "input": true,
+        "theme": "primary",
+        "size": "md",
+        "disableOnInvalid": true,
+        "validate": {
+          "required": false
+        }
+      }
+    ],
+    "outputs": 2,
+    "x": 160,
+    "y": 100,
+    "wires": [
+      [
+        "poc_prepare"
+      ],
+      []
+    ]
+  },
+  {
+    "id": "poc_prepare",
+    "type": "function",
+    "z": "poc_piloto_form_v3",
+    "name": "Prepare and split",
+    "func": "const id = 'PILOTO-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,7);\nconst now=Date.now();\nconst state={testId:id,timestampUTC:new Date(now).toISOString(),startedAt:now,target:'http://201.55.216.2:8000/health',protocol:'HTTP',port:8000,piloto:null,outbound:null,events:[{time:new Date(now).toISOString(),event:'START'}]};\nflow.set('poc_active',id);\nflow.set('poc_state_'+id,state);\nconst base={testId:id,testStartedAt:now,timestampUTC:state.timestampUTC};\nconst running={...base,submission:{piloto_network_diagnostics:{content:'<div style=\"font-family:Arial;padding:12px\"><h3>PILOTO - Network Diagnostics</h3><p>Running connectivity checks...</p><p>Test ID: '+id+'</p></div>'}}};\nreturn [{...base,payload:''},{...base,payload:''},{...base,payload:''},running];",
+    "outputs": 4,
+    "x": 380,
+    "y": 100,
+    "wires": [
+      [
+        "poc_http"
+      ],
+      [
+        "poc_ip_http"
+      ],
+      [
+        "poc_delay"
+      ],
+      [
+        "poc_rx"
+      ]
+    ]
+  },
+  {
+    "id": "poc_http",
+    "type": "http request",
+    "z": "poc_piloto_form_v3",
+    "name": "GET PILOTO - HTTP 8000",
+    "method": "GET",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "http://201.55.216.2:8000/health",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 650,
+    "y": 50,
+    "wires": [
+      [
+        "poc_result"
+      ]
+    ]
+  },
+  {
+    "id": "poc_ip_http",
+    "type": "http request",
+    "z": "poc_piloto_form_v3",
+    "name": "Observed outbound IP (if approved)",
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "https://api.ipify.org?format=json",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 650,
+    "y": 125,
+    "wires": [
+      [
+        "poc_ip_result"
+      ]
+    ]
+  },
+  {
+    "id": "poc_result",
+    "type": "function",
+    "z": "poc_piloto_form_v3",
+    "name": "PILOTO result",
+    "func": "const code=msg.statusCode;\nconst valid=typeof code==='number'&&code>=100&&code<=599;\nmsg.part='piloto';\nmsg.payload={testId:msg.testId,timestampUTC:msg.timestampUTC,target:'http://201.55.216.2:8000/health',protocol:'HTTP',destinationPort:8000,httpStatus:valid?code:null,connectionError:valid?null:String(code||'UNKNOWN'),elapsedMs:typeof msg.testStartedAt==='number'?Date.now()-msg.testStartedAt:null,classification:!valid?'CONNECTION_ERROR':code>=200&&code<300?'HTTP_SUCCESS':'HTTP_RESPONSE_RECEIVED'};\ndelete msg.headers;delete msg.responseHeaders;delete msg.cookies;\nreturn msg;",
+    "outputs": 1,
+    "x": 890,
+    "y": 50,
+    "wires": [
+      [
+        "poc_collect",
+        "poc_dbg_piloto"
+      ]
+    ]
+  },
+  {
+    "id": "poc_ip_result",
+    "type": "function",
+    "z": "poc_piloto_form_v3",
+    "name": "Outbound IP result",
+    "func": "let p=msg.payload;\nif(typeof p==='string'){try{p=JSON.parse(p)}catch(e){p={}}}\nconst code=msg.statusCode;\nmsg.part='outbound';\nmsg.payload={testId:msg.testId,timestampUTC:msg.timestampUTC,httpStatus:typeof code==='number'?code:null,observedPublicIP:p&&typeof p.ip==='string'?p.ip:null,error:typeof code==='number'?null:String(code||'UNKNOWN')};\ndelete msg.headers;delete msg.responseHeaders;delete msg.cookies;\nreturn msg;",
+    "outputs": 1,
+    "x": 890,
+    "y": 125,
+    "wires": [
+      [
+        "poc_collect",
+        "poc_dbg_ip"
+      ]
+    ]
+  },
+  {
+    "id": "poc_collect",
+    "type": "function",
+    "z": "poc_piloto_form_v3",
+    "name": "Combine evidence",
+    "func": "const id=msg.testId;\nif(!id)return null;\nconst key='poc_state_'+id;\nconst s=flow.get(key);\nif(!s||s.finished)return null;\nif(msg.part==='piloto'&&!s.piloto)s.piloto=msg.payload;\nif(msg.part==='outbound'&&!s.outbound)s.outbound=msg.payload;\ns.events.push({time:new Date().toISOString(),event:msg.part||'UNKNOWN'});\nflow.set(key,s);\nif(!s.piloto||!s.outbound)return null;\nmsg.payload=s;\nreturn msg;",
+    "outputs": 1,
+    "x": 1100,
+    "y": 90,
+    "wires": [
+      [
+        "poc_report"
+      ]
+    ]
+  },
+  {
+    "id": "poc_delay",
+    "type": "delay",
+    "z": "poc_piloto_form_v3",
+    "name": "Global timeout 15s",
+    "pauseType": "delay",
+    "timeout": "15",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "5",
+    "randomUnits": "seconds",
+    "drop": false,
+    "allowrate": false,
+    "x": 640,
+    "y": 210,
+    "wires": [
+      [
+        "poc_timeout"
+      ]
+    ]
+  },
+  {
+    "id": "poc_timeout",
+    "type": "function",
+    "z": "poc_piloto_form_v3",
+    "name": "Finalize on timeout",
+    "func": "const id=msg.testId;\nconst s=flow.get('poc_state_'+id);\nif(!s||s.finished)return null;\nif(!s.piloto)s.piloto={testId:id,target:s.target,protocol:s.protocol,destinationPort:s.port,httpStatus:null,connectionError:'TIMEOUT',elapsedMs:Date.now()-s.startedAt,classification:'TIMEOUT'};\nif(!s.outbound)s.outbound={testId:id,httpStatus:null,observedPublicIP:null,error:'TIMEOUT'};\ns.events.push({time:new Date().toISOString(),event:'GLOBAL_TIMEOUT'});\nflow.set('poc_state_'+id,s);\nmsg.payload=s;\nreturn msg;",
+    "outputs": 1,
+    "x": 890,
+    "y": 210,
+    "wires": [
+      [
+        "poc_report"
+      ]
+    ]
+  },
+  {
+    "id": "poc_report",
+    "type": "function",
+    "z": "poc_piloto_form_v3",
+    "name": "Prepare form report",
+    "func": "const s=msg.payload||{};\nconst key='poc_state_'+s.testId;\nconst stored=flow.get(key);\nif(!stored||stored.finished)return null;\nstored.finished=true;\nflow.set(key,stored);\nflow.set('poc_last_report',stored);\nconst esc=v=>String(v===null||v===undefined?'N/A':v).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst p=stored.piloto||{},o=stored.outbound||{};\nconst rows=[['Test ID',stored.testId],['UTC timestamp',stored.timestampUTC],['Configured target',stored.target],['Protocol / port',stored.protocol+' / '+stored.port],['Observed outbound IP',o.observedPublicIP],['IP lookup HTTP status',o.httpStatus],['IP lookup error',o.error],['PILOTO HTTP status',p.httpStatus],['Connection error',p.connectionError],['Duration (ms)',p.elapsedMs],['Classification',p.classification]];\nlet h='<div style=\"font-family:Arial,sans-serif;padding:12px\"><h3>PILOTO - Network Diagnostics</h3><p><b>Completed</b> - This reports client-side observations only.</p><table style=\"border-collapse:collapse;width:100%\">';\nfor(const [k,v] of rows)h+='<tr><td style=\"padding:7px;border-bottom:1px solid #ddd\"><b>'+esc(k)+'</b></td><td style=\"padding:7px;border-bottom:1px solid #ddd\">'+esc(v)+'</td></tr>';\nh+='</table><p style=\"font-size:12px\">Outbound IP may differ for the PILOTO destination. Firewall logs are required to confirm delivery and PAT matching.</p></div>';\nmsg.submission={piloto_network_diagnostics:{content:h}};\nmsg.payload={testId:stored.testId,piloto:stored.piloto,outbound:stored.outbound};\nreturn msg;",
+    "outputs": 1,
+    "x": 1320,
+    "y": 100,
+    "wires": [
+      [
+        "poc_rx",
+        "poc_dbg_report"
+      ]
+    ]
+  },
+  {
+    "id": "poc_rx",
+    "type": "axetflows-rx-view-action",
+    "z": "poc_piloto_form_v3",
+    "name": "Update PILOTO form",
+    "action": "update",
+    "page": "poc_form_v3",
+    "message": "",
+    "messageType": "info",
+    "x": 1540,
+    "y": 140,
+    "wires": []
+  },
+  {
+    "id": "poc_catch",
+    "type": "catch",
+    "z": "poc_piloto_form_v3",
+    "name": "Catch HTTP errors",
+    "scope": [
+      "poc_http",
+      "poc_ip_http"
+    ],
+    "uncaught": false,
+    "x": 640,
+    "y": 310,
+    "wires": [
+      [
+        "poc_error"
+      ]
+    ]
+  },
+  {
+    "id": "poc_error",
+    "type": "function",
+    "z": "poc_piloto_form_v3",
+    "name": "Normalize error",
+    "func": "const e=msg.error||{};\nconst source=e.source&&e.source.id||'';\nconst part=source==='poc_http'?'piloto':source==='poc_ip_http'?'outbound':null;\nif(!part)return null;\nconst code=String(e.code||msg.statusCode||'UNKNOWN');\nmsg.part=part;\nmsg.payload=part==='piloto'?{testId:msg.testId||null,target:'http://201.55.216.2:8000/health',protocol:'HTTP',destinationPort:8000,httpStatus:null,connectionError:code,elapsedMs:typeof msg.testStartedAt==='number'?Date.now()-msg.testStartedAt:null,classification:'CONNECTION_ERROR'}:{testId:msg.testId||null,httpStatus:null,observedPublicIP:null,error:code};\nreturn msg;",
+    "outputs": 1,
+    "x": 890,
+    "y": 310,
+    "wires": [
+      [
+        "poc_collect",
+        "poc_dbg_error"
+      ]
+    ]
+  },
+  {
+    "id": "poc_dbg_piloto",
+    "type": "debug",
+    "z": "poc_piloto_form_v3",
+    "name": "Debug PILOTO",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1120,
+    "y": 350,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "poc_dbg_ip",
+    "type": "debug",
+    "z": "poc_piloto_form_v3",
+    "name": "Debug outbound IP",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1120,
+    "y": 390,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "poc_dbg_error",
+    "type": "debug",
+    "z": "poc_piloto_form_v3",
+    "name": "Debug errors",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1120,
+    "y": 430,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "poc_dbg_report",
+    "type": "debug",
+    "z": "poc_piloto_form_v3",
+    "name": "Debug final report",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1540,
+    "y": 260,
+    "wires": [
+      []
+    ]
+  }
+]
