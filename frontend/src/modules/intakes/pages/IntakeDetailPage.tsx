@@ -184,7 +184,6 @@ type PendingPromotionAction =
   | { type: "link_opportunity"; message: string }
   | { type: "link_initiative"; message: string }
   | { type: "create_opportunity"; message: string }
-  | { type: "create_initiative"; message: string }
   | { type: "dismiss"; message: string };
 
 const DESCRIPTION_SECTION_DEFINITIONS: DescriptionFieldDefinition[] = [
@@ -409,8 +408,13 @@ export default function IntakeDetailPage() {
   const getDiscussionAuthorLabel = (entry: DiscussionEntry) =>
     entry.author_name || entry.author_email || t("intakes.detail.labels.adoUser");
   const hasOpportunityAndRoadmap = Boolean(intake?.opportunity_id && intake?.roadmap_item_id);
-  const effectiveProcessingStage = hasOpportunityAndRoadmap ? "roadmap" : processingStage;
-  const effectiveDecisionStatus = hasOpportunityAndRoadmap ? "converted_to_roadmap" : decisionStatus;
+  const isOpportunityLinked = Boolean(intake?.opportunity_id);
+  const effectiveProcessingStage =
+    hasOpportunityAndRoadmap || intake?.processing_stage === "roadmap" ? "roadmap" : processingStage;
+  const effectiveDecisionStatus =
+    hasOpportunityAndRoadmap || intake?.decision_status === "converted_to_roadmap"
+      ? "converted_to_roadmap"
+      : decisionStatus;
   const isConvertedToOpportunity =
     !hasOpportunityAndRoadmap &&
     (intake?.processing_stage === "opportunity" || intake?.decision_status === "linked_to_opportunity");
@@ -581,11 +585,6 @@ export default function IntakeDetailPage() {
           await apiPost(`/intakes/${intake.id}/create-opportunity`, {});
         });
         break;
-      case "create_initiative":
-        await runAction(async () => {
-          await apiPost(`/intakes/${intake.id}/create-roadmap-item`, {});
-        });
-        break;
       case "dismiss":
         await runAction(async () => {
           await apiPost(`/intakes/${intake.id}/dismiss`, {
@@ -721,11 +720,16 @@ export default function IntakeDetailPage() {
                     value={effectiveProcessingStage}
                     onChange={(e) => setProcessingStage(e.target.value)}
                   >
-                    {PROCESSING_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {t(opt.labelKey)}
-                      </option>
-                    ))}
+                    {PROCESSING_OPTIONS
+                      .filter((opt) => {
+                        if (opt.value === "roadmap" && !intake.roadmap_item_id) return false;
+                        return true;
+                      })
+                      .map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {t(opt.labelKey)}
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div className="mod-field">
@@ -735,11 +739,16 @@ export default function IntakeDetailPage() {
                     value={effectiveDecisionStatus}
                     onChange={(e) => setDecisionStatus(e.target.value)}
                   >
-                    {DECISION_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {t(opt.labelKey)}
-                      </option>
-                    ))}
+                    {DECISION_OPTIONS
+                      .filter((opt) => {
+                        if (opt.value === "converted_to_roadmap" && !intake.roadmap_item_id) return false;
+                        return true;
+                      })
+                      .map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {t(opt.labelKey)}
+                        </option>
+                      ))}
                   </select>
                 </div>
               </div>
@@ -864,7 +873,7 @@ export default function IntakeDetailPage() {
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
                 <button
                   className="btn-icon"
-                  disabled={busy}
+                  disabled={busy || isOpportunityLinked}
                   onClick={() =>
                     setPendingPromotionAction({
                       type: "create_opportunity",
@@ -874,22 +883,26 @@ export default function IntakeDetailPage() {
                 >
                   {t("intakes.detail.actions.createOpportunity")}
                 </button>
-
-                <button
-                  className="btn-icon"
-                  disabled={busy || isConvertedToOpportunity}
-                  onClick={() =>
-                    setPendingPromotionAction({
-                      type: "create_initiative",
-                      message: isConvertedToOpportunity
-                        ? "Este Intake já foi convertido para Opportunity e não pode criar initiative."
-                        : t("intakes.detail.confirmations.createInitiative"),
-                    })
-                  }
-                >
-                  {t("intakes.detail.actions.createInitiative")}
-                </button>
               </div>
+
+              {isOpportunityLinked && !intake.roadmap_item_id && (
+                <div
+                  style={{
+                    marginBottom: 12,
+                    border: "1px solid rgba(0,212,255,0.2)",
+                    background: "rgba(0,212,255,0.06)",
+                    padding: 12,
+                    fontSize: 11,
+                    color: "#9fd9f6",
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {t("intakes.detail.hints.initiativeCreationMovedToPromotionGate", {
+                    defaultValue:
+                      "A criação de initiative foi movida para Opportunity Journey > Journey > Promotion Gate.",
+                  })}
+                </div>
+              )}
 
               <div className="mod-field">
                 <label className="mod-field__label">{t("intakes.detail.fields.dismissReason")}</label>

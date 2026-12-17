@@ -1344,6 +1344,10 @@
     "promotion_gate_charter_save_required": "⚠ Guarde el Lean Project Charter antes de formalizar.",
     "promotion_gate_charter_required_fields": "⚠ Complete Nombre, Objetivo de Negocio, Scope In y Criterio de Éxito en el Lean Project Charter.",
     "promotion_gate_formalize_description": "Al formalizar, la oportunidad será promovida a iniciativa y quedará lista para la fase de Define.",
+    "promotion_gate_formalize_initiative": "FORMALIZAR INICIATIVA",
+    "promotion_gate_formalize_subtitle": "Revise los criterios de elegibilidad y formalice la oportunidad como iniciativa cuando esté lista para la conversión al roadmap.",
+    "promotion_gate_formalize_info_title": "Criterios de elegibilidad de la iniciativa",
+    "promotion_gate_formalize_info_body": "Una oportunidad se vuelve elegible para formalizarse como iniciativa cuando las etapas previas del journey están completas, existe un Lean Project Charter, los campos obligatorios del charter están llenos y no hay cambios sin guardar en el charter.",
     "promotion_gate_charter_section_title": "LEAN PROJECT CHARTER",
     "promotion_gate_charter_section_subtitle": "Complete los campos mínimos obligatorios para formalizar la iniciativa aprobada.",
     "promotion_gate_formalize_cta": "FORMALIZAR INICIATIVA →",
@@ -2636,7 +2640,8 @@
       },
       "hints": {
         "responsible": "Responsable del intake en Product Lab y sync automática con Assigned To en ADO.",
-        "responsibleRequired": "Seleccione un responsable para habilitar GUARDAR TRIAGE."
+        "responsibleRequired": "Seleccione un responsable para habilitar GUARDAR TRIAGE.",
+        "initiativeCreationMovedToPromotionGate": "La creación de iniciativas se movió a Opportunity Journey > Journey > Promotion Gate."
       },
       "actions": {
         "saveTriage": "GUARDAR TRIAGE ⟩",
@@ -2648,7 +2653,6 @@
         "cancel": "CANCELAR",
         "linkOpportunity": "VINCULAR OPORTUNIDAD",
         "createOpportunity": "CREAR OPORTUNIDAD",
-        "createInitiative": "CREAR INICIATIVA",
         "dismiss": "DESCARTAR",
         "openInAdo": "ABRIR EN ADO",
         "back": "VOLVER",
@@ -2658,7 +2662,6 @@
       "confirmations": {
         "linkOpportunity": "¿Confirmar vínculo de este intake con la oportunidad seleccionada?",
         "createOpportunity": "¿Confirmar creación de oportunidad a partir de este intake?",
-        "createInitiative": "¿Confirmar creación de iniciativa de roadmap a partir de este intake?",
         "dismiss": "¿Confirmar dismiss de este intake?"
       },
       "errors": {

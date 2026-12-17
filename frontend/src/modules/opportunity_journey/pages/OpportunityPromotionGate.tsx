@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StageSection, Fld, TextAreaField } from "./OpportunityJourneyShared";
+import { StageSection, Fld, TextAreaField, InfoHint } from "./OpportunityJourneyShared";
 
 export interface OpportunityProjectCharter {
   id: string;
@@ -552,7 +552,117 @@ export function OpportunityPromotionGate({
       title={t("discovery.promotion_gate_label")}
       subtitle={t("discovery.promotion_gate_stage_subtitle")}
     >
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid rgba(0,212,255,0.12)" }}>
+        <div style={{ marginBottom: 10 }}>
+          <div
+            style={{
+              fontSize: 10,
+              color: "#00d4ff",
+              letterSpacing: 2,
+              marginBottom: 4,
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            {t("discovery.promotion_gate_formalize_initiative", {
+              defaultValue: "FORMALIZE INITIATIVE",
+            })}
+            <InfoHint
+              text={t("discovery.promotion_gate_formalize_info_body", {
+                defaultValue:
+                  "An opportunity becomes eligible for initiative formalization when the previous journey stages are complete, a Lean Project Charter exists, the required charter fields are filled, and there are no unsaved charter changes.",
+              })}
+              title={t("discovery.promotion_gate_formalize_info_title", {
+                defaultValue: "Initiative eligibility criteria",
+              })}
+            />
+          </div>
+          <div style={{ fontSize: 11, color: "#7899b0", lineHeight: 1.5 }}>
+            {t("discovery.promotion_gate_formalize_subtitle", {
+              defaultValue:
+                "Review the eligibility criteria and formalize the opportunity into an initiative when it is ready for roadmap conversion.",
+            })}
+          </div>
+        </div>
+        {hasIntakeOrigin(selectedOpp) && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 8,
+              padding: "8px 10px",
+              background: "rgba(139,92,246,0.06)",
+              border: "1px solid rgba(139,92,246,0.3)",
+              borderRadius: 3,
+              marginBottom: 10,
+            }}
+          >
+            <span style={{ fontSize: 11, color: "#8b5cf6", flexShrink: 0 }}>⟲</span>
+            <div>
+              <div style={{ fontSize: 10, color: "#c084fc", marginBottom: 2 }}>
+                {t("discovery.promotion_gate_intake_origin_title", {
+                  defaultValue: "ORIGEM: INTAKE ADO",
+                })}
+              </div>
+              <div style={{ fontSize: 11, color: "#7899b0", lineHeight: 1.5 }}>
+                {t("discovery.promotion_gate_intake_origin_description", {
+                  defaultValue:
+                    "Ao formalizar, o intake será convertido para Iniciativa no ADO via sincronização automática.",
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: "10px 12px",
+            background: "rgba(0,212,255,0.03)",
+            border: "1px solid rgba(0,212,255,0.12)",
+            borderRadius: 3,
+          }}
+        >
+          <div style={{ fontSize: 11, color: canPromote ? "#c8dce8" : "#7899b0", lineHeight: 1.5 }}>
+            {!canPromote && !promotionGateIsBlocked
+              ? !projectCharter
+                ? t("discovery.promotion_gate_charter_save_required", {
+                    defaultValue: "⚠ Salve o Lean Project Charter antes de formalizar.",
+                  })
+                : t("discovery.promotion_gate_charter_required_fields", {
+                    defaultValue:
+                      "⚠ Preencha Nome, Objetivo de Negócio, Escopo In e Critério de Sucesso no Lean Project Charter.",
+                  })
+              : t("discovery.promotion_gate_formalize_description", {
+                  defaultValue:
+                    "Ao formalizar, a oportunidade será promovida a iniciativa e estará pronta para a fase de Definição.",
+                })}
+          </div>
+          <button
+            className="btn-save"
+            onClick={forwardToRoadmap}
+            disabled={!canPromote || showUnsavedAlert}
+            style={
+              canPromote && !showUnsavedAlert
+                ? {
+                    background: "rgba(0,255,136,0.12)",
+                    border: "1px solid rgba(0,255,136,0.5)",
+                    color: "#00ff88",
+                    whiteSpace: "nowrap",
+                  }
+                : { whiteSpace: "nowrap" }
+            }
+          >
+            {t("discovery.promotion_gate_formalize_cta", {
+              defaultValue: "FORMALIZAR INICIATIVA →",
+            })}
+          </button>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 14, marginBottom: 14 }}>
         <div style={{ fontSize: 10, color: "#00d4ff", letterSpacing: 2, marginBottom: 4 }}>
           {t("discovery.promotion_gate_charter_section_title", {
             defaultValue: "LEAN PROJECT CHARTER",
@@ -702,90 +812,6 @@ export function OpportunityPromotionGate({
                 defaultValue: "CREATE PROJECT CHARTER",
               })}
         </button>
-      </div>
-
-      <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid rgba(0,212,255,0.12)" }}>
-        <div style={{ fontSize: 9, color: "#00d4ff", letterSpacing: 2, marginBottom: 10 }}>
-          {t("discovery.promotion_gate_formalize_initiative", {
-            defaultValue: "Formalize initiative",
-          })}
-        </div>
-        {hasIntakeOrigin(selectedOpp) && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 8,
-              padding: "8px 10px",
-              background: "rgba(139,92,246,0.06)",
-              border: "1px solid rgba(139,92,246,0.3)",
-              borderRadius: 3,
-              marginBottom: 10,
-            }}
-          >
-            <span style={{ fontSize: 11, color: "#8b5cf6", flexShrink: 0 }}>⟲</span>
-            <div>
-              <div style={{ fontSize: 10, color: "#c084fc", marginBottom: 2 }}>
-                {t("discovery.promotion_gate_intake_origin_title", {
-                  defaultValue: "ORIGEM: INTAKE ADO",
-                })}
-              </div>
-              <div style={{ fontSize: 11, color: "#7899b0", lineHeight: 1.5 }}>
-                {t("discovery.promotion_gate_intake_origin_description", {
-                  defaultValue:
-                    "Ao formalizar, o intake será convertido para Iniciativa no ADO via sincronização automática.",
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            padding: "10px 12px",
-            background: "rgba(0,212,255,0.03)",
-            border: "1px solid rgba(0,212,255,0.12)",
-            borderRadius: 3,
-          }}
-        >
-          <div style={{ fontSize: 11, color: canPromote ? "#c8dce8" : "#7899b0", lineHeight: 1.5 }}>
-            {!canPromote && !promotionGateIsBlocked
-              ? !projectCharter
-                ? t("discovery.promotion_gate_charter_save_required", {
-                    defaultValue: "⚠ Salve o Lean Project Charter antes de formalizar.",
-                  })
-                : t("discovery.promotion_gate_charter_required_fields", {
-                    defaultValue:
-                      "⚠ Preencha Nome, Objetivo de Negócio, Escopo In e Critério de Sucesso no Lean Project Charter.",
-                  })
-              : t("discovery.promotion_gate_formalize_description", {
-                  defaultValue:
-                    "Ao formalizar, a oportunidade será promovida a iniciativa e estará pronta para a fase de Definição.",
-                })}
-          </div>
-          <button
-            className="btn-save"
-            onClick={forwardToRoadmap}
-            disabled={!canPromote || showUnsavedAlert}
-            style={
-              canPromote && !showUnsavedAlert
-                ? {
-                    background: "rgba(0,255,136,0.12)",
-                    border: "1px solid rgba(0,255,136,0.5)",
-                    color: "#00ff88",
-                    whiteSpace: "nowrap",
-                  }
-                : { whiteSpace: "nowrap" }
-            }
-          >
-            {t("discovery.promotion_gate_formalize_cta", {
-              defaultValue: "FORMALIZAR INICIATIVA →",
-            })}
-          </button>
-        </div>
       </div>
     </StageSection>
   );

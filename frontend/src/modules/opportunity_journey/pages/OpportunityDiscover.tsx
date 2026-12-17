@@ -855,7 +855,6 @@ function JTBDCard({
     const jobType = getJobTypeLabel(item.job_type);
     const frequency = getFrequencyLabel(item.frequency);
     const priority = item.priority ?? 3;
-    const isActive = editingId === item.id;
 
     return {
       ...item,

@@ -864,10 +864,7 @@ export default function OpportunityJourney() {
   const [oppStakeholders, setOppStakeholders]=useState<OppStakeholder[]>([]);
   const [teamMembers, setTeamMembers]=useState<TeamMember[]>([]);
   const [selectedOpp, setSelectedOpp]=useState<Opp|null>(null);
-  const [viewStage, setViewStage]=useState<ViewStage>(() => {
-    const savedStage = localStorage.getItem(journeyStageStorageKey);
-    return savedStage === "evaluate" || savedStage === "decide" || savedStage === "promotion_gate" ? savedStage : "discover";
-  });
+  const [viewStage, setViewStage]=useState<ViewStage>("discover");
   const [sources, setSources] = useState<OppSource[]>([]);
   const [, setAssessments] = useState<OppAssessment[]>([]);
   const [problemStatement, setProblemStatement] = useState<DiscoveryProblemStatement|null>(null);
@@ -989,7 +986,11 @@ export default function OpportunityJourney() {
 
   useEffect(()=>{
     const savedStage = localStorage.getItem(journeyStageStorageKey);
-    setViewStage(savedStage === "evaluate" || savedStage === "decide" || savedStage === "promotion_gate" ? savedStage : "discover");
+    if (savedStage === "discover" || savedStage === "evaluate" || savedStage === "decide" || savedStage === "promotion_gate") {
+      setViewStage(savedStage);
+      return;
+    }
+    setViewStage("discover");
   },[journeyStageStorageKey]);
 
   useEffect(()=>{

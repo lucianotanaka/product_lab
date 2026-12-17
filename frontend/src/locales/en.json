@@ -1069,6 +1069,10 @@
     "promotion_gate_charter_save_required": "⚠ Save the Lean Project Charter before formalizing.",
     "promotion_gate_charter_required_fields": "⚠ Fill in Name, Business Objective, Scope In and Success Criteria in the Lean Project Charter.",
     "promotion_gate_formalize_description": "When formalized, the opportunity will be promoted into an initiative and will be ready for the Define phase.",
+    "promotion_gate_formalize_initiative": "FORMALIZE INITIATIVE",
+    "promotion_gate_formalize_subtitle": "Review the eligibility criteria and formalize the opportunity into an initiative when it is ready for roadmap conversion.",
+    "promotion_gate_formalize_info_title": "Initiative eligibility criteria",
+    "promotion_gate_formalize_info_body": "An opportunity becomes eligible for initiative formalization when the previous journey stages are complete, a Lean Project Charter exists, the required charter fields are filled, and there are no unsaved charter changes.",
     "promotion_gate_charter_section_title": "LEAN PROJECT CHARTER",
     "promotion_gate_charter_section_subtitle": "Fill in the minimum required fields to formalize the approved initiative.",
     "promotion_gate_formalize_cta": "FORMALIZE INITIATIVE →",
@@ -2743,7 +2747,8 @@
       },
       "hints": {
         "responsible": "Product Lab intake owner with automatic sync to ADO Assigned To.",
-        "responsibleRequired": "Select a responsible owner to enable SAVE TRIAGE."
+        "responsibleRequired": "Select a responsible owner to enable SAVE TRIAGE.",
+        "initiativeCreationMovedToPromotionGate": "Initiative creation has been moved to Opportunity Journey > Journey > Promotion Gate."
       },
       "actions": {
         "saveTriage": "SAVE TRIAGE ⟩",
@@ -2755,7 +2760,6 @@
         "cancel": "CANCEL",
         "linkOpportunity": "LINK OPPORTUNITY",
         "createOpportunity": "CREATE OPPORTUNITY",
-        "createInitiative": "CREATE INITIATIVE",
         "dismiss": "DISMISS",
         "openInAdo": "OPEN IN ADO",
         "back": "BACK",
@@ -2765,7 +2769,6 @@
       "confirmations": {
         "linkOpportunity": "Confirm linking this intake to the selected opportunity?",
         "createOpportunity": "Confirm creating an opportunity from this intake?",
-        "createInitiative": "Confirm creating a roadmap initiative from this intake?",
         "dismiss": "Confirm dismissing this intake?"
       },
       "errors": {

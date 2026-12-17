@@ -1166,34 +1166,11 @@ def create_roadmap_item_from_intake(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    intake = _get_or_404(Intake, intake_id, db)
-
-    if intake.roadmap_item_id:
-        raise HTTPException(status_code=409, detail="Intake is already linked to a roadmap item")
-
-    title = body.title or intake.title
-    description = body.description if body.description is not None else intake.description
-
-    resolved_type = _resolve_supported_roadmap_type(db, body.type)
-
-    roadmap_item = RoadmapItem(
-        product_id=str(intake.product_id),
-        title=title,
-        description=description,
-        type=resolved_type,
-        status=body.status,
-        quarter=body.quarter,
-        executive_status=body.executive_status,
-        executive_summary=f"Criado a partir do Intake ADO #{intake.ado_work_item_id}",
-        owner_member_id=body.owner_member_id or intake.responsible_member_id,
-        sponsor_stakeholder_id=body.sponsor_stakeholder_id,
-        primary_company_area_id=body.primary_company_area_id,
+    _get_or_404(Intake, intake_id, db)
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Initiative creation from Intake has been moved to Opportunity Journey > Journey > Promotion Gate. "
+            "Create or link an Opportunity first, then promote it from the Promotion Gate."
+        ),
     )
-    db.add(roadmap_item)
-    db.flush()
-
-    _link_existing_roadmap_item(intake, roadmap_item, db, current_user=current_user, convert_ado_state=True)
-
-    db.commit()
-    db.refresh(intake)
-    return _serialize_intake(intake)
