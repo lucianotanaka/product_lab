@@ -148,6 +148,7 @@ interface JTBDFormState {
 }
 
 interface ResearchFormState {
+  research_title: string;
   research_type: string;
   template_id: string;
   participants: string;
@@ -2280,7 +2281,15 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                 )}
 
                 <DataList
-                  items={visibleResearchItems}
+                  items={visibleResearchItems.map((item, index) => ({
+                    ...item,
+                    title:
+                      (item as unknown as { research_title?: string }).research_title ||
+                      item.title ||
+                      item.name ||
+                      item.summary ||
+                      `${t("discovery.tab_research")} ${index + 1}`,
+                  }))}
                   emptyMessage={
                     activeInsightItem
                       ? "No research mapped to the active insight."
@@ -2296,6 +2305,11 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                     setActiveResearchId(nextViewingId ? item.id : null);
                     if (nextViewingId) {
                       setResearchForm({
+                        research_title:
+                          (item as unknown as { research_title?: string }).research_title ||
+                          item.title ||
+                          item.name ||
+                          "",
                         research_type:
                           (item as unknown as { research_type?: string }).research_type || "interview",
                         template_id:
@@ -2339,6 +2353,25 @@ export function OpportunityDiscover(props: OpportunityDiscoverProps) {
                   (viewingResearchId && activeResearchItem)) && (
                   <>
                     <div style={{ marginTop: 12 }}>
+                      <div style={{ marginBottom: 10 }}>
+                        <Fld
+                          lbl={t("discovery.research_field_title")}
+                          info={t("discovery.research_help_title")}
+                        >
+                          <input
+                            className="mod-input"
+                            disabled={!editingResearchId && !!viewingResearchId}
+                            value={researchForm.research_title}
+                            onChange={(e) =>
+                              setResearchForm((current) => ({
+                                ...current,
+                                research_title: e.target.value,
+                              }))
+                            }
+                          />
+                        </Fld>
+                      </div>
+
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 0 }}>
                         <Fld
                           lbl={t("discovery.learn_research_type_label")}

@@ -99,7 +99,7 @@ const EMPTY_DECISION: DecisionFormState = {
 };
 const EMPTY_PROBLEM_FORM = { observed_problem:"", who_is_affected:"", current_impact:"", available_evidence:"", consequence_of_inaction:"" };
 const EMPTY_JTBD_FORM = { name:"", description:"", job_type:"functional", priority:3, frequency:"", context:"", expected_result:"", impacted_area_id:"" };
-const EMPTY_RESEARCH_FORM = { research_type:"interview", template_id:"", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
+const EMPTY_RESEARCH_FORM = { research_title:"", research_type:"interview", template_id:"", participants:"", objective:"", findings:"", evidence:"", summary:"", reliability:"medium", session_status:"planned" };
 const EMPTY_SESSION_QUESTION_FORM = { question:"", section:"during", sort_order:"0", hint:"", save_to_template:false, is_required:false };
 const EMPTY_INSIGHT_FORM = { insight:"", research_id:"", affected_audience:"", impact:"medium", observed_frequency:"", confidence:"medium", product_implication:"" };
 const EMPTY_SOLUTION_FORM = { idea:"", description:"", related_problem:"", expected_benefit:"", estimated_complexity:"medium", dependencies:"", status:"idea" };
@@ -1600,6 +1600,7 @@ export default function OpportunityJourney() {
     if(!selectedOpp || !researchForm.research_type) return;
     try{
       const created = await apiPost<DiscoveryItem>(`/discovery/opportunities/${selectedOpp.id}/research`, {
+        research_title: researchForm.research_title || null,
         research_type: researchForm.research_type,
         template_id: researchForm.template_id || null,
         participants: researchForm.participants || null,
@@ -1800,6 +1801,7 @@ export default function OpportunityJourney() {
     if(!targetResearchId) return;
     try{
       await apiPatch(`/discovery/research/${targetResearchId}`, {
+        research_title: researchForm.research_title || null,
         research_type: researchForm.research_type,
         template_id: researchForm.template_id || null,
         participants: researchForm.participants || null,
@@ -2185,6 +2187,7 @@ export default function OpportunityJourney() {
   const hasResearchNext = researchItems.length > researchPageSize && safeResearchPageIndex < researchTotalPages - 1;
   const loadedResearchForm = activeResearchItem ? {
     research_type: (activeResearchItem as unknown as { research_type?:string }).research_type || "interview",
+    research_title: (activeResearchItem as unknown as { research_title?:string }).research_title || activeResearchItem.title || activeResearchItem.name || "",
     template_id: (activeResearchItem as unknown as { template_id?:string }).template_id || "",
     participants: (activeResearchItem as unknown as { participants?:string }).participants || "",
     objective: (activeResearchItem as unknown as { objective?:string }).objective || "",

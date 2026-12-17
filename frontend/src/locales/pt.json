@@ -780,6 +780,8 @@
     "research_eyebrow": "// RESEARCH //",
     "research_empty": "Nenhuma pesquisa ainda",
     "btn_new_research": "+ NOVA PESQUISA",
+    "research_field_title": "TÍTULO / NOME",
+    "research_help_title": "Dê um nome curto para este registro de pesquisa para que o time identifique rapidamente a sessão, estudo ou evidência depois.",
     "research_field_type": "TIPO *",
     "research_field_participants": "PARTICIPANTES",
     "research_field_date": "DATA",

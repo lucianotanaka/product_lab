@@ -384,6 +384,7 @@ class DiscoveryResearch(Base):
 
     id                 = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     opportunity_id     = Column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
+    research_title     = Column(String(300), nullable=True)
     research_type      = Column(SAE(ResearchType), nullable=False)
     template_id        = Column(String(36), ForeignKey("research_templates.id", ondelete="SET NULL"), nullable=True)
     participants       = Column(Text)

@@ -421,6 +421,7 @@ def list_template_questions(template_id: str, section: Optional[str] = None, db:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class ResearchCreate(BaseModel):
+    research_title: Optional[str] = None
     research_type: ResearchType
     template_id: Optional[str] = None
     participants: Optional[str] = None
@@ -439,6 +440,7 @@ class ResearchCreate(BaseModel):
     session_status: ResearchStatus = ResearchStatus.planned
 
 class ResearchUpdate(BaseModel):
+    research_title: Optional[str] = None
     research_type: Optional[ResearchType] = None
     template_id: Optional[str] = None
     participants: Optional[str] = None
@@ -457,7 +459,7 @@ class ResearchUpdate(BaseModel):
     session_status: Optional[ResearchStatus] = None
 
 class ResearchOut(BaseModel):
-    id: str; opportunity_id: str; research_type: ResearchType
+    id: str; opportunity_id: str; research_title: Optional[str] = None; research_type: ResearchType
     template_id: Optional[str] = None
     participants: Optional[str] = None; research_date: Optional[date] = None
     objective: Optional[str] = None; research_questions: Optional[str] = None
